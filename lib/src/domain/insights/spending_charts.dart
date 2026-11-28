@@ -91,6 +91,7 @@ class SpendingChart {
   const SpendingChart({
     required this.window,
     required this.slices,
+    required this.totalMinor,
     required this.cumulative,
     required this.previousCumulative,
   });
@@ -158,6 +159,7 @@ class SpendingChart {
     return SpendingChart(
       window: window,
       slices: slices,
+      totalMinor: byKey.values.fold(0, (sum, amount) => sum + amount),
       cumulative: _runningTotal(daily.take(shown)),
       previousCumulative: _runningTotal(previousDaily),
     );
@@ -165,8 +167,15 @@ class SpendingChart {
 
   final ChartWindow window;
 
-  /// Largest first.
+  /// Largest first. A category whose refunds outweigh its spending has no
+  /// slice.
   final List<Slice> slices;
+
+  /// Spending in the window, net of refunds: the figure the day-by-day
+  /// line, the months and Home's money out show. A refund counts against
+  /// it even when its category has no slice, so it can be less than the
+  /// slices add up to.
+  final int totalMinor;
 
   /// Spending to the end of each day of the window, up to today.
   final List<int> cumulative;
@@ -174,7 +183,12 @@ class SpendingChart {
   /// The same for each day of the window before.
   final List<int> previousCumulative;
 
-  int get totalMinor => slices.fold(0, (sum, s) => sum + s.amountMinor);
+  /// [slice]'s part of the ring, from 0 to 1: its share of the [slices],
+  /// which fill the ring between them.
+  double shareOf(Slice slice) {
+    final shown = slices.fold(0, (sum, s) => sum + s.amountMinor);
+    return shown <= 0 ? 0 : slice.amountMinor / shown;
+  }
 
   /// Spent so far less what was spent by the same day of the window before;
   /// negative when spending is lower. Null with nothing to compare.

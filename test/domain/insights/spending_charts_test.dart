@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pesaclarity/src/domain/enums.dart';
+import 'package:pesaclarity/src/domain/home/home_period.dart';
+import 'package:pesaclarity/src/domain/insights/insights_summary.dart';
 import 'package:pesaclarity/src/domain/insights/spending_charts.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 
@@ -71,6 +73,70 @@ void main() {
     expect(chart.slices, [
       (key: const CategorySlice(1), amountMinor: kes(500)),
     ]);
+  });
+
+  test('a refund that outweighs its category still comes off the total', () {
+    final entries = [
+      // Shoes bought in September, and KES 5,000 back for them in October.
+      entry(
+        at: eat(2026, 9, 28),
+        amount: kes(5000),
+        categoryId: 2,
+        categoryType: CategoryType.expense,
+      ),
+      inflow(
+        at: eat(2026, 10, 3),
+        amount: kes(5000),
+        payeeId: 4,
+        categoryId: 2,
+        categoryType: CategoryType.expense,
+      ),
+      // Groceries in October.
+      entry(
+        at: eat(2026, 10, 5),
+        amount: kes(30000),
+        categoryId: 1,
+        categoryType: CategoryType.expense,
+        isDailySpending: true,
+      ),
+    ];
+    final chart = SpendingChart.of(
+      entries,
+      period: ChartPeriod.month,
+      today: today,
+    );
+    // Shopping has nothing left to show, and groceries fill the ring.
+    expect(chart.slices, [
+      (key: const CategorySlice(1), amountMinor: kes(30000)),
+    ]);
+    expect(chart.shareOf(chart.slices.single), 1);
+    // One total: the ring's, the line's under it, the month's and Home's.
+    expect(chart.totalMinor, kes(25000));
+    expect(chart.cumulative.last, kes(25000));
+    expect(
+      InsightsSummary.of(entries, month: today.yearMonth).current.spendingMinor,
+      kes(25000),
+    );
+    expect(
+      InOut.of(entries, HomePeriod.thisMonth.spanOn(today)).outMinor,
+      kes(25000),
+    );
+  });
+
+  test('the slices fill the ring between them', () {
+    final chart = SpendingChart.of(
+      [
+        for (var c = 1; c <= 3; c++)
+          entry(at: eat(2026, 10, 2), amount: kes(1000), categoryId: c),
+        entry(at: eat(2026, 10, 2), amount: kes(1000)),
+      ],
+      period: ChartPeriod.month,
+      today: today,
+    );
+    expect([
+      for (final s in chart.slices) chart.shareOf(s),
+    ], List.filled(4, 0.25));
+    expect(chart.totalMinor, kes(4000));
   });
 
   test('puts the smaller slices together', () {

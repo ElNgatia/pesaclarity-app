@@ -197,10 +197,7 @@ class _BreakdownCard extends StatelessWidget {
                 dimension: 128,
                 child: CustomPaint(
                   painter: _RingPainter(
-                    fractions: [
-                      for (final s in chart.slices)
-                        s.amountMinor / chart.totalMinor,
-                    ],
+                    fractions: [for (final s in chart.slices) chart.shareOf(s)],
                     colors: [
                       for (final (i, s) in chart.slices.indexed)
                         colorOf(i, s.key),
