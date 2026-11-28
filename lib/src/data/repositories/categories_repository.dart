@@ -142,12 +142,19 @@ class DriftCategoriesRepository implements CategoriesRepository {
         );
   });
 
+  /// Whether Plan holds anything for [categoryId]: a one-off or arrear, or
+  /// a monthly budget or bill.
   Future<bool> _hasBudget(int categoryId) async =>
       await (_db.select(_db.budgetItems)
-            ..where((b) => b.categoryId.equals(categoryId))
-            ..limit(1))
-          .getSingleOrNull() !=
-      null;
+                ..where((b) => b.categoryId.equals(categoryId))
+                ..limit(1))
+              .getSingleOrNull() !=
+          null ||
+      await (_db.select(_db.recurring)
+                ..where((r) => r.categoryId.equals(categoryId))
+                ..limit(1))
+              .getSingleOrNull() !=
+          null;
 
   @override
   Future<void> rename(int id, String name) => _db.transaction(() async {
