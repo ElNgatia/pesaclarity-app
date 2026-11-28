@@ -828,16 +828,24 @@ class ShareRepository {
       throw const ShareRefused.unreadable();
     }
     final from = log.members[header.from];
-    if (from == null || from.removed || from.publicKey == null) {
+    // Someone this phone has not heard of: the Owner's file that adds them
+    // may still be on its way.
+    if (from == null) throw const ShareRefused.notMember(mayOpenLater: true);
+    if (from.removed || from.publicKey == null) {
       throw const ShareRefused.notMember();
     }
-    if (!from.role.canSend) throw const ShareRefused.viewer();
-    // Only the Owner replaces the key, and a file under an older key than
-    // this phone has is from before a removal.
-    if (header.rekeyWrapped != null && from.role != ShareRole.owner) {
-      if (header.epoch != s.epoch) throw const ShareRefused.unreadable();
+    // The Owner may have changed their role since this phone last heard.
+    if (!from.role.canSend) {
+      throw const ShareRefused.viewer(mayOpenLater: true);
     }
+    // A file under an older key than this phone has is from before a
+    // removal.
     if (header.epoch < s.epoch) throw const ShareRefused.unreadable();
+    // Only the Owner replaces the key. A member's file under a newer one
+    // opens once the Owner's file has brought that key.
+    if (header.epoch > s.epoch && from.role != ShareRole.owner) {
+      throw const ShareRefused.unreadable(mayOpenLater: true);
+    }
     final keys = _keys(s);
     final OpenedShareFile opened;
     try {
@@ -848,9 +856,6 @@ class ShareRepository {
         theirPublic: from.publicKey!,
       );
     } on ShareFileException {
-      throw const ShareRefused.unreadable();
-    }
-    if (header.epoch > s.epoch && from.role != ShareRole.owner) {
       throw const ShareRefused.unreadable();
     }
     return (s, log, opened, from);
@@ -896,9 +901,29 @@ class ShareRepository {
     );
   }
 
+  /// Whether [bytes] is an update file this phone has applied already.
+  /// False for anything that is not an update file.
+  Future<bool> hasApplied(List<int> bytes) async {
+    final String fileId;
+    try {
+      fileId = _codec.readHeader(bytes).file;
+    } on ShareFileException {
+      return false;
+    }
+    final row = await (_db.select(
+      _db.shareFiles,
+    )..where((f) => f.fileId.equals(fileId))).getSingleOrNull();
+    return row != null;
+  }
+
   /// Opens [bytes] and writes what it holds. Balances and the journal are
   /// worked out again from the records; nothing about them is merged.
+  ///
+  /// A file applied before changes nothing, and that is looked at first:
+  /// its sender may have been removed since, or the key replaced, and it
+  /// would no longer open.
   Future<MergeOutcome> apply(List<int> bytes) => _db.transaction(() async {
+    if (await hasApplied(bytes)) return const MergeOutcome.nothing();
     final (s, log, opened, from) = await _open(bytes);
     final fileId = opened.header.file;
     final incoming = _changes(opened);
@@ -907,10 +932,6 @@ class ShareRepository {
       incoming,
       signed: await _signed(s, log, incoming),
     );
-    final already = await (_db.select(
-      _db.shareFiles,
-    )..where((f) => f.fileId.equals(fileId))).getSingleOrNull();
-    if (already != null) return outcome;
     for (final c in outcome.accepted) {
       await _log(c, fromFile: fileId);
     }

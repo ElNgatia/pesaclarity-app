@@ -362,6 +362,151 @@ void main() {
     expect(await me.payees(), isNot(contains('Sneaky')));
   });
 
+  group('a refused file', () {
+    /// Why [phone] refuses [bytes].
+    Future<ShareRefused> refusal(Phone phone, List<int> bytes) async {
+      try {
+        await phone.repo.apply(bytes);
+      } on ShareRefused catch (e) {
+        return e;
+      }
+      fail('The file was not refused');
+    }
+
+    test('never opens when it is not a file, changed, or for someone '
+        'else', () async {
+      final me = Phone('Achieng');
+      final jane = Phone('Jane');
+      final brian = Phone('Brian');
+      await share(me, {jane: ShareRole.member, brian: ShareRole.member});
+      await me.spend(await me.account('Cash box'), 'Naivas', 100);
+      final out = await me.repo.buildUpdate(await jane.id, spaceName: 'Home');
+      final changed = [...out.bytes]..[out.bytes.length - 20] ^= 1;
+      expect((await refusal(jane, const [1, 2, 3])).mayOpenLater, isFalse);
+      expect((await refusal(jane, changed)).mayOpenLater, isFalse);
+      expect((await refusal(brian, out.bytes)).mayOpenLater, isFalse);
+      expect(await jane.repo.hasApplied(const [1, 2, 3]), isFalse);
+    });
+
+    test('may open later when its sender is new to this phone', () async {
+      final me = Phone('Achieng');
+      final jane = Phone('Jane');
+      final brian = Phone('Brian');
+      await share(me, {jane: ShareRole.member});
+      await share(me, {brian: ShareRole.member});
+      await brian.spend(await brian.account('Brian cash'), 'Naivas', 100);
+      final out = await brian.repo.buildUpdate(
+        await jane.id,
+        spaceName: 'Home',
+      );
+      expect((await refusal(jane, out.bytes)).mayOpenLater, isTrue);
+      // The owner's next file says who Brian is.
+      await me.sendTo(jane);
+      await jane.repo.apply(out.bytes);
+      expect(await jane.payees(), ['Naivas']);
+    });
+
+    test('may open later when its sender is a Viewer here: the owner may '
+        'have changed that', () async {
+      final me = Phone('Achieng');
+      final jane = Phone('Jane');
+      final brian = Phone('Brian');
+      await share(me, {jane: ShareRole.member, brian: ShareRole.viewer});
+      await me.sendTo(jane);
+      // The owner makes Brian a Member, and his phone hears first.
+      me.now += 1000;
+      await me.repo.setRole(await brian.id, ShareRole.member);
+      await me.sendTo(brian);
+      brian.now += 2000;
+      await brian.spend(await brian.account('Brian cash'), 'Naivas', 100);
+      final out = await brian.repo.buildUpdate(
+        await jane.id,
+        spaceName: 'Home',
+      );
+      expect((await refusal(jane, out.bytes)).mayOpenLater, isTrue);
+      await me.sendTo(jane);
+      await jane.repo.apply(out.bytes);
+      expect(await jane.payees(), ['Naivas']);
+    });
+
+    test('may open later under a key this phone has not had yet, and '
+        'never under one from before a removal', () async {
+      final me = Phone('Achieng');
+      final jane = Phone('Jane');
+      final brian = Phone('Brian');
+      final otieno = Phone('Otieno');
+      await share(me, {
+        jane: ShareRole.member,
+        brian: ShareRole.member,
+        otieno: ShareRole.member,
+      });
+      await me.sendTo(jane);
+      await me.sendTo(brian);
+      await jane.spend(await jane.account('Jane cash'), 'Water bill', 1200);
+      final underOldKey = await jane.repo.buildUpdate(
+        await brian.id,
+        spaceName: 'Home',
+      );
+      // The owner removes Otieno, and Brian's phone gets the new key.
+      me.now += 1000;
+      await me.repo.remove(await otieno.id);
+      await me.sendTo(brian);
+      brian.now += 2000;
+      await brian.spend(await brian.account('Brian cash'), 'Naivas', 100);
+      final underNewKey = await brian.repo.buildUpdate(
+        await jane.id,
+        spaceName: 'Home',
+      );
+
+      expect((await refusal(brian, underOldKey.bytes)).mayOpenLater, isFalse);
+      expect((await refusal(jane, underNewKey.bytes)).mayOpenLater, isTrue);
+      await me.sendTo(jane);
+      await jane.repo.apply(underNewKey.bytes);
+      expect(await jane.payees(), ['Naivas', 'Water bill']);
+    });
+
+    test('never opens from someone who has been removed', () async {
+      final me = Phone('Achieng');
+      final jane = Phone('Jane');
+      final brian = Phone('Brian');
+      await share(me, {jane: ShareRole.member, brian: ShareRole.member});
+      await me.sendTo(jane);
+      await brian.spend(await brian.account('Brian cash'), 'Sneaky', 1);
+      final out = await brian.repo.buildUpdate(
+        await jane.id,
+        spaceName: 'Home',
+      );
+      me.now += 1000;
+      await me.repo.remove(await brian.id);
+      await me.sendTo(jane);
+      expect((await refusal(jane, out.bytes)).mayOpenLater, isFalse);
+    });
+  });
+
+  test('a file applied before changes nothing, even when it would no '
+      'longer open', () async {
+    final me = Phone('Achieng');
+    final jane = Phone('Jane');
+    final brian = Phone('Brian');
+    await share(me, {jane: ShareRole.member, brian: ShareRole.member});
+    await me.sendTo(jane);
+    await brian.spend(await brian.account('Brian cash'), 'Naivas', 100);
+    final out = await brian.repo.buildUpdate(await jane.id, spaceName: 'Home');
+    expect(await jane.repo.hasApplied(out.bytes), isFalse);
+    await jane.repo.apply(out.bytes);
+    expect(await jane.repo.hasApplied(out.bytes), isTrue);
+
+    // Brian is removed, which also replaces the key: his file is from a
+    // removed member now, and under the old key.
+    me.now += 1000;
+    await me.repo.remove(await brian.id);
+    await me.sendTo(jane);
+    expect((await jane.repo.state())!.epoch, 1);
+    final again = await jane.repo.apply(out.bytes);
+    expect(again.accepted, isEmpty);
+    expect(await jane.payees(), ['Naivas']);
+  });
+
   group('limits and roles', () {
     test('a Household holds 6 people', () async {
       final me = Phone('Achieng');

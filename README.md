@@ -74,6 +74,8 @@ flutter run --flavor foss --dart-define=PESACLARITY_API_URL=https://api.example.
 
 Only `https` is accepted, apart from `http://10.0.2.2`, `localhost` and `127.0.0.1` for local development. Without it, the app works fully without an account and sign-in explains that accounts come in a later update.
 
+Group sync for shared spaces is off in every build: nothing shows it and nothing is sent. A test build turns it on with `--dart-define=GROUP_SYNC=true`. It then syncs through the same server, with the pinned client, or through a test server named with `--dart-define=GROUP_SYNC_URL=...`, with the plain one. The owner of a space needs a licence to turn sync on. Licences are not issued yet, so a test build carries one in `--dart-define=GROUP_SYNC_LICENCE=pclic.1...`, minted with the server's `ngome-licence-key mint` for the key the server checks against. The licence is in the built app, where anyone holding the file can read it: use it for test builds only, and mint it to last no longer than the test. The app never shows, logs or saves it.
+
 ## Project layout
 
 ```text

@@ -1,13 +1,17 @@
+import 'dart:convert';
+
 import '../repositories/app_settings_repository.dart';
 import 'group_sync.dart';
 
 /// Keeps each shared space's pull cursor in that space's own encrypted
 /// database (its app settings table), so a restart carries on where the
-/// last sync stopped instead of pulling everything again.
+/// last sync stopped instead of pulling everything again. The files that
+/// are still waiting to be opened are kept beside it, sealed as they came.
 class SettingsSyncCursorStore implements SyncCursorStore {
   SettingsSyncCursorStore(this._settings);
 
   static const key = 'group_sync_cursor';
+  static const waitingKey = 'group_sync_waiting';
 
   final AppSettingsRepository _settings;
 
@@ -24,8 +28,57 @@ class SettingsSyncCursorStore implements SyncCursorStore {
     await _settings.writeJson(key, all);
   }
 
+  @override
+  Future<List<WaitingFile>> waiting(String space) async {
+    final saved = (await _settings.readJson(waitingKey))?[space];
+    if (saved is! List) return [];
+    final out = <WaitingFile>[];
+    for (final w in saved) {
+      if (w case {
+        'id': final String id,
+        'from': final String from,
+        'since': final int since,
+        'file': final String file,
+      }) {
+        try {
+          out.add(
+            WaitingFile(
+              id: id,
+              from: from,
+              since: since,
+              file: base64.decode(file),
+            ),
+          );
+        } on FormatException {
+          // Not as this phone wrote it: left out.
+        }
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<void> keepWaiting(String space, List<WaitingFile> files) async {
+    final all = {...?await _settings.readJson(waitingKey)};
+    if (files.isEmpty) {
+      all.remove(space);
+    } else {
+      all[space] = [
+        for (final w in files)
+          {
+            'id': w.id,
+            'from': w.from,
+            'since': w.since,
+            'file': base64.encode(w.file),
+          },
+      ];
+    }
+    await _settings.writeJson(waitingKey, all);
+  }
+
   /// Starts the space again from the beginning, after the owner turns sync
-  /// off and the server forgets it.
+  /// off and the server forgets it. Files still waiting stay: they are
+  /// tried again when sync is back.
   Future<void> clear(String space) async {
     final all = {...?await _settings.readJson(key)}..remove(space);
     await _settings.writeJson(key, all);

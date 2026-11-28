@@ -214,6 +214,10 @@ class GroupSyncClient {
     List<int> pcshare, {
     List<int>? toSignKey,
   }) async {
+    // What the server would say of anything past the largest size step.
+    if (pcshare.length + 4 > syncSizeSteps.last) {
+      throw const GroupSyncException(413, 'too_large');
+    }
     final r = await _call(
       'POST',
       '$_base/batches',
@@ -226,7 +230,10 @@ class GroupSyncClient {
     return r['cursor']! as int;
   }
 
-  /// What is waiting for this member after [since].
+  /// What is waiting for this member after [since], a cursor from an
+  /// earlier pull, or 0 for everything. Cursors are the server's: they
+  /// start anywhere, and a space made again starts somewhere else, so
+  /// [SyncPull.next] can be lower than [since].
   Future<SyncPull> pull(int since) async {
     final r = await _call('GET', '$_base/batches?since=$since');
     final batches = [
