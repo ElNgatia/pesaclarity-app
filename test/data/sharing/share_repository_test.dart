@@ -429,8 +429,8 @@ void main() {
       expect(await jane.payees(), ['Naivas']);
     });
 
-    test('may open later under a key this phone has not had yet, and '
-        'never under one from before a removal', () async {
+    test('may open later under a key this phone has not had yet, while '
+        'one under a key from before a removal opens', () async {
       final me = Phone('Achieng');
       final jane = Phone('Jane');
       final brian = Phone('Brian');
@@ -458,7 +458,9 @@ void main() {
         spaceName: 'Home',
       );
 
-      expect((await refusal(brian, underOldKey.bytes)).mayOpenLater, isFalse);
+      // Jane is still in the space, and Brian's phone holds the first key.
+      await brian.repo.apply(underOldKey.bytes);
+      expect(await brian.payees(), ['Naivas', 'Water bill']);
       expect((await refusal(jane, underNewKey.bytes)).mayOpenLater, isTrue);
       await me.sendTo(jane);
       await jane.repo.apply(underNewKey.bytes);

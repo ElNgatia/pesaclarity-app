@@ -838,15 +838,25 @@ class ShareRepository {
     if (!from.role.canSend) {
       throw const ShareRefused.viewer(mayOpenLater: true);
     }
-    // A file under an older key than this phone has is from before a
-    // removal.
-    if (header.epoch < s.epoch) throw const ShareRefused.unreadable();
     // Only the Owner replaces the key. A member's file under a newer one
     // opens once the Owner's file has brought that key.
     if (header.epoch > s.epoch && from.role != ShareRole.owner) {
       throw const ShareRefused.unreadable(mayOpenLater: true);
     }
     final keys = _keys(s);
+    // A file under an older key than this phone has was sealed before its
+    // sender heard of a removal. It is taken all the same: its sender is
+    // still in the space (checked above), has marked it sent, and will not
+    // send what it holds again. Whoever was removed knows the old key, but
+    // a file is also sealed with the secret of its sender's and
+    // recipient's own key pairs, which nobody else has. So they can
+    // neither make nor read a file between two other members, and their
+    // own files are refused above. The file has to open under the key
+    // this phone holds for its epoch.
+    final older = header.epoch < s.epoch;
+    if (older && keys[header.epoch] == null) {
+      throw const ShareRefused.unreadable();
+    }
     final OpenedShareFile opened;
     try {
       opened = await _codec.open(
@@ -858,7 +868,21 @@ class ShareRepository {
     } on ShareFileException {
       throw const ShareRefused.unreadable();
     }
+    // A file that carries its key opens with that one: it has to be this
+    // phone's own key for the epoch.
+    if (older && !_sameBytes(opened.spaceKey, keys[header.epoch]!)) {
+      throw const ShareRefused.unreadable();
+    }
     return (s, log, opened, from);
+  }
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a[i] ^ b[i];
+    }
+    return diff == 0;
   }
 
   List<ShareChange> _changes(OpenedShareFile f) {

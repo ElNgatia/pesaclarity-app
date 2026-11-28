@@ -172,6 +172,85 @@ void main() {
     expect(r.received, 1);
   });
 
+  test('a change synced before its sender hears of a removal reaches the '
+      "owner, and the removed member's own file is passed over", () async {
+    final me = Phone('Achieng');
+    final jane = Phone('Jane Wairimu');
+    final brian = Phone('Brian');
+    await me.account('Cash box');
+    await _shareAll(me, {jane: ShareRole.member, brian: ShareRole.member});
+    final server = FakeSyncServer();
+    final mine = await _join(me, server);
+    final janes = await _join(jane, server);
+    final brians = await _join(brian, server);
+
+    // The owner removes Brian, which replaces the key on the owner's
+    // phone. Nobody else hears before its next sync: Jane syncs a purchase
+    // first, and so does Brian, both under the key from before.
+    me.now += 1000;
+    await me.repo.remove(await brian.id);
+    jane.now += 2000;
+    final janeCash = (await jane.db.select(jane.db.accounts).getSingle()).id;
+    await jane.spend(janeCash, 'Naivas', 2340);
+    expect((await janes.once()).sent, 2);
+    expect((await jane.repo.state())!.epoch, 0);
+    brian.now += 3000;
+    final brianCash = (await brian.db.select(brian.db.accounts).getSingle()).id;
+    await brian.spend(brianCash, 'Sneaky', 1);
+    expect((await brians.once()).sent, 2);
+
+    final got = await mine.once();
+    expect(got.failure, isNull);
+    expect(got.received, 1);
+    expect(got.waiting, 0);
+    expect(await me.payees(), ['Naivas']);
+    expect(server.members, isNot(contains(brians.key)));
+
+    // The owner's file then brings Jane's phone the new key.
+    expect((await janes.once()).failure, isNull);
+    expect((await jane.repo.state())!.epoch, 1);
+    expect((await jane.repo.members())[await brian.id]!.removed, isTrue);
+  });
+
+  test('a file under a key from before a removal comes in late, from a '
+      'member who is still in the space', () async {
+    final me = Phone('Achieng');
+    final jane = Phone('Jane Wairimu');
+    final brian = Phone('Brian');
+    final otieno = Phone('Otieno');
+    await _shareAll(me, {
+      jane: ShareRole.member,
+      brian: ShareRole.member,
+      otieno: ShareRole.member,
+    });
+    final server = FakeSyncServer();
+    final mine = await _join(me, server);
+    final janes = await _join(jane, server);
+    final brians = await _join(brian, server);
+    await _join(otieno, server);
+
+    // Brian seals an update under the first key...
+    await brian.spend(await brian.account('Brian cash'), 'Naivas', 2340);
+    final old = await brian.repo.buildUpdate(
+      await jane.id,
+      spaceName: 'Home at Kilimani',
+    );
+    // ...and it reaches the server after the owner has removed Otieno
+    // and Jane has the new key.
+    me.now += 1000;
+    await me.repo.remove(await otieno.id);
+    await mine.once();
+    expect((await janes.once()).received, 1);
+    expect((await jane.repo.state())!.epoch, 1);
+    server.put(brians.key, padForSync(old.bytes), to: janes.key);
+
+    final r = await janes.once();
+    expect(r.failure, isNull);
+    expect(r.received, 1);
+    expect(r.waiting, 0);
+    expect(await jane.payees(), ['Naivas']);
+  });
+
   test('a removed member is refused by the server', () async {
     final me = Phone('Achieng');
     final jane = Phone('Jane Wairimu');
@@ -357,45 +436,6 @@ void main() {
       server.calls.clear();
       expect((await janes.once()).received, 0);
       expect(server.calls, ['GET batches?since=$tip']);
-    });
-
-    test('because it is under a key from before a removal is passed '
-        'over', () async {
-      final me = Phone('Achieng');
-      final jane = Phone('Jane Wairimu');
-      final brian = Phone('Brian');
-      final otieno = Phone('Otieno');
-      await _shareAll(me, {
-        jane: ShareRole.member,
-        brian: ShareRole.member,
-        otieno: ShareRole.member,
-      });
-      final server = FakeSyncServer();
-      final mine = await _join(me, server);
-      final janes = await _join(jane, server);
-      final brians = await _join(brian, server);
-      await _join(otieno, server);
-
-      // Brian seals an update under the first key...
-      await brian.spend(await brian.account('Brian cash'), 'Naivas', 2340);
-      final old = await brian.repo.buildUpdate(
-        await jane.id,
-        spaceName: 'Home at Kilimani',
-      );
-      // ...and it reaches the server after the owner has removed Otieno
-      // and Jane has the new key.
-      me.now += 1000;
-      await me.repo.remove(await otieno.id);
-      await mine.once();
-      expect((await janes.once()).received, 1);
-      expect((await jane.repo.state())!.epoch, 1);
-      server.put(brians.key, padForSync(old.bytes), to: janes.key);
-
-      final r = await janes.once();
-      expect(r.failure, isNull);
-      expect(r.received, 0);
-      expect(r.waiting, 0);
-      expect(await jane.payees(), isEmpty);
     });
 
     test('because its key has not come yet is kept, and opens after the '

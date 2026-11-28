@@ -260,9 +260,9 @@ class GroupSync {
   /// Applies what is waiting on the server for this member.
   ///
   /// One file never holds up the rest. A file that will never open here
-  /// (not an update file, changed, for someone else, under a key from
-  /// before a removal, or from someone since removed) is passed over. A
-  /// file that may open later is kept, and tried again after everything
+  /// (not an update file, changed, for someone else, under an older key
+  /// this phone never had, or from someone since removed) is passed over.
+  /// A file that may open later is kept, and tried again after everything
   /// else: what it waits for (the Owner's file with the new member, role
   /// or key) can only be further on, never before it. The cursor moves on
   /// either way, so the server is never asked for the same files twice.
