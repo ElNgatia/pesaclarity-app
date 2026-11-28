@@ -74,6 +74,12 @@ final goalsOverviewProvider = FutureProvider<GoalsOverview>((ref) async {
       month.startInstant,
       now,
     ),
+    debtsTakenThisMonthMinor: borrowedInto(
+      accounts,
+      await ref
+          .watch(transactionsRepositoryProvider)
+          .ledgerEntries(from: month.startInstant, to: now),
+    ),
     lentOutstandingMinor: lending.owedToYouMinor,
     lentOutstandingAtMonthStartMinor: lending.lent.fold(
       0,
