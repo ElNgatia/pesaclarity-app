@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/database/app_database.dart';
 import '../../../data/database/database_providers.dart';
+import '../../../data/repositories/app_settings_repository.dart';
 import '../../../domain/categoriser/categoriser.dart';
 import '../../../domain/categoriser/suggester.dart';
 import '../../../domain/ledger/ledger_entry.dart';
@@ -22,6 +23,12 @@ class AutoCategoriser {
   /// The model stays open for the whole run even if it is reloaded
   /// meanwhile; one already replaced categorises nothing (0), and its
   /// replacement takes the next run.
+  ///
+  /// A similar payee the person sorted by hand sets the category of new
+  /// transactions only, those no whole run has seen yet. For the rest it
+  /// changes nothing: sorting one payee never re-sorts what is already in
+  /// the ledger, and a category it gave earlier stays until the person's
+  /// own choice for the payee replaces it.
   Future<int> autoCategorise(
     CategorySuggester suggester, {
     Iterable<int>? transactionIds,
@@ -68,6 +75,10 @@ class AutoCategoriser {
 
     query.where(conditions.reduce((a, b) => a & b));
 
+    // Read before the rows, so every transaction up to it is in them or
+    // has a category of its own.
+    final seenUpTo = await _seenUpTo();
+    final newest = await _newestId();
     final rows = await query.get();
     var changed = 0;
     const batchSize = 200;
@@ -119,7 +130,16 @@ class AutoCategoriser {
             note: tx.item,
           );
 
-          final suggestion = suggester.suggest(entry);
+          // Without a mark this is the first run since similar payees
+          // came: everything here was in the ledger before them.
+          final isNew = seenUpTo != null && tx.id > seenUpTo;
+          final suggestion = suggester.suggest(entry, similar: isNew);
+          if (!isNew &&
+              tx.autoCategoryId != null &&
+              tx.autoCategorySource == SuggestionSource.similarPayee &&
+              suggestion?.source != SuggestionSource.correction) {
+            continue;
+          }
           final int? newAutoId;
           final SuggestionSource? newSource;
           final double? newConfidence;
@@ -152,8 +172,36 @@ class AutoCategoriser {
       });
     }
 
+    // Only a whole run has seen every transaction up to the newest.
+    if (transactionIds == null && payeeId == null && newest != null) {
+      await _markSeen(newest);
+    }
     return changed;
   }
+
+  /// Where the open space keeps the newest transaction a whole run has
+  /// been through. Later ones are new: a similar payee can sort them.
+  static const seenUpToKey = 'categoriser.seenUpTo';
+
+  Future<int?> _seenUpTo() async {
+    final id = (await DriftAppSettingsRepository(_db)
+        .readJson(seenUpToKey))?['id'];
+    return id is int ? id : null;
+  }
+
+  Future<int?> _newestId() {
+    final newest = _db.transactions.id.max();
+    return (_db.selectOnly(
+      _db.transactions,
+    )..addColumns([newest])).map((row) => row.read(newest)).getSingle();
+  }
+
+  /// Moves the mark up to [id], never back: runs can overlap.
+  Future<void> _markSeen(int id) => _db.transaction(() async {
+    final seen = await _seenUpTo();
+    if (seen != null && seen >= id) return;
+    await DriftAppSettingsRepository(_db).writeJson(seenUpToKey, {'id': id});
+  });
 }
 
 final autoCategoriserProvider = Provider<AutoCategoriser>(

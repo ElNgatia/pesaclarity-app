@@ -137,6 +137,10 @@ enum SuggestionSource {
 
   /// Built-in payee defaults and rules, used when no model is installed.
   rules,
+
+  /// The most similar payee the person has sorted by hand, for a payee
+  /// nothing above knows (see `SimilarPayeeIndex`).
+  similarPayee,
 }
 
 /// How an imported statement compared with the ledger.

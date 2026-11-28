@@ -94,7 +94,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 49;
+  int get schemaVersion => 50;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -444,6 +444,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 49) {
         await _addColumnIfMissing(m, categories, categories.parentId);
       }
+      // Version 50 changes no table. An automatic category can now come
+      // from a similar payee the person sorted
+      // (`SuggestionSource.similarPayee`), a word earlier versions cannot
+      // read: the new number keeps a backup with it out of them.
       // Plain English names: the seeded giving category, unless renamed.
       if (from < 17) {
         await customStatement(

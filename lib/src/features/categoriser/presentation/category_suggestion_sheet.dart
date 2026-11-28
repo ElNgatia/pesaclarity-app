@@ -25,7 +25,16 @@ String suggestionSourceLabel(SuggestionSource source) => switch (source) {
   SuggestionSource.correction => 'Your earlier choice for this payee',
   SuggestionSource.model => 'Suggested on this phone',
   SuggestionSource.rules => 'Based on the payee and message type',
+  SuggestionSource.similarPayee => 'Like a payee you sorted',
 };
+
+/// Why [suggestion] was made: for a similar payee, which one ("Like NAIVAS
+/// KILIMANI"), otherwise where it came from.
+String suggestionReason(CategorySuggestion suggestion) =>
+    switch (suggestion.like) {
+      final like? => 'Like $like',
+      null => suggestionSourceLabel(suggestion.source),
+    };
 
 /// Sets [entry]'s category to [categoryId], for that transaction only,
 /// then offers to use it for all of the payee's transactions.
@@ -244,7 +253,7 @@ class _CategorySuggestionSheetState
                   const SizedBox(height: 2),
                   Text(
                     '${suggestion.percent}% sure · '
-                    '${suggestionSourceLabel(suggestion.source)}',
+                    '${suggestionReason(suggestion)}',
                     style: theme.textTheme.bodyMedium!.copyWith(
                       color: colors.textMuted,
                     ),

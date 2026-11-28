@@ -12,6 +12,7 @@ import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/categories/default_categories.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/export/export_tables.dart';
+import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/lending/loan_link.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/calendar.dart';
@@ -111,6 +112,35 @@ class _Body extends ConsumerWidget {
     );
   }
 
+  /// Where an automatic category came from: "Like NAIVAS KILIMANI" when a
+  /// similar payee the person sorted gave it and still would.
+  String _autoNote(WidgetRef ref) {
+    const predicted = 'Predicted automatically';
+    final r = detail.record;
+    if (r.autoCategorySource != SuggestionSource.similarPayee) return predicted;
+    final like = ref
+        .watch(categorySuggesterProvider)
+        ?.likeSortedPayee(
+          LedgerEntry(
+            id: r.id,
+            accountId: r.accountId,
+            occurredAt: r.occurredAt,
+            amountMinor: r.amountMinor,
+            direction: r.direction,
+            kind: r.kind ?? TransactionKind.bank,
+            currency: r.currency,
+            payeeId: r.payeeId,
+            payeeName: detail.payee?.displayName,
+            counterpartyName: r.counterpartyName,
+            counterpartyKind: r.counterpartyKind,
+            counterpartyValue: r.counterpartyValue,
+          ),
+        );
+    return like != null && like.categoryId == r.autoCategoryId
+        ? suggestionReason(like)
+        : predicted;
+  }
+
   Future<void> _pickCategory(BuildContext context, WidgetRef ref) async {
     final payee = detail.payee;
     final subject = _loanSubject;
@@ -205,7 +235,7 @@ class _Body extends ConsumerWidget {
         : detail.isCategoryOverridden
         ? 'Set for this transaction'
         : detail.isCategoryAuto
-        ? 'Predicted automatically'
+        ? _autoNote(ref)
         : payee != null && payee.defaultCategoryId != null
         ? 'From ${payee.displayName}'
         : null;

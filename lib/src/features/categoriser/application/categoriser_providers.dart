@@ -8,6 +8,7 @@ import '../../../data/repositories/categories_repository.dart';
 import '../../../data/repositories/category_suggestions_repository.dart';
 import '../../../domain/categoriser/categoriser.dart';
 import '../../../domain/categoriser/learning.dart';
+import '../../../domain/categoriser/similar_payees.dart';
 import '../../../domain/categoriser/suggester.dart';
 import '../../../domain/categoriser/trainable.dart';
 import '../../../domain/privacy/consent.dart';
@@ -90,6 +91,14 @@ final _correctionsProvider = StreamProvider<Map<String, int>>(
   (ref) => ref.watch(categorySuggestionsRepositoryProvider).watchCorrections(),
 );
 
+/// The payees the person has sorted by hand in the open space, indexed so
+/// a new payee is sorted like the one it is most like. Each space has its
+/// own: a payee sorted in one never sorts a payee in another.
+final similarPayeesProvider = StreamProvider<SimilarPayeeIndex>(
+  (ref) =>
+      ref.watch(categorySuggestionsRepositoryProvider).watchSimilarPayees(),
+);
+
 /// Suggests categories for uncategorised transactions; null while loading.
 final categorySuggesterProvider = Provider<CategorySuggester?>((ref) {
   // While the model reloads, the last one is closing: none until the new
@@ -100,7 +109,14 @@ final categorySuggesterProvider = Provider<CategorySuggester?>((ref) {
   };
   final categories = ref.watch(categoryListProvider).value;
   final corrections = ref.watch(_correctionsProvider).value;
-  if (loaded == null || categories == null || corrections == null) {
+  // Waited for like the rest, so new payments are never categorised a
+  // moment before it is ready, nor with the index of the space that was
+  // open before. If it cannot be read, suggestions go on without it.
+  final similar = ref.watch(similarPayeesProvider);
+  if (loaded == null ||
+      categories == null ||
+      corrections == null ||
+      similar is AsyncLoading) {
     return null;
   }
   return CategorySuggester(
@@ -110,6 +126,10 @@ final categorySuggesterProvider = Provider<CategorySuggester?>((ref) {
         CategoryOption(id: c.id, key: c.key, type: c.type),
     ],
     corrections: corrections,
+    similarPayees: switch (similar) {
+      AsyncData(:final value) => value,
+      _ => null,
+    },
   );
 });
 

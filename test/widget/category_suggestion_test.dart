@@ -115,4 +115,88 @@ void main() {
       expect(find.text('Uncategorised · Tap to choose'), findsNothing);
     },
   );
+  testAppWidgets('a payee like one sorted by hand says which one', (
+    tester,
+  ) async {
+    final db = openTestDatabase();
+    late int westlands;
+    await tester.runAsync(() async {
+      final mpesa = await db
+          .into(db.accounts)
+          .insert(
+            AccountsCompanion.insert(
+              name: 'M-Pesa',
+              type: AccountType.mpesa,
+              openingDate: DateTime.utc(2026, 9),
+            ),
+          );
+      final groceries = await (db.select(
+        db.categories,
+      )..where((c) => c.key.equals('groceries'))).getSingle();
+      Future<int> till(
+        String name,
+        String till,
+        int hour, {
+        int? setByHand,
+        int? likeSorted,
+      }) => db
+          .into(db.transactions)
+          .insert(
+            TransactionsCompanion.insert(
+              accountId: mpesa,
+              occurredAt: DateTime.utc(2026, 10, 28, hour - 3),
+              amountMinor: 50000,
+              direction: TransactionDirection.outflow,
+              kind: const Value(TransactionKind.till),
+              source: TransactionSource.sms,
+              counterpartyName: Value(name),
+              counterpartyKind: const Value(PayeeIdentifierKind.till),
+              counterpartyValue: Value(till),
+              categoryOverrideId: Value(setByHand),
+              autoCategoryId: Value(likeSorted),
+              autoCategorySource: Value(
+                likeSorted == null ? null : SuggestionSource.similarPayee,
+              ),
+              autoCategoryConfidence: Value(likeSorted == null ? null : 0.9),
+            ),
+          );
+      // Sorted by hand; one that was already there; one sorted like it.
+      await till(
+        'ZAWADI GREENS KILIMANI',
+        '000111',
+        7,
+        setByHand: groceries.id,
+      );
+      westlands = await till('ZAWADI GREENS WESTLANDS', '000222', 6);
+      await till('ZAWADI GREENS RUAKA', '000333', 5, likeSorted: groceries.id);
+    });
+    await _pump(tester, db);
+
+    // Offered, not applied: the payment was there before.
+    expect(find.text('Groceries and household? 90%'), findsOneWidget);
+    await tester.tap(find.text('ZAWADI GREENS WESTLANDS'));
+    await tester.pumpAndSettle();
+    expect(find.text('SUGGESTED CATEGORY'), findsOneWidget);
+    expect(find.text('90% sure · Like ZAWADI GREENS KILIMANI'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('category-accept')));
+    await _settle(tester);
+    final log = await tester.runAsync(
+      () => db.select(db.categoryConfirmations).get(),
+    );
+    expect(log!.single.transactionId, westlands);
+    expect(log.single.accepted, isTrue);
+    expect(log.single.suggestionSource, SuggestionSource.similarPayee);
+
+    // One sorted automatically says so where its category shows.
+    expect(
+      findDetailLine('Groceries and household (Auto) · M-Pesa'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('ZAWADI GREENS RUAKA'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Groceries and household · Like ZAWADI GREENS KILIMANI'),
+      findsOneWidget,
+    );
+  });
 }
