@@ -36,3 +36,18 @@ String? noticeFormat(String message) {
   if (shape.isEmpty) return null;
   return sha256.convert(utf8.encode(shape)).toString();
 }
+
+/// What "It's not money" did: how many others waiting in the message's
+/// format it set aside with it, and how to put back exactly what it did.
+class NotMoney {
+  const NotMoney({required this.more, required this.undo});
+
+  /// The others waiting to be checked in the message's format, set aside
+  /// with it.
+  final int more;
+
+  /// Puts the message back to wait where it waited, with its text. A format
+  /// it remembered is forgotten, so the others set aside with it, and later
+  /// ones, wait to be checked again; one remembered before stays.
+  final Future<void> Function() undo;
+}

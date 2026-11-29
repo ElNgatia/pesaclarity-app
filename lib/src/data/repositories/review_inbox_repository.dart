@@ -45,8 +45,8 @@ abstract interface class ReviewInboxRepository {
   /// Clears [item], which the person said is not money. When it is a
   /// notice ([noticeFormat]) no rule read, its format is remembered for its
   /// institution: the others waiting in that format, and later ones, are
-  /// set aside. Returns how many others it set aside.
-  Future<int> setAsideNotice(ReviewItem item);
+  /// set aside. Says how many others it set aside, and how to undo it.
+  Future<NotMoney> setAsideNotice(ReviewItem item);
 
   /// Forgets the format of [item], which the person said is money, if it
   /// was remembered as a notice: the messages set aside in it wait to be
@@ -141,20 +141,41 @@ class DriftReviewInboxRepository implements ReviewInboxRepository {
       );
 
   @override
-  Future<int> setAsideNotice(ReviewItem item) => _db.transaction(() async {
+  Future<NotMoney> setAsideNotice(ReviewItem item) => _db.transaction(() async {
     final format = _unread(item.reason) ? noticeFormat(item.body ?? '') : null;
     final same = format == null
         ? 0
         : _like(item, format, await pending()).length;
     await resolve(item.id);
-    if (format == null) return 0;
     final notices = await _notices();
-    await _save({
-      ...notices,
-      item.institutionId: {...?notices[item.institutionId], format},
-    });
-    return same;
+    // A format remembered before, as for a message opened from those set
+    // aside, stays on undo.
+    final remembers =
+        format != null &&
+        !(notices[item.institutionId]?.contains(format) ?? false);
+    if (remembers) {
+      await _save({
+        ...notices,
+        item.institutionId: {...?notices[item.institutionId], format},
+      });
+    }
+    return NotMoney(
+      more: same,
+      undo: () => _db.transaction(() async {
+        await _putBack(item);
+        if (remembers) await bringBack(item);
+      }),
+    );
   });
+
+  /// [item] waiting again, with its message text, as before [resolve].
+  Future<void> _putBack(ReviewItem item) =>
+      (_db.update(_db.reviewItems)..where((r) => r.id.equals(item.id))).write(
+        ReviewItemsCompanion(
+          body: Value(item.body),
+          resolvedAt: const Value(null),
+        ),
+      );
 
   @override
   Future<int> bringBack(ReviewItem item) => _db.transaction(() async {

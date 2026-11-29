@@ -1,4 +1,5 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,10 +15,12 @@ import 'package:pesaclarity/src/domain/reader/message_reading.dart';
 import 'package:pesaclarity/src/domain/reader/rule_reader.dart';
 import 'package:pesaclarity/src/features/review/application/review_draft.dart';
 import 'package:pesaclarity/src/features/review/application/review_providers.dart';
+import 'package:pesaclarity/src/features/review/presentation/review_message_screen.dart';
 import 'package:pesaclarity/src/routing/app_routes.dart';
 
 import '../domain/fixtures.dart';
 import '../features/balances/balances_harness.dart';
+import '../helpers/app_fonts.dart';
 import '../helpers/test_app.dart';
 
 // "It's not money" on a notice sets the others waiting in the same format
@@ -119,10 +122,7 @@ void main() {
     );
 
     await notMoney(tester, ids.first);
-    expect(
-      find.text('Checked. Also set aside 3 more messages like it.'),
-      findsOneWidget,
-    );
+    expect(find.text(checkedMessage(3)), findsOneWidget);
     // The payment in nearly the same words, and another notice, still wait.
     expect(await waiting(tester), [_payment(109, '500.00'), _outage]);
     // The others are kept, newest first, with their text.
@@ -173,8 +173,112 @@ void main() {
     );
 
     await notMoney(tester, ids.first);
-    expect(find.text('Checked.'), findsOneWidget);
+    expect(find.text('Not money.'), findsOneWidget);
     expect(await waiting(tester), [_payment(102, '250.00')]);
+  });
+
+  test('the note says in few words how many more like it were set '
+      'aside', () {
+    expect(checkedMessage(0), 'Not money.');
+    // Two lines, and "set aside" kept together on the second.
+    expect(checkedMessage(1), 'Not money.\n1 more like it set\u00a0aside.');
+    expect(checkedMessage(3), 'Not money.\n3 more like it set\u00a0aside.');
+  });
+
+  testAppWidgets('Undo puts the message and the others like it back to '
+      'check, and forgets their format', (tester) async {
+    String outage(int hour) =>
+        'Dear Customer, M-PESA services will be briefly unavailable tonight '
+        'from $hour PM for planned maintenance.';
+    await tester.runAsync(
+      () => seed([
+        for (var i = 0; i < 4; i++) _offer(100 + i),
+        _payment(109, '500.00'),
+        outage(10),
+        outage(11),
+      ]),
+    );
+    final inbox = DriftReviewInboxRepository(db);
+    // Another notice set aside earlier, whose format stays remembered.
+    await tester.runAsync(
+      () async => inbox.setAsideNotice(
+        (await inbox.pending()).firstWhere((i) => i.body == outage(10)),
+      ),
+    );
+    Future<List<ReviewItem>> rows() async => (await tester.runAsync(
+      () => (db.select(
+        db.reviewItems,
+      )..orderBy([(r) => OrderingTerm(expression: r.id)])).get(),
+    ))!;
+    final before = await rows();
+    final waitingBefore = await waiting(tester);
+    expect(await setAside(tester), [outage(11)]);
+
+    await notMoney(tester, ids.first);
+    final note = find.widgetWithText(SnackBar, checkedMessage(3));
+    expect(note, findsOneWidget);
+    expect(await waiting(tester), [_payment(109, '500.00')]);
+
+    await tester.tap(find.descendant(of: note, matching: find.text('Undo')));
+    await settle(tester);
+
+    // Back on Messages to check as they were, the message with its text.
+    expect(await rows(), before);
+    expect(await waiting(tester), waitingBefore);
+    for (final id in [ids[0], ids[1], ids[2], ids[3], ids[4]]) {
+      expect(find.byKey(Key('review-item-$id')), findsOneWidget);
+    }
+    // The offer's format is forgotten: a later copy waits to be checked.
+    // The other notice's is not: its later copy is still set aside.
+    expect(
+      await tester.runAsync(() => arrives(inbox, _offer(201), 'later-offer')),
+      isTrue,
+    );
+    expect(
+      await tester.runAsync(() => arrives(inbox, outage(9), 'later-outage')),
+      isFalse,
+    );
+    await settle(tester);
+    expect(await setAside(tester), [outage(9), outage(11)]);
+    expect((await waiting(tester)).last, _offer(201));
+    expect(
+      await tester.runAsync(() => db.select(db.transactions).get()),
+      isEmpty,
+    );
+  });
+
+  testAppWidgets('the note with Undo goes on its own after a few seconds', (
+    tester,
+  ) async {
+    await tester.runAsync(() => seed([_offer(100), _offer(101)]));
+
+    await notMoney(tester, ids.first);
+    final words = checkedMessage(1);
+    expect(find.text(words), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text(words), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text(words), findsNothing);
+    expect(await setAside(tester), [_offer(101)]);
+  });
+
+  test('Undo on a message already set aside keeps its format', () async {
+    final inbox = DriftReviewInboxRepository(db);
+    await seed([for (var i = 0; i < 3; i++) _offer(100 + i)]);
+    await inbox.setAsideNotice((await inbox.pending()).first);
+    final kept = await inbox.setAside();
+    expect(bodies(kept), [_offer(102), _offer(101)]);
+
+    // Opened from those set aside, and said again not to be money.
+    final again = await inbox.setAsideNotice(kept.first);
+    expect(again.more, 0);
+    expect(bodies(await inbox.setAside()), [_offer(101)]);
+    await again.undo();
+
+    expect(await inbox.setAside(), kept);
+    expect(await inbox.pending(), isEmpty);
+    expect(await arrives(inbox, _offer(201), 'later'), isFalse);
   });
 
   group('money in any form is never set aside', () {
@@ -194,7 +298,8 @@ void main() {
           'been credited to A/C 0123***45 on 25/$month/2026. Ref 77$month';
       final inbox = DriftReviewInboxRepository(db);
       await arrives(inbox, salary('11'), 'nov');
-      expect(await inbox.setAsideNotice((await inbox.pending()).single), 0);
+      final done = await inbox.setAsideNotice((await inbox.pending()).single);
+      expect(done.more, 0);
       expect(await arrives(inbox, salary('12'), 'dec'), isTrue);
       expect(bodies(await inbox.pending()), [salary('12')]);
     });
@@ -236,7 +341,7 @@ void main() {
     final review = container.read(reviewControllerProvider);
     await seed([for (var i = 0; i < 3; i++) _offer(100 + i), _outage]);
     final first = (await inbox.pending()).first;
-    expect(await review.dismiss(first), 2);
+    expect((await review.dismiss(first)).more, 2);
     expect(bodies(await inbox.pending()), [_outage]);
 
     final copy = (await inbox.setAside()).first;
@@ -256,5 +361,62 @@ void main() {
     // The format is forgotten: a later copy waits to be checked.
     expect(await arrives(inbox, _offer(300), 'later'), isTrue);
     expect((await db.select(db.transactions).get()).single.amountMinor, 50000);
+  });
+  group('on a 360-wide phone', () {
+    // The app's own fonts, so words take the room they take on a phone.
+    setUpAll(loadAppFonts);
+
+    for (final scale in [1.0, 2.0]) {
+      testAppWidgets('the note leaves no word alone on a line, at '
+          '${scale}x text', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.runAsync(
+          () => seed([for (var i = 0; i < 4; i++) _offer(100 + i)]),
+        );
+        await pumpBalances(
+          tester,
+          db,
+          AppRoutes.reviewMessage(ids.first),
+          size: const Size(1080, 2400),
+          ratio: 3,
+        );
+        await scrollTo(tester, find.byKey(const Key('review-dismiss')));
+        await tester.tap(find.byKey(const Key('review-dismiss')));
+        await settle(tester);
+
+        final words = checkedMessage(3);
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(words),
+        );
+        double top(String part) {
+          final start = words.indexOf(part);
+          return paragraph
+              .getBoxesForSelection(
+                TextSelection(
+                  baseOffset: start,
+                  extentOffset: start + part.length,
+                ),
+              )
+              .first
+              .top;
+        }
+
+        final lines = {
+          for (final box in paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: words.length),
+          ))
+            box.top,
+        };
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(top('aside.'), top('set'));
+        if (scale == 1) {
+          // "Not money." over "3 more like it set aside.", beside Undo.
+          expect(lines, hasLength(2));
+          expect(top('aside.'), top('3 more'));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

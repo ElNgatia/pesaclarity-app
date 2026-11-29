@@ -13,6 +13,7 @@ import '../../../domain/accounts/mpesa_family.dart' show pochiAskReason;
 import '../../../domain/accounts/mpesa_lines.dart' show whichLineReason;
 import '../../../domain/reader/fuliza_wording.dart';
 import '../../../domain/reader/message_reading.dart';
+import '../../../domain/reader/notice_format.dart';
 import '../../../domain/reader/reader_tokens.dart';
 import '../../../domain/reader/reading_template.dart';
 import '../../accounts/application/mpesa_lines_providers.dart';
@@ -291,9 +292,9 @@ class ReviewController {
   }
 
   /// Clears [item]: it holds no transaction. A notice sets the others
-  /// waiting in the same format aside with it, and later ones; returns how
-  /// many others it set aside.
-  Future<int> dismiss(ReviewItem item) =>
+  /// waiting in the same format aside with it, and later ones. Says how many
+  /// others it set aside, and how to put back exactly what it did.
+  Future<NotMoney> dismiss(ReviewItem item) =>
       _ref.read(reviewInboxRepositoryProvider).setAsideNotice(item);
 }
 
