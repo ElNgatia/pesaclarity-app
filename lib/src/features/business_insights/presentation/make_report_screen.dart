@@ -185,7 +185,9 @@ class _MakeReportScreenState extends ConsumerState<MakeReportScreen> {
         await previewer(context, doc, pdf);
       }
     } on Object {
-      if (mounted) showNote(context, 'The report was not made. Try again.');
+      if (mounted) {
+        showNote(context, 'The report was not made. Try again.', problem: true);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

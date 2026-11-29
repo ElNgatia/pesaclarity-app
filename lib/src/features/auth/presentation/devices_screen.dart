@@ -68,7 +68,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     } on AuthFailure catch (failure) {
       // Already gone counts as done; the reload shows the current list.
       if (failure.kind != AuthFailureKind.notFound && mounted) {
-        showNote(context, failure.message);
+        showNote(context, failure.message, problem: true);
       }
     } finally {
       if (mounted) {

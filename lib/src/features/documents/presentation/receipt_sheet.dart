@@ -139,7 +139,11 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
       navigator.pop();
     } on Object {
       if (navigator.mounted) {
-        showNote(navigator.context, 'The receipt was not made. Try again.');
+        showNote(
+          navigator.context,
+          'The receipt was not made. Try again.',
+          problem: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);

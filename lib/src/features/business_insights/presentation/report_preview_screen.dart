@@ -34,7 +34,13 @@ class _ReportPreviewScreenState extends ConsumerState<ReportPreviewScreen> {
         await maker.sharePdf(widget.doc);
       }
     } on Object {
-      if (mounted) showNote(context, 'The report was not shared. Try again.');
+      if (mounted) {
+        showNote(
+          context,
+          'The report was not shared. Try again.',
+          problem: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

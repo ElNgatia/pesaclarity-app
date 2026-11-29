@@ -985,7 +985,9 @@ Future<void> receiveShareFile(BuildContext context, WidgetRef ref) async {
   }
   final repo = ref.read(shareRepositoryProvider);
   if (repo == null || await repo.state() == null) {
-    if (context.mounted) _say(context, const ShareRefused.unreadable().message);
+    if (context.mounted) {
+      _say(context, const ShareRefused.unreadable().message, problem: true);
+    }
     return;
   }
   try {
@@ -996,7 +998,7 @@ Future<void> receiveShareFile(BuildContext context, WidgetRef ref) async {
       builder: (_) => ShareReceiveSheet(fileName: name, incoming: incoming),
     );
   } on ShareRefused catch (e) {
-    if (context.mounted) _say(context, e.message);
+    if (context.mounted) _say(context, e.message, problem: true);
   }
 }
 
@@ -1009,8 +1011,10 @@ bool _starts(List<int> bytes, String text) {
   return true;
 }
 
-void _say(BuildContext context, String text) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+void _say(BuildContext context, String text, {bool problem = false}) =>
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: problem ? ProblemNote(text) : Text(text)));
 
 /// The title of the receive sheet: "From Jane: 14 new, 2 changed, 1
 /// conflict (later wins)".
@@ -1129,7 +1133,7 @@ class _ShareReceiveSheetState extends ConsumerState<ShareReceiveSheet> {
         ..invalidate(toApproveProvider);
       if (mounted) Navigator.pop(context);
     } on ShareRefused catch (e) {
-      if (mounted) _say(context, e.message);
+      if (mounted) _say(context, e.message, problem: true);
     } finally {
       if (mounted) setState(() => _applying = false);
     }

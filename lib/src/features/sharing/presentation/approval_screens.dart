@@ -511,7 +511,9 @@ class _AskRowState extends ConsumerState<_AskRow> {
     } on StateError {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("This change can't be answered now.")),
+          const SnackBar(
+            content: ProblemNote("This change can't be answered now."),
+          ),
         );
       }
     }

@@ -124,7 +124,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
           .create(name: name, type: parent.type, parentId: parent.id);
       _name.clear();
     } on CategoryNameTaken catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      messenger.showSnackBar(SnackBar(content: ProblemNote('$e')));
     } finally {
       if (mounted) setState(() => _adding = false);
     }
@@ -306,7 +306,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     try {
       await ref.read(categoriesRepositoryProvider).rename(category.id, name);
     } on CategoryNameTaken catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      messenger.showSnackBar(SnackBar(content: ProblemNote('$e')));
     }
   }
 

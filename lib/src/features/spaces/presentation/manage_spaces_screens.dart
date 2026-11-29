@@ -655,6 +655,7 @@ Future<void> _backUp(BuildContext context, WidgetRef ref) async {
     return;
   }
   String message;
+  var problem = false;
   try {
     message = backupRunMessage(
       await ref.read(backupControllerProvider.notifier).backUpNow(),
@@ -663,8 +664,9 @@ Future<void> _backUp(BuildContext context, WidgetRef ref) async {
     message = 'Set up backups first.';
   } on Object {
     message = 'The backup did not finish.';
+    problem = true;
   }
-  if (context.mounted) showNote(context, message);
+  if (context.mounted) showNote(context, message, problem: problem);
 }
 
 /// "Keep for 30 days" and "Also delete the online backup".
@@ -1111,7 +1113,7 @@ class _DeleteAllScreenState extends ConsumerState<DeleteAllScreen> {
           .read(appLockControllerProvider.notifier)
           .enterPin(_check.text);
       if (check != PinCheck.correct) {
-        if (mounted) showNote(context, 'That PIN is not right.');
+        if (mounted) showNote(context, 'That PIN is not right.', problem: true);
         return;
       }
     }

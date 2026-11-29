@@ -11,6 +11,7 @@ import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/marks.dart';
+import '../../../shared/widgets/states.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../goals/application/goals_overview_provider.dart';
@@ -150,7 +151,9 @@ class _AboutYouGoalOfferState extends ConsumerState<AboutYouGoalOffer> {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            const SnackBar(content: Text('The goal could not be added.')),
+            const SnackBar(
+              content: ProblemNote('The goal could not be added.'),
+            ),
           );
       }
       return;

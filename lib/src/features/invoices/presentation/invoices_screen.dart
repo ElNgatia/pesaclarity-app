@@ -329,6 +329,7 @@ class _ShareInvoiceState extends ConsumerState<_ShareInvoice> {
                 : saved == 1
                 ? 'Saved to your phone.'
                 : '$saved files saved to your phone.',
+            problem: saved == 0,
           );
         }
       } else {
@@ -336,7 +337,13 @@ class _ShareInvoiceState extends ConsumerState<_ShareInvoice> {
       }
       navigator.pop();
     } on Object {
-      if (mounted) showNote(context, 'The invoice was not made. Try again.');
+      if (mounted) {
+        showNote(
+          context,
+          'The invoice was not made. Try again.',
+          problem: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

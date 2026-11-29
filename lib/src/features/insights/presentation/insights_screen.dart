@@ -66,7 +66,9 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
           .read(reportSharerProvider)
           .sharePdf(bytes, fileName: report.fileName, subject: report.title);
     } on Object {
-      if (mounted) showNote(context, 'The report was not made. Try again.');
+      if (mounted) {
+        showNote(context, 'The report was not made. Try again.', problem: true);
+      }
     } finally {
       if (mounted) setState(() => _sharing = false);
     }

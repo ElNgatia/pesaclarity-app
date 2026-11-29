@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../domain/time/calendar.dart';
+import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/about_you_providers.dart';
 import '../application/onboarding_controller.dart';
@@ -110,7 +111,7 @@ Future<void> finishSetup(BuildContext context, WidgetRef ref) async {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: const Text('Setup could not be finished.'),
+          content: const ProblemNote('Setup could not be finished.'),
           // Stays until tapped or replaced: the person has to act on it.
           persist: true,
           action: SnackBarAction(

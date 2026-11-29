@@ -73,9 +73,25 @@ class EmptyNote extends StatelessWidget {
 }
 
 /// A short message at the bottom of the screen, such as "Sale saved." It
-/// replaces one already showing.
-void showNote(BuildContext context, String text) {
+/// replaces one already showing. A [problem], such as "The export was not
+/// made. Try again.", is said in red, as a [ProblemNote].
+void showNote(BuildContext context, String text, {bool problem = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: problem ? ProblemNote(text) : Text(text)));
+}
+
+/// The words of a note about something that went wrong, such as "The goal
+/// could not be added.": in the red a screen uses for the same words
+/// ("Setup could not be finished." above its button), which reads at 4.5:1
+/// or more on the note in light and dark. The note itself looks like every
+/// other one, from the theme.
+class ProblemNote extends StatelessWidget {
+  const ProblemNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: TextStyle(color: Theme.of(context).colorScheme.error));
 }

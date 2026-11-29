@@ -153,6 +153,10 @@ abstract final class AppTheme {
     );
     const minTouch = Size(BrandTokens.touchTarget, BrandTokens.touchTarget);
     const OutlinedBorder pill = StadiumBorder();
+    final cardShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(BrandTokens.cardRadius),
+      side: BorderSide(color: colors.border),
+    );
 
     return ThemeData(
       useMaterial3: true,
@@ -197,10 +201,28 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         // Keeps a tap's ripple inside the rounded corners.
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(BrandTokens.cardRadius),
-          side: BorderSide(color: colors.border),
+        shape: cardShape,
+      ),
+      // A note at the foot of the screen ("Balance set.") is a card: the
+      // card's surface, edge and corners, body text, at the screen's side
+      // margins, floating clear of the tab bar and the round button. Its
+      // button is a text button in the text colour, not red. A note about a
+      // problem says it in red words (`ProblemNote`), as the screens do.
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: scheme.surface,
+        elevation: 0,
+        shape: cardShape,
+        insetPadding: const EdgeInsets.fromLTRB(
+          Layout.gutter,
+          Layout.cardGap,
+          Layout.gutter,
+          Layout.cardGap,
         ),
+        contentTextStyle: textTheme.bodyMedium,
+        actionTextColor: scheme.onSurface,
+        disabledActionTextColor: scheme.onSurface.withValues(alpha: 0.38),
+        closeIconColor: scheme.onSurfaceVariant,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

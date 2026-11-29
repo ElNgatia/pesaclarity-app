@@ -164,6 +164,7 @@ class _RatesCardState extends ConsumerState<_RatesCard> {
         showNote(
           context,
           'Your second currency could not be saved. Try again.',
+          problem: true,
         );
       }
     }

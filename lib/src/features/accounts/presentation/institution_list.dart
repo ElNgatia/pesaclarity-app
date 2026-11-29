@@ -71,7 +71,7 @@ Future<void> _saving(BuildContext context, Future<void> change) async {
   } on Object catch (error) {
     debugPrint('An account choice could not be saved: $error');
     if (context.mounted) {
-      showNote(context, 'That could not be saved. Try again.');
+      showNote(context, 'That could not be saved. Try again.', problem: true);
     }
   }
 }

@@ -109,7 +109,7 @@ Future<T?> _withProgress<T>(
     navigator.pop();
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(restoreErrorMessage(e))));
+      ..showSnackBar(SnackBar(content: ProblemNote(restoreErrorMessage(e))));
     return null;
   }
 }

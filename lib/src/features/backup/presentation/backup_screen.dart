@@ -84,16 +84,17 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     } on BackupNotSetUpException {
       _tell('Set up backups first.');
     } on BackupLocationException catch (e) {
-      _tell(e.message);
+      // Being offline is no fault: trying again online works.
+      _tell(e.message, problem: !e.offline);
     } on Exception {
-      _tell('The backup stopped before it finished. Try again.');
+      _tell('The backup stopped before it finished. Try again.', problem: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _tell(String message) {
-    if (mounted) showNote(context, message);
+  void _tell(String message, {bool problem = false}) {
+    if (mounted) showNote(context, message, problem: problem);
   }
 
   @override

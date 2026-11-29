@@ -80,7 +80,11 @@ class CustomerStatementScreen extends ConsumerWidget {
                   await ref.read(statementSenderProvider).share(c);
                 } on Object {
                   if (context.mounted) {
-                    showNote(context, 'The statement was not made. Try again.');
+                    showNote(
+                      context,
+                      'The statement was not made. Try again.',
+                      problem: true,
+                    );
                   }
                 }
               },

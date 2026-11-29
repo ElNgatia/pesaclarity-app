@@ -13,6 +13,7 @@ import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/selector_field.dart';
+import '../../../shared/widgets/states.dart';
 import '../application/payee_providers.dart';
 
 /// What the person picked in [pickCategory].
@@ -190,7 +191,7 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
     } on CategoryNameTaken catch (e) {
       if (!mounted) return;
       setState(() => _creating = false);
-      messenger?.showSnackBar(SnackBar(content: Text('$e')));
+      messenger?.showSnackBar(SnackBar(content: ProblemNote('$e')));
     }
   }
 

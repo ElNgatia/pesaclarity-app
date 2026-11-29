@@ -83,7 +83,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
     } on Object {
       if (!mounted) return;
       setState(() => _busy = null);
-      showNote(context, 'The export was not made. Try again.');
+      showNote(context, 'The export was not made. Try again.', problem: true);
     }
   }
 
