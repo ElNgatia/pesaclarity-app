@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/repositories/payday_repository.dart';
 import '../../../domain/plan/payday.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/hero_figure_card.dart';
@@ -104,8 +103,12 @@ class _Checklist extends ConsumerWidget {
                 controlAffinity: ListTileControlAffinity.leading,
                 onChanged: (value) async {
                   await ref
-                      .read(paydayRepositoryProvider)
-                      .setTicked(proposal.month, task.key, value ?? false);
+                      .read(planActionsProvider)
+                      .setPaydayTicked(
+                        proposal.month,
+                        task.key,
+                        done: value ?? false,
+                      );
                   ref.invalidate(paydayProvider);
                 },
               ),
@@ -116,7 +119,7 @@ class _Checklist extends ConsumerWidget {
         else if (!proposal.isDismissed)
           OutlinedButton(
             onPressed: () async {
-              await ref.read(paydayRepositoryProvider).dismiss(proposal.month);
+              await ref.read(planActionsProvider).dismissPayday(proposal.month);
               ref.invalidate(paydayProvider);
               if (context.mounted) Navigator.of(context).maybePop();
             },

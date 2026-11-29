@@ -13,6 +13,7 @@ import '../../../domain/plan/month_plan.dart';
 import '../../../domain/plan/month_snapshot.dart';
 import '../../../domain/plan/payday.dart';
 import '../../../domain/plan/plan_groups.dart';
+import '../../../domain/plan/plan_inputs.dart' as plan;
 import '../../../domain/plan/surplus_split.dart';
 import '../../../domain/time/calendar.dart';
 import '../../debts/application/debts_overview_provider.dart';
@@ -251,3 +252,65 @@ void refreshPlan(WidgetRef ref) {
   ref.invalidate(safeToSpendTodayProvider);
   ref.invalidate(cashFlowForecastProvider);
 }
+
+/// What the person does with the plan and the payday checklist. Each is
+/// the repository's own step (see [PlanRepository] and [PaydayRepository]);
+/// the screens ask for it here, and reload with [refreshPlan] after.
+class PlanActions {
+  PlanActions(this._ref);
+
+  final Ref _ref;
+
+  PlanRepository get _plan => _ref.read(planRepositoryProvider);
+
+  /// Recurring bill [id], to edit; null when it is gone.
+  Future<plan.RecurringBill?> recurringBill(int id) => _plan.recurringBill(id);
+
+  /// Adds a recurring bill, or updates the one with [id]; its id.
+  Future<int> saveRecurring({
+    int? id,
+    required String name,
+    required int? categoryId,
+    required int amountMinor,
+    required RecurrenceFrequency frequency,
+    required CalendarDate startDate,
+    CalendarDate? endDate,
+  }) => _plan.saveRecurring(
+    id: id,
+    name: name,
+    categoryId: categoryId,
+    amountMinor: amountMinor,
+    frequency: frequency,
+    startDate: startDate,
+    endDate: endDate,
+  );
+
+  /// Stops recurring bill [id] from [from] onwards.
+  Future<void> stopRecurring(int id, {required YearMonth from}) =>
+      _plan.stopRecurring(id, from: from);
+
+  /// Adds a one-off or arrear, or updates the one with the item's id; its
+  /// id.
+  Future<int> saveBudgetItem(plan.BudgetItem item) =>
+      _plan.saveBudgetItem(item);
+
+  /// Deletes one-off or arrear [id].
+  Future<void> deleteBudgetItem(int id) => _plan.deleteBudgetItem(id);
+
+  /// The share of a surplus that goes to debt, in basis points.
+  Future<void> setSurplusDebtShareBasisPoints(int basisPoints) =>
+      _plan.setSurplusDebtShareBasisPoints(basisPoints);
+
+  /// Ticks payday task [taskKey] in [month] on or off.
+  Future<void> setPaydayTicked(
+    YearMonth month,
+    String taskKey, {
+    required bool done,
+  }) => _ref.read(paydayRepositoryProvider).setTicked(month, taskKey, done);
+
+  /// "Hide until next payday" for [month].
+  Future<void> dismissPayday(YearMonth month) =>
+      _ref.read(paydayRepositoryProvider).dismiss(month);
+}
+
+final planActionsProvider = Provider<PlanActions>(PlanActions.new);

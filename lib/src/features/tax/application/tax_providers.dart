@@ -13,6 +13,7 @@ import '../../../domain/books/business_report.dart' show bookAccountName;
 import '../../../domain/spaces/business_setup.dart';
 import '../../../domain/tax/tax_estimate.dart';
 import '../../../domain/tax/tax_pack.dart';
+import '../../../domain/tax/withheld.dart';
 import '../../../domain/time/calendar.dart';
 import '../../books/application/books_providers.dart';
 import '../../payees/application/payee_providers.dart';
@@ -334,3 +335,7 @@ final taxViewProvider = FutureProvider<TaxView>((ref) async {
     services: setup.sells == BusinessSells.services,
   );
 });
+
+/// Saves the certificate number for withheld record [id].
+Future<void> saveCertificate(WidgetRef ref, int id, String? number) =>
+    ref.read(taxRepositoryProvider).setCertificate(id, number);

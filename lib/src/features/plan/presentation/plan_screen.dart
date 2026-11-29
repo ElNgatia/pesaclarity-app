@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/plan_repository.dart';
 import '../../../domain/budget/budget_alerts.dart';
 import '../../../domain/categories/default_categories.dart';
 import '../../../domain/plan/month_plan.dart';
@@ -63,10 +61,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final month = ref.watch(planMonthProvider);
     final current = ref.watch(currentMonthProvider);
     final view = ref.watch(planViewProvider(month));
-    final names = {
-      for (final c in ref.watch(planCategoriesProvider).value ?? <Category>[])
-        c.id: c.name,
-    };
+    final categories = ref.watch(planCategoriesProvider).value ?? const [];
+    final names = {for (final c in categories) c.id: c.name};
 
     return Scaffold(
       body: SafeArea(
@@ -561,9 +557,7 @@ class _SurplusCard extends ConsumerWidget {
 
   Future<void> _split(WidgetRef ref, int chosen) async {
     if (chosen == view.debtShareBasisPoints) return;
-    await ref
-        .read(planRepositoryProvider)
-        .setSurplusDebtShareBasisPoints(chosen);
+    await ref.read(planActionsProvider).setSurplusDebtShareBasisPoints(chosen);
     refreshPlan(ref);
   }
 }

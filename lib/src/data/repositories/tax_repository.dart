@@ -3,28 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/money.dart';
 import '../../domain/books/books.dart';
+import '../../domain/tax/withheld.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
 import 'quick_records_repository.dart';
-
-/// Tax a client kept back from a payment.
-class Withheld {
-  const Withheld({
-    required this.id,
-    required this.person,
-    required this.amountMinor,
-    required this.currency,
-    required this.at,
-    this.certificate,
-  });
-
-  final int id;
-  final String person;
-  final int amountMinor;
-  final String currency;
-  final DateTime at;
-  final String? certificate;
-}
 
 /// Withholding tax kept back by clients, with its certificates.
 abstract interface class TaxRepository {

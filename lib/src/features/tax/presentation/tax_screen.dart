@@ -2,11 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/money.dart';
-import '../../../data/repositories/tax_repository.dart';
 import '../../../domain/books/business_report.dart' as report;
 import '../../../domain/books/business_report.dart' show periodText;
 import '../../../domain/tax/tax_estimate.dart';
 import '../../../domain/tax/tax_pack.dart';
+import '../../../domain/tax/withheld.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/format/date_labels.dart';
@@ -481,7 +481,7 @@ class _CertificatesSheet extends ConsumerWidget {
       builder: (context) => _CertificateDialog(w),
     );
     if (number == null) return;
-    await ref.read(taxRepositoryProvider).setCertificate(w.id, number);
+    await saveCertificate(ref, w.id, number);
     ref.invalidate(taxViewProvider);
   }
 

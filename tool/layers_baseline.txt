@@ -221,11 +221,6 @@ lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repo
 lib/src/features/people/presentation/remind_sheet.dart -> lib/src/features/lending/data/reminder_sharer.dart
 lib/src/features/people/presentation/statement_screen.dart -> lib/src/data/repositories/quick_records_repository.dart
 lib/src/features/people/presentation/statement_screen.dart -> lib/src/data/repositories/transactions_repository.dart
-lib/src/features/plan/presentation/payday_screen.dart -> lib/src/data/repositories/payday_repository.dart
-lib/src/features/plan/presentation/plan_item_sheet.dart -> lib/src/data/database/app_database.dart
-lib/src/features/plan/presentation/plan_item_sheet.dart -> lib/src/data/repositories/plan_repository.dart
-lib/src/features/plan/presentation/plan_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/plan/presentation/plan_screen.dart -> lib/src/data/repositories/plan_repository.dart
 lib/src/features/printing/presentation/receipt_printer_screen.dart -> lib/src/features/printing/data/counter_printer.dart
 lib/src/features/privacy/presentation/policy_review_screen.dart -> lib/src/features/privacy/data/policy_source.dart
 lib/src/features/privacy/presentation/policy_screen.dart -> lib/src/features/privacy/data/policy_source.dart
@@ -274,11 +269,8 @@ lib/src/features/stock/presentation/item_screen.dart -> lib/src/data/repositorie
 lib/src/features/stock/presentation/item_sheet.dart -> lib/src/data/database/app_database.dart
 lib/src/features/stock/presentation/item_sheet.dart -> lib/src/data/repositories/stock_repository.dart
 lib/src/features/stock/presentation/stock_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/subscriptions/presentation/subscriptions_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/subscriptions/presentation/subscriptions_screen.dart -> lib/src/data/repositories/subscriptions_repository.dart
 lib/src/features/tabs/presentation/tab_screens.dart -> lib/src/data/repositories/stock_repository.dart
 lib/src/features/tabs/presentation/tab_screens.dart -> lib/src/data/repositories/tabs_repository.dart
-lib/src/features/tax/presentation/tax_screen.dart -> lib/src/data/repositories/tax_repository.dart
 lib/src/routing/app_router.dart -> lib/src/data/database/database_providers.dart
 
 [presentation-imports-drift]
