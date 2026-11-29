@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/ask_repository.dart';
 import '../../../domain/ask/answer.dart';
+import '../../../domain/ask/conversation.dart';
 import '../../../domain/ask/periods.dart';
 import '../../../domain/ask/understanding.dart';
 import '../../../domain/ledger/activity_feed.dart';

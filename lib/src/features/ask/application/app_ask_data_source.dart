@@ -1,10 +1,10 @@
-import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/money/money.dart';
 import '../../../core/time/clock.dart';
 import '../../../data/database/app_database.dart';
 import '../../../data/database/database_providers.dart';
+import '../../../data/repositories/ask_queries.dart';
 import '../../../data/repositories/ask_repository.dart';
 import '../../../data/repositories/debts_repository.dart';
 import '../../../data/repositories/fuliza_tracking.dart';
@@ -15,7 +15,6 @@ import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/ask/data_source.dart';
 import '../../../domain/ask/matcher.dart';
 import '../../../domain/ask/periods.dart';
-import '../../../domain/ask/understanding.dart';
 import '../../../domain/books/business_report.dart';
 import '../../../domain/insights/leakage.dart';
 import '../../../domain/ledger/ledger_entry.dart';
@@ -46,34 +45,7 @@ class AppAskDataSource implements AskDataSource {
   CalendarDate get _today => CalendarDate.local(_ref.read(clockProvider)());
 
   @override
-  Future<List<AskEntity>> entities() async {
-    final db = _db;
-    final payees = await db.select(db.payees).get();
-    final out = <AskEntity>[
-      for (final c in await db.select(db.categories).get())
-        AskEntity(SlotKind.category, 'c:${c.id}', c.name),
-      for (final p in payees)
-        AskEntity(SlotKind.payee, 'p:${p.id}', p.displayName),
-      for (final a in await db.select(db.accounts).get())
-        AskEntity(SlotKind.account, 'a:${a.id}', a.name),
-      for (final i in await db.select(db.items).get())
-        AskEntity(SlotKind.item, 'i:${i.id}', i.name),
-    ];
-    // Names printed on messages from people not named as payees yet.
-    final t = db.transactions;
-    final query = db.selectOnly(t, distinct: true)
-      ..addColumns([t.counterpartyName])
-      ..where(t.payeeId.isNull() & t.counterpartyName.isNotNull());
-    final named = {for (final p in payees) normaliseName(p.displayName)};
-    for (final row in await query.get()) {
-      final name = row.read(t.counterpartyName);
-      if (name == null) continue;
-      final key = normaliseName(name);
-      if (key.isEmpty || named.contains(key)) continue;
-      out.add(AskEntity(SlotKind.payee, 'n:$key', _titleCase(name)));
-    }
-    return out;
-  }
+  Future<List<AskEntity>> entities() => askEntities(_db);
 
   @override
   Future<List<AskShortcut>> shortcuts() =>
@@ -162,42 +134,11 @@ class AppAskDataSource implements AskDataSource {
   ];
 
   @override
-  Future<AskLine> sales(AskPeriod period) async {
-    final s = _db.sales;
-    final total = s.totalMinor.sum();
-    final count = s.id.count();
-    final row =
-        await (_db.selectOnly(s)
-              ..addColumns([total, count])
-              ..where(
-                _inPeriod(s.soldAt, period) &
-                    s.currency.equals(BaseCurrency.code),
-              ))
-            .getSingle();
-    return AskLine('Sales', row.read(total) ?? 0, count: row.read(count) ?? 0);
-  }
+  Future<AskLine> sales(AskPeriod period) => askSales(_db, period);
 
   @override
-  Future<List<AskLine>> itemsSold(AskPeriod period) async {
-    final l = _db.saleLines;
-    final s = _db.sales;
-    final total = l.totalMinor.sum();
-    final count = l.id.count();
-    final rows =
-        await (_db.selectOnly(l).join([innerJoin(s, s.id.equalsExp(l.saleId))])
-              ..addColumns([l.name, total, count])
-              ..where(
-                _inPeriod(s.soldAt, period) &
-                    s.currency.equals(BaseCurrency.code),
-              )
-              ..groupBy([l.name])
-              ..orderBy([OrderingTerm.desc(total)]))
-            .get();
-    return [
-      for (final r in rows)
-        AskLine(r.read(l.name)!, r.read(total) ?? 0, count: r.read(count)),
-    ];
-  }
+  Future<List<AskLine>> itemsSold(AskPeriod period) =>
+      askItemsSold(_db, period);
 
   @override
   Future<int?> profit(AskPeriod period) async {
@@ -242,17 +183,4 @@ class AppAskDataSource implements AskDataSource {
     final kind = _ref.read(activeSpaceProvider).kind;
     return kind == SpaceKind.business || kind == SpaceKind.farm;
   }
-
-  static Expression<bool> _inPeriod(
-    GeneratedColumn<DateTime> at,
-    AskPeriod period,
-  ) =>
-      at.isBiggerOrEqualValue(period.fromInstant) &
-      at.isSmallerThanValue(period.toInstant);
-
-  static String _titleCase(String name) => name
-      .toLowerCase()
-      .split(' ')
-      .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
-      .join(' ');
 }
