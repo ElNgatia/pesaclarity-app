@@ -397,6 +397,36 @@ class ShareRepository {
     );
   }
 
+  /// What a transaction's fields that older versions never sent read as.
+  static const _unsent = <String, Object?>{
+    sourceField: 'manual',
+    hiddenField: 0,
+  };
+
+  /// Once, after the update that shares where a transaction came from:
+  /// this phone's own rows read from a message or a statement go in the
+  /// log again, so every phone learns they are not typed in.
+  Future<void> _announceSources(String me) async {
+    const key = 'share.sourcesSent';
+    final done = await _db
+        .customSelect(
+          'SELECT 1 FROM app_settings WHERE key = ?',
+          variables: [Variable.withString(key)],
+        )
+        .getSingleOrNull();
+    if (done != null) return;
+    await _db.customStatement(
+      'INSERT OR REPLACE INTO share_dirty (entity, row_id, at) '
+      "SELECT 'transaction', id, ? FROM transactions WHERE source <> 'manual' "
+      'AND (added_by IS NULL OR added_by = ? OR recorded_by = ?)',
+      [_now(), me, me],
+    );
+    await _db.customStatement(
+      "INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, 'true')",
+      [key],
+    );
+  }
+
   Future<void> _markAllDirty() async {
     final at = _now();
     for (final MapEntry(key: entity, value: table) in shareTables.entries) {
@@ -445,7 +475,10 @@ class ShareRepository {
         'SELECT t.share_uid AS uid, a.share_uid AS account, '
             't.occurred_at AS at, t.amount_minor AS amount, t.direction, '
             't.kind, t.fee_minor AS fee, t.currency, '
-            'c.share_uid AS category, t.item, t.counterparty_name AS name '
+            'c.share_uid AS category, t.item, t.counterparty_name AS name, '
+            // Where it came from and whether it is hidden from totals
+            // (decision 0036), so every phone says the same of it.
+            't.source, t.hidden_from_totals AS hidden '
             'FROM transactions t JOIN accounts a ON a.id = t.account_id '
             'LEFT JOIN categories c ON c.id = '
             'COALESCE(t.category_override_id, t.auto_category_id) '
@@ -470,6 +503,7 @@ class ShareRepository {
   Future<int> recordLocalChanges() => _db.transaction(() async {
     final s = await state();
     if (s == null) return 0;
+    await _announceSources(s.myMemberId);
     final dirty = await (_db.select(
       _db.shareDirty,
     )..orderBy([(d) => OrderingTerm(expression: d.at)])).get();
@@ -520,8 +554,20 @@ class ShareRepository {
         await _log(c);
         count++;
       } else {
+        final (by, recordedBy) =
+            log.addedBy(entity, uid) ?? (s.myMemberId, null);
+        final mine = by == s.myMemberId || recordedBy == s.myMemberId;
         for (final MapEntry(:key, :value) in fields.entries) {
-          if (seen[key] == value) continue;
+          // A field an older version never sent reads as its default.
+          final before = seen.containsKey(key) ? seen[key] : _unsent[key];
+          if (before == value) continue;
+          // Only the member who added a transaction says where it came
+          // from: another's row here reads as typed in until they do.
+          if (entity == ShareEntity.transaction &&
+              key == sourceField &&
+              !mine) {
+            continue;
+          }
           final base =
               log.latest(entity, uid, key)?.hlc ??
               log.latest(entity, uid, insertField)!.hlc;
@@ -1166,6 +1212,14 @@ class ShareRepository {
       } else if (c.isInsert) {
         title = '$cap wants to add "$label"$money';
         mineLine = 'you added it';
+      } else if (c.field == hiddenField) {
+        final hide = c.value == 1 || c.value == true;
+        title = hide
+            ? '$cap wants to hide $owner"$label" from totals'
+            : '$cap wants to count $owner"$label" in totals again';
+        mineLine = hide
+            ? 'you asked to hide it from totals'
+            : 'you asked to count it in totals again';
       } else {
         final to = c.value is int ? _money(c.value! as int) : '${c.value}';
         final was = c.previous is int
@@ -1523,22 +1577,37 @@ class ShareRepository {
           addedBy,
           recordedBy,
         ];
+        // Where it came from, and whether it is hidden, as the phones
+        // say (decision 0036). An older version says neither: the row
+        // keeps where it came from, and is hidden only once someone
+        // hides it, which the log then says.
+        final source = TransactionSource.values
+            .where((v) => v.name == f[sourceField])
+            .firstOrNull
+            ?.name;
+        final hidden = switch (f[hiddenField]) {
+          final int h => h == 0 ? 0 : 1,
+          final bool h => h ? 1 : 0,
+          _ => null,
+        };
         if (id == null) {
           await _db.customStatement(
             'INSERT INTO transactions (account_id, occurred_at, amount_minor, '
             'direction, kind, fee_minor, currency, category_override_id, '
             'item, counterparty_name, added_by, recorded_by, source, '
-            "share_uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?)",
-            [...values, uid],
+            'hidden_from_totals, share_uid) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [...values, source ?? 'manual', hidden ?? 0, uid],
           );
         } else {
           await _db.customStatement(
             'UPDATE transactions SET account_id = ?, occurred_at = ?, '
             'amount_minor = ?, direction = ?, kind = ?, fee_minor = ?, '
             'currency = ?, category_override_id = ?, item = ?, '
-            'counterparty_name = ?, added_by = ?, recorded_by = ? '
+            'counterparty_name = ?, added_by = ?, recorded_by = ?, '
+            'source = COALESCE(?, source), hidden_from_totals = ? '
             'WHERE id = ?',
-            [...values, id],
+            [...values, source, hidden ?? 0, id],
           );
         }
       case ShareEntity.member || ShareEntity.policy || ShareEntity.approval:
@@ -1737,8 +1806,15 @@ class ShareRepository {
             : '${c.entity.name}|${c.record}',
       );
     }
+    // Where a transaction came from is said once, by the phone that read
+    // it, not by a person.
+    if (c.field == sourceField) return null;
     final String title;
-    if (c.field == 'amount') {
+    if (c.field == hiddenField) {
+      title = c.value == 1 || c.value == true
+          ? '$by hid $label from totals'
+          : '$by counted $label in totals again';
+    } else if (c.field == 'amount') {
       title = c.previous is int
           ? '$by changed $label from ${_money(c.previous! as int)} to '
                 '${_money(c.value! as int)}'
