@@ -233,7 +233,7 @@ void main() {
 
     await tapText(tester, 'Continue');
     expect(find.text('Everything so far'), findsOneWidget);
-    expect(find.text('From 4 transactions in your messages.'), findsOneWidget);
+    expect(find.text('From the 4 transactions found.'), findsOneWidget);
     await tapText(tester, 'Go to Home');
 
     _expectHome();

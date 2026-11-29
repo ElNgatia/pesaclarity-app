@@ -60,6 +60,13 @@ String dayHeading(CalendarDate date, {required CalendarDate today}) {
   return '${weekdayName(date).substring(0, 3)} ${shortDate(date)}';
 }
 
+/// [dayHeading], with the year for a day in another year: `Today`,
+/// `Yesterday`, `Mon 3 Nov`, or `Mon 3 Nov 2025`.
+String dayHeadingWithYear(CalendarDate date, {required CalendarDate today}) {
+  final day = dayHeading(date, today: today);
+  return date.year == today.year ? day : '$day ${date.year}';
+}
+
 /// `in 10 days`, `tomorrow`, `today`, or `3 days late`.
 String relativeDays(CalendarDate date, {required CalendarDate today}) {
   final days = today.daysUntil(date);

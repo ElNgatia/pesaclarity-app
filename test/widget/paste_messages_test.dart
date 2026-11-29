@@ -127,7 +127,7 @@ void main() {
     );
 
     await tapText(tester, 'See your money');
-    expect(find.text('From 2 transactions in your messages.'), findsOneWidget);
+    expect(find.text('From the 2 transactions found.'), findsOneWidget);
     expect(find.text('Make it yours'), findsOneWidget);
   });
 

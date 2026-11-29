@@ -176,14 +176,10 @@ class DateField extends ConsumerWidget {
                 )
               : const Icon(Icons.calendar_today_outlined),
         ),
-        child: Text(date == null ? emptyText : _say(date, today)),
+        child: Text(
+          date == null ? emptyText : dayHeadingWithYear(date, today: today),
+        ),
       ),
     );
   }
-}
-
-/// `Today`, `Yesterday`, `Mon 3 Nov`, or `Mon 3 Nov 2025` in another year.
-String _say(CalendarDate date, CalendarDate today) {
-  final day = dayHeading(date, today: today);
-  return date.year == today.year ? day : '$day ${date.year}';
 }
