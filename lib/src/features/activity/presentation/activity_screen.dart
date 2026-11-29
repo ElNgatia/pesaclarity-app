@@ -708,6 +708,7 @@ class _ActivityRow extends StatelessWidget {
           ),
           suggestedName: entry.counterpartyName,
           moneyIn: entry.isInflow,
+          onDetails: _detailsOf(context, entry),
         ),
       ),
       EntryLine(:final entry) when entry.isCorrection => _row(
@@ -807,8 +808,17 @@ class _ActivityRow extends StatelessWidget {
         entry: entry,
         title: title,
         suggestion: name == null ? null : suggestion,
+        onDetails: _detailsOf(context, entry),
       ),
     );
+  }
+
+  /// Opens [entry]'s full sheet in place of the quick one it was asked
+  /// from, which has closed by then: from the navigator, which outlives
+  /// the row.
+  VoidCallback _detailsOf(BuildContext context, LedgerEntry entry) {
+    final navigator = Navigator.of(context);
+    return () => showTransactionSheet(navigator.context, entry.id);
   }
 
   String _categoryLabel(LedgerEntry entry) {

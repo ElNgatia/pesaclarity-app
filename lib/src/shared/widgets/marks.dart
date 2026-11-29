@@ -301,6 +301,29 @@ class ButtonPair extends StatelessWidget {
   );
 }
 
+/// "Details" under a quick sheet's buttons, in the text button style: it
+/// closes the sheet, then [open]s the full one in its place.
+class DetailsLink extends StatelessWidget {
+  const DetailsLink({required this.open, this.enabled = true, super.key});
+
+  final VoidCallback open;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: TextButton(
+      onPressed: enabled
+          ? () {
+              Navigator.pop(context);
+              open();
+            }
+          : null,
+      child: const Text('Details'),
+    ),
+  );
+}
+
 /// The name at the head of an Activity or Money row, such as a payee: a
 /// long one wraps to a second line before it ends in "...", so it stays
 /// readable at larger text. The row's amount beside it is never shortened.
