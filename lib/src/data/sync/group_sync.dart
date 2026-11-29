@@ -162,11 +162,21 @@ class GroupSync {
   /// already, and removals, go through all the same.
   Future<bool> updateMembers() async {
     var waits = false;
-    for (final m in (await _repo.members()).values) {
+    final members = (await _repo.members()).values;
+    // The signing keys members who are still in the space hold. A removed
+    // record that names one of them (a join request could copy another
+    // member's key, before the invite refused it) takes nobody off.
+    final held = {
+      for (final m in members)
+        if (!m.removed && m.signKey != null) GroupSyncClient.keyOf(m.signKey!),
+    };
+    for (final m in members) {
       final key = m.signKey;
       if (key == null) continue;
       if (m.removed) {
-        await _client.removeMember(key);
+        if (!held.contains(GroupSyncClient.keyOf(key))) {
+          await _client.removeMember(key);
+        }
         continue;
       }
       try {

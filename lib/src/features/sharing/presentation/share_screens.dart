@@ -986,6 +986,8 @@ class _AddMemberSheetState extends ConsumerState<AddMemberSheet> {
       setState(() => _invite = (text, member, words));
     } on ShareLimitReached catch (e) {
       setState(() => _problem = e.toString());
+    } on ShareFileException {
+      setState(() => _problem = "That isn't a join request.");
     }
   }
 

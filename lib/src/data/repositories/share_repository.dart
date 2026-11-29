@@ -627,6 +627,16 @@ class ShareRepository {
     final count = log.members.values.where((m) => !m.removed).length;
     if (count >= memberLimit(kind)!) throw const ShareLimitReached();
     final (name, theirKey) = _codec.openJoinRequest(request);
+    final signKey = _codec.joinSignKey(request);
+    // A key someone in the space has, or had, is not taken again: files to
+    // the newcomer would be sealed with another member's key, and removing
+    // them would take that member's signing key off the sync server.
+    for (final m in log.members.values) {
+      if (_sameBytes(m.publicKey ?? const [], theirKey) ||
+          (signKey != null && _sameBytes(m.signKey ?? const [], signKey))) {
+        throw const ShareFileException('join request');
+      }
+    }
     final me = await ShareKeyPair.fromSeed(s.seed);
     final id = _uuid();
     final member = ShareMember(
@@ -641,7 +651,7 @@ class ShareRepository {
         'role': role.name,
         'key': theirKey,
         'account': false,
-        'sign': ?_codec.joinSignKey(request),
+        'sign': ?signKey,
       }),
     );
     await _db
