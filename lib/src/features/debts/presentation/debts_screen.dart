@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
-import '../../../data/repositories/debts_repository.dart';
 import '../../../data/repositories/sacco_links.dart';
 import '../../../domain/debts/debt.dart';
 import '../../../domain/debts/fuliza_tracker.dart';
@@ -25,6 +24,7 @@ import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../balances/presentation/fuliza_paid.dart';
 import '../../security/application/balance_visibility.dart';
+import '../application/debt_actions.dart';
 import '../application/debts_overview_provider.dart';
 import 'debt_row.dart';
 import 'debt_sheet.dart';
@@ -267,9 +267,7 @@ class _DebtList extends ConsumerWidget {
                   context,
                   listen: false,
                 );
-                await container
-                    .read(debtsRepositoryProvider)
-                    .setCustomOrder(ids);
+                await container.read(debtActionsProvider).setCustomOrder(ids);
                 refreshDebts(container);
               },
             )

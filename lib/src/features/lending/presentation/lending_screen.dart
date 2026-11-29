@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../data/repositories/debts_repository.dart';
-import '../../../data/repositories/lending_repository.dart';
 import '../../../domain/lending/lent_loan.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_labels.dart';
@@ -20,7 +19,6 @@ import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../goals/application/goals_overview_provider.dart';
 import '../application/lending_providers.dart';
-import '../data/reminder_sharer.dart';
 import 'loan_sheet.dart';
 
 /// Lent and borrowed, under Goals: who owes whom among friends and family.
@@ -270,7 +268,7 @@ class _LoanActions extends StatelessWidget {
     Future<void> recordPayment(int amountMinor, DateTime paidAt) async {
       if (lent != null) {
         await container
-            .read(lendingRepositoryProvider)
+            .read(lendingActionsProvider)
             .recordPayment(lent.id, paidAt, amountMinor);
       } else {
         await container
@@ -290,7 +288,7 @@ class _LoanActions extends StatelessWidget {
       );
       if (!confirmed) return;
       if (lent != null) {
-        await container.read(lendingRepositoryProvider).remove(lent.id);
+        await container.read(lendingActionsProvider).remove(lent.id);
       } else {
         await container.read(debtsRepositoryProvider).remove(borrowed!.debt.id);
       }
@@ -306,7 +304,7 @@ class _LoanActions extends StatelessWidget {
             Navigator.of(context).pop();
             await confirmReminder(
               screenContext,
-              container.read(reminderSharerProvider),
+              container.read(lendingActionsProvider).shareReminder,
               lent.person,
               message,
             );
@@ -373,7 +371,7 @@ class _LoanActions extends StatelessWidget {
 /// Copies it when sharing is unavailable.
 Future<void> confirmReminder(
   BuildContext context,
-  ReminderSharer sharer,
+  Future<void> Function(String message) send,
   String person,
   String message,
 ) async {
@@ -397,7 +395,7 @@ Future<void> confirmReminder(
   );
   if (share != true) return;
   try {
-    await sharer.share(message);
+    await send(message);
   } on PlatformException {
     await Clipboard.setData(ClipboardData(text: message));
     if (context.mounted) {

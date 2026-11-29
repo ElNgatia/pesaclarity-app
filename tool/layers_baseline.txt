@@ -155,23 +155,13 @@ lib/src/features/currency/presentation/converter_screen.dart -> lib/src/features
 lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/database/app_database.dart
 lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/repositories/transactions_repository.dart
 lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/features/currency/data/rates_client.dart
-lib/src/features/debts/presentation/debt_sheet.dart -> lib/src/data/database/app_database.dart
-lib/src/features/debts/presentation/debt_sheet.dart -> lib/src/data/repositories/debts_repository.dart
-lib/src/features/debts/presentation/debts_screen.dart -> lib/src/data/repositories/debts_repository.dart
 lib/src/features/debts/presentation/debts_screen.dart -> lib/src/data/repositories/sacco_links.dart
 lib/src/features/documents/presentation/receipt_sheet.dart -> lib/src/data/repositories/contacts_repository.dart
 lib/src/features/home/presentation/add_menu.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
 lib/src/features/income/presentation/what_was_this_sheet.dart -> lib/src/data/repositories/purpose_repository.dart
 lib/src/features/insights/presentation/tag_totals_card.dart -> lib/src/data/repositories/tags_repository.dart
 lib/src/features/lending/presentation/lending_screen.dart -> lib/src/data/repositories/debts_repository.dart
-lib/src/features/lending/presentation/lending_screen.dart -> lib/src/data/repositories/lending_repository.dart
-lib/src/features/lending/presentation/lending_screen.dart -> lib/src/features/lending/data/reminder_sharer.dart
 lib/src/features/lending/presentation/loan_from_transaction.dart -> lib/src/data/repositories/categories_repository.dart
-lib/src/features/lending/presentation/loan_from_transaction.dart -> lib/src/data/repositories/loan_links_repository.dart
-lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/database/app_database.dart
-lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/repositories/debts_repository.dart
-lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/repositories/lending_repository.dart
-lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/repositories/loan_links_repository.dart
 lib/src/features/onboarding/presentation/about_you_cards.dart -> lib/src/data/database/database_providers.dart
 lib/src/features/payees/presentation/categories_screen.dart -> lib/src/data/database/app_database.dart
 lib/src/features/payees/presentation/categories_screen.dart -> lib/src/data/repositories/categories_repository.dart
@@ -240,6 +230,4 @@ lib/src/routing/app_router.dart -> lib/src/data/database/database_providers.dart
 [presentation-imports-drift]
 lib/src/features/activity/presentation/add_transaction_sheet.dart -> package:drift/drift.dart
 lib/src/features/balances/presentation/add_missing_sheet.dart -> package:drift/drift.dart
-lib/src/features/debts/presentation/debt_sheet.dart -> package:drift/drift.dart
-lib/src/features/lending/presentation/loan_sheet.dart -> package:drift/drift.dart
 lib/src/features/payees/presentation/payee_sheet.dart -> package:drift/drift.dart

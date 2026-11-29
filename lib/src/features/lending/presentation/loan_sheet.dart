@@ -1,20 +1,17 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/debts_repository.dart';
-import '../../../data/repositories/lending_repository.dart';
-import '../../../data/repositories/loan_links_repository.dart';
 import '../../../domain/debts/debt.dart';
 import '../../../domain/lending/lent_loan.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/form_fields.dart';
+import '../../debts/application/debt_actions.dart';
 import '../../goals/application/goals_overview_provider.dart';
+import '../application/lending_providers.dart';
 
 /// Which way the money went.
 enum LoanSide { lent, borrowed }
@@ -122,7 +119,7 @@ class _LoanSheetState extends State<LoanSheet> {
 
     if (from != null) {
       await container
-          .read(loanLinksRepositoryProvider)
+          .read(lendingActionsProvider)
           .lend(
             from.transactionId,
             person: person,
@@ -133,7 +130,7 @@ class _LoanSheetState extends State<LoanSheet> {
           );
     } else if (existing != null) {
       await container
-          .read(lendingRepositoryProvider)
+          .read(lendingActionsProvider)
           .update(
             LentLoan(
               id: existing.id,
@@ -148,7 +145,7 @@ class _LoanSheetState extends State<LoanSheet> {
           );
     } else if (_side == LoanSide.lent) {
       await container
-          .read(lendingRepositoryProvider)
+          .read(lendingActionsProvider)
           .add(
             person: person,
             amountMinor: amount,
@@ -157,14 +154,10 @@ class _LoanSheetState extends State<LoanSheet> {
             note: note,
           );
     } else {
-      final debts = container.read(debtsRepositoryProvider);
-      final id = await debts.add(
-        DebtsCompanion.insert(
-          lender: person,
-          type: DebtType.family,
-          startingBalanceMinor: amount,
-          isFormal: const Value(false),
-        ),
+      final debts = container.read(debtActionsProvider);
+      final id = await debts.addFamilyLoan(
+        lender: person,
+        startingBalanceMinor: amount,
       );
       if (_due case final due?) {
         await debts.setInstalments(id, [

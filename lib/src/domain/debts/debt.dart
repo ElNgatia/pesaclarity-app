@@ -137,3 +137,24 @@ class DebtInstalment {
 extension on YearMonth {
   bool operator <(YearMonth other) => compareTo(other) < 0;
 }
+
+/// What the person types about a debt on its sheet.
+class DebtDetails {
+  const DebtDetails({
+    required this.lender,
+    required this.type,
+    required this.annualRateBasisPoints,
+    required this.minimumPaymentMinor,
+    required this.isFormal,
+  });
+
+  final String lender;
+  final DebtType type;
+
+  /// Null for no interest.
+  final int? annualRateBasisPoints;
+  final int minimumPaymentMinor;
+
+  /// False for a loan from family or friends.
+  final bool isFormal;
+}

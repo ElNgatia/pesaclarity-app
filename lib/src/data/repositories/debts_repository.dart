@@ -16,8 +16,23 @@ import 'transactions_repository.dart';
 abstract interface class DebtsRepository {
   Future<int> add(DebtsCompanion debt);
 
+  /// Adds a debt as the person typed it, with [startingBalanceMinor] owed.
+  Future<int> addDetails(
+    DebtDetails details, {
+    required int startingBalanceMinor,
+  });
+
+  /// Adds money borrowed from [lender], a family member or friend.
+  Future<int> addFamilyLoan({
+    required String lender,
+    required int startingBalanceMinor,
+  });
+
   /// Changes a debt's details, such as its lender, rate or minimum.
   Future<void> update(int debtId, DebtsCompanion changes);
+
+  /// Saves [details] as the person typed them for [debtId].
+  Future<void> updateDetails(int debtId, DebtDetails details);
 
   Future<void> remove(int debtId);
 
@@ -81,8 +96,42 @@ class DriftDebtsRepository implements DebtsRepository {
       );
 
   @override
+  Future<int> addDetails(
+    DebtDetails details, {
+    required int startingBalanceMinor,
+  }) => add(
+    _typed(details).copyWith(startingBalanceMinor: Value(startingBalanceMinor)),
+  );
+
+  @override
+  Future<int> addFamilyLoan({
+    required String lender,
+    required int startingBalanceMinor,
+  }) => add(
+    DebtsCompanion.insert(
+      lender: lender,
+      type: DebtType.family,
+      startingBalanceMinor: startingBalanceMinor,
+      isFormal: const Value(false),
+    ),
+  );
+
+  @override
   Future<void> update(int debtId, DebtsCompanion changes) =>
       (_db.update(_db.debts)..where((d) => d.id.equals(debtId))).write(changes);
+
+  @override
+  Future<void> updateDetails(int debtId, DebtDetails details) =>
+      update(debtId, _typed(details));
+
+  /// What the debt sheet changes, as stored.
+  static DebtsCompanion _typed(DebtDetails d) => DebtsCompanion(
+    lender: Value(d.lender),
+    type: Value(d.type),
+    annualRateBasisPoints: Value(d.annualRateBasisPoints),
+    minimumPaymentMinor: Value(d.minimumPaymentMinor),
+    isFormal: Value(d.isFormal),
+  );
 
   @override
   Future<void> remove(int debtId) => _db.transaction(() async {
