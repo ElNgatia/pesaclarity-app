@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +8,7 @@ import '../../../data/database/app_database.dart' hide Tag;
 import '../../../data/repositories/categories_repository.dart';
 import '../../../data/repositories/category_suggestions_repository.dart';
 import '../../../domain/categoriser/suggester.dart';
+import '../../../domain/categoriser/use_for_all.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/lending/loan_link.dart';
 import '../../../domain/payees/payee_identifier.dart';
@@ -20,6 +23,7 @@ import '../../lending/presentation/loan_from_transaction.dart';
 import '../../payees/presentation/category_picker.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../application/categoriser_providers.dart';
+import '../application/use_for_all.dart';
 
 /// Short line on where a suggestion came from.
 String suggestionSourceLabel(SuggestionSource source) => switch (source) {
@@ -59,6 +63,7 @@ Future<void> confirmCategory(
 ) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.maybeOf(context);
+  final route = ModalRoute.of(context);
   await container
       .read(categorySuggestionsRepositoryProvider)
       .confirm(
@@ -80,35 +85,79 @@ Future<void> confirmCategory(
     messenger,
     category: category.name,
     payee: payee,
-    onUse: () => container
-        .read(categorySuggestionsRepositoryProvider)
-        .useForPayee(
-          entry,
-          categoryId: categoryId,
-          at: container.read(clockProvider)(),
-        ),
+    from: route,
+    onUse: () =>
+        container.read(useForAllProvider).forPayeeOf(entry, categoryId),
   );
 }
 
+/// How long a note with a button stays before it goes on its own.
+const _noteDuration = Duration(seconds: 6);
+
 /// "Use Food for all Tamu Tamu transactions?": a note whose action runs
-/// [onUse]. Nothing changes for the payee's other transactions unless it is
-/// tapped.
+/// [onUse], then says how many changed and offers Undo. Nothing changes for
+/// the payee's other transactions unless it is tapped. Asked from a sheet
+/// ([from]), the note waits until the sheet closes, so it never covers the
+/// sheet's buttons; it goes on its own after a few seconds, or when another
+/// sheet opens or the tab changes.
 void offerUseForPayee(
   ScaffoldMessengerState messenger, {
   required String category,
   required String payee,
-  required VoidCallback onUse,
+  required Future<UseForAll> Function() onUse,
+  Route<Object?>? from,
 }) {
   if (payee.trim().isEmpty) return;
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text('Use $category for all $payee transactions?'),
-        action: SnackBarAction(label: 'Use for all', onPressed: onUse),
-      ),
-    );
+  void note(String text, [String? action, VoidCallback? onPressed]) {
+    if (!messenger.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          // Never over a sheet's buttons: it goes when one opens.
+          content: ClearOfSheets(child: Text(text)),
+          duration: _noteDuration,
+          persist: false,
+          action: action == null || onPressed == null
+              ? null
+              : SnackBarAction(label: action, onPressed: onPressed),
+        ),
+      );
+  }
+
+  void offer() => note(
+    'Use $category for all $payee transactions?',
+    'Use for all',
+    () async {
+      final done = await onUse();
+      note(
+        _useForAllDone(done.changed, category: category, payee: payee),
+        'Undo',
+        () async {
+          await done.undo();
+          note('Put back as it was.');
+        },
+      );
+    },
+  );
+
+  if (from is PopupRoute<Object?> && from.isActive) {
+    unawaited(from.popped.then((_) => offer()));
+  } else {
+    offer();
+  }
 }
+
+/// What "Use for all" says it did.
+String _useForAllDone(
+  int changed, {
+  required String category,
+  required String payee,
+}) => switch (changed) {
+  0 => 'New $payee transactions will be $category.',
+  1 => 'Changed 1 other $payee transaction to $category.',
+  _ => 'Changed $changed other $payee transactions to $category.',
+};
 
 /// Opens the sheet to accept [suggestion] for [entry], or the category
 /// picker to choose one, the same picker as everywhere else. With no

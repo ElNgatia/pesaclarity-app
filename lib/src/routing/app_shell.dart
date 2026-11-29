@@ -221,6 +221,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
     final current = navigationShell.currentIndex;
     void select(int index) {
+      // A note about the tab being left does not follow to the next one.
+      ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
       final branch = tabs[index].branch.index;
       setState(() => _back.tabTapped(branch, current: current));
       navigationShell.goBranch(branch, initialLocation: branch == current);
