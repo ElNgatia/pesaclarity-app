@@ -371,8 +371,8 @@ Each space keeps double-entry books (`lib/src/domain/books/`), the base for the 
 
 ```sh
 tool/setup-hooks   # once: git push then runs tool/check
-tool/check         # format, analyse, all tests, dependency scan
-tool/check --fast  # format, analyse, quick tests
+tool/check         # format, analyse, layers, duplication, all tests, dependency scan
+tool/check --fast  # format, analyse, layers, duplication, quick tests
 ```
 
 Tests cover the domain rules with synthetic ledgers, money formatting, the theme against the brand tokens, the flavour rules, the database (including a check that the bundled SQLite really is SQLCipher), the My accounts selection and saved onboarding state, SMS capture against a fake inbox (mapping, dedupe, sender filtering, review inbox, scans), the onboarding redirect, and widget tests through onboarding, My accounts and the five tabs. Test data is synthetic only; never commit real SMS, statements or phone numbers.

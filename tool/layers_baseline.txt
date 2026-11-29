@@ -1,0 +1,306 @@
+# The breaks of the dependency rule (CONTRIBUTING.md, Architecture) that
+# were in lib/ when tool/layers.dart began to check it, by kind:
+# `file -> what it imports`. tool/check fails on a break that is not here,
+# and on a line here that is no longer a break.
+#
+# This list only gets shorter. Fix a break, then take its line out by hand
+# or with `dart tool/layers.dart --prune`. Do not add a line: a new break
+# is fixed in the pull request that makes it. When a listed file is moved
+# or renamed, change its path here in the same commit.
+
+[application-imports-drift]
+lib/src/features/accounts/application/mpesa_lines_providers.dart -> package:drift/drift.dart
+lib/src/features/accounts/application/pochi_ask.dart -> package:drift/drift.dart
+lib/src/features/balances/application/balances_providers.dart -> package:drift/drift.dart
+lib/src/features/categoriser/application/auto_categoriser.dart -> package:drift/drift.dart
+lib/src/features/firefly/application/firefly_service.dart -> package:drift/drift.dart
+lib/src/features/reminders/application/reminders_controller.dart -> package:drift/drift.dart
+lib/src/features/review/application/review_draft.dart -> package:drift/drift.dart
+lib/src/features/review/application/review_providers.dart -> package:drift/drift.dart
+lib/src/features/sales/application/pay_yourself.dart -> package:drift/drift.dart
+lib/src/features/sales/application/put_money_in.dart -> package:drift/drift.dart
+lib/src/features/sales/application/sales_providers.dart -> package:drift/drift.dart
+lib/src/features/sharing/application/group_sync_controller.dart -> package:drift/drift.dart
+lib/src/features/sharing/application/share_providers.dart -> package:drift/drift.dart
+lib/src/features/sms/application/message_recheck.dart -> package:drift/drift.dart
+lib/src/features/sms/application/sms_ingestor.dart -> package:drift/drift.dart
+lib/src/features/sms/application/transaction_mapping.dart -> package:drift/drift.dart
+lib/src/features/spaces/application/routing_providers.dart -> package:drift/drift.dart
+lib/src/features/spaces/application/space_manager.dart -> package:drift/drift.dart
+lib/src/features/statements/application/statement_importer.dart -> package:drift/drift.dart
+lib/src/features/support/application/support_providers.dart -> package:drift/drift.dart
+
+[application-imports-presentation]
+lib/src/features/backup/application/backup_labels.dart -> lib/src/shared/offline_messages.dart
+lib/src/features/business_insights/application/business_report_pdf.dart -> lib/src/theme/pdf_palette.dart
+lib/src/features/business_insights/application/report_content.dart -> lib/src/features/sales/presentation/pay_sheet.dart
+lib/src/features/business_insights/application/report_content.dart -> lib/src/shared/format/date_labels.dart
+lib/src/features/business_insights/application/report_content.dart -> lib/src/shared/format/ledger_labels.dart
+lib/src/features/business_insights/application/report_maker.dart -> lib/src/features/business_insights/presentation/report_preview_screen.dart
+lib/src/features/documents/application/document_providers.dart -> lib/src/features/sales/presentation/pay_sheet.dart
+lib/src/features/documents/application/receipt_pdf.dart -> lib/src/shared/format/date_labels.dart
+lib/src/features/documents/application/receipt_pdf.dart -> lib/src/theme/pdf_palette.dart
+lib/src/features/home/application/things_to_sort_provider.dart -> lib/src/features/accounts/presentation/line_questions.dart
+lib/src/features/insights/application/insights_report.dart -> lib/src/theme/pdf_palette.dart
+lib/src/features/invoices/application/invoice_pdf.dart -> lib/src/shared/format/date_labels.dart
+lib/src/features/invoices/application/invoice_pdf.dart -> lib/src/theme/pdf_palette.dart
+lib/src/features/people/application/statement_pdf.dart -> lib/src/theme/pdf_palette.dart
+lib/src/features/printing/application/document_slips.dart -> lib/src/features/sales/presentation/pay_sheet.dart
+lib/src/features/printing/application/document_slips.dart -> lib/src/shared/format/date_labels.dart
+lib/src/features/printing/application/printing_providers.dart -> lib/src/theme/pdf_palette.dart
+lib/src/features/reminders/application/reminders_controller.dart -> lib/src/shared/format/date_labels.dart
+
+[application-imports-widgets]
+lib/src/features/business_insights/application/report_maker.dart -> package:material_ui/material_ui.dart
+lib/src/features/look/application/look_providers.dart -> package:material_ui/material_ui.dart
+lib/src/features/security/application/app_lock_controller.dart -> package:flutter/widgets.dart
+
+[common-imports-feature]
+lib/src/shared/widgets/amounts_hidden.dart -> lib/src/features/security/application/balance_visibility.dart
+lib/src/shared/widgets/hero_figure_card.dart -> lib/src/features/security/application/balance_visibility.dart
+
+[core-imports-data]
+lib/src/core/integrity/app_attest.dart -> lib/src/features/security/data/secure_store.dart
+
+[core-imports-presentation]
+lib/src/core/export/pdf_encoder.dart -> lib/src/theme/pdf_palette.dart
+
+[data-imports-application]
+lib/src/data/repositories/accounts_repository.dart -> lib/src/features/currency/application/currency_controller.dart
+lib/src/data/repositories/journal_repository.dart -> lib/src/features/currency/application/currency_controller.dart
+lib/src/data/repositories/transactions_repository.dart -> lib/src/features/currency/application/currency_controller.dart
+lib/src/features/ask/data/app_ask_data_source.dart -> lib/src/features/balances/application/balances_providers.dart
+lib/src/features/ask/data/app_ask_data_source.dart -> lib/src/features/business_insights/application/business_report_providers.dart
+lib/src/features/ask/data/app_ask_data_source.dart -> lib/src/features/currency/application/currency_controller.dart
+lib/src/features/ask/data/app_ask_data_source.dart -> lib/src/features/home/application/safe_to_spend_provider.dart
+lib/src/features/ask/data/app_ask_data_source.dart -> lib/src/features/home/application/upcoming_bills_provider.dart
+lib/src/features/ask/data/app_ask_data_source.dart -> lib/src/features/lending/application/lending_providers.dart
+lib/src/features/ask/data/app_ask_data_source.dart -> lib/src/features/people/application/people_providers.dart
+lib/src/features/ask/data/app_ask_data_source.dart -> lib/src/features/spaces/application/spaces_providers.dart
+lib/src/features/ask/data/app_ask_data_source.dart -> lib/src/features/subscriptions/application/subscriptions_providers.dart
+
+[data-imports-presentation]
+lib/src/features/backup/data/backup_sharing.dart -> lib/src/theme/pdf_palette.dart
+
+[domain-imports-presentation]
+lib/src/features/sms/domain/scan_range.dart -> lib/src/shared/format/date_labels.dart
+
+[domain-not-pure]
+lib/src/features/accounts/domain/institution.dart -> package:flutter/foundation.dart
+lib/src/features/accounts/domain/institution.dart -> package:flutter_riverpod/flutter_riverpod.dart
+lib/src/features/auth/domain/auth_models.dart -> package:flutter/foundation.dart
+lib/src/features/crash_reports/domain/crash_report.dart -> dart:io
+lib/src/features/crash_reports/domain/crash_report.dart -> package:flutter/services.dart
+lib/src/features/crash_reports/domain/crash_report.dart -> package:sqlite3/sqlite3.dart
+
+[not-in-a-layer]
+lib/src/features/ask/model/ask_model_capability.dart
+lib/src/features/ask/model/ask_model_catalogue.dart
+lib/src/features/ask/model/ask_model_controller.dart
+lib/src/features/ask/model/ask_model_device.dart
+lib/src/features/ask/model/ask_model_download.dart
+lib/src/features/ask/model/model_answer.dart
+lib/src/features/ask/model/slm_answer.dart
+lib/src/features/ask/model/slm_facts.dart
+lib/src/features/ask/model/slm_facts_loader.dart
+lib/src/features/ask/model/slm_generator.dart
+lib/src/features/ask/model/slm_model_licence.dart
+
+[presentation-imports-data]
+lib/src/features/accounts/presentation/account_currency_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/accounts/presentation/account_currency_screen.dart -> lib/src/data/repositories/accounts_repository.dart
+lib/src/features/accounts/presentation/account_page.dart -> lib/src/data/database/app_database.dart
+lib/src/features/accounts/presentation/account_page.dart -> lib/src/data/repositories/account_edits.dart
+lib/src/features/accounts/presentation/account_page.dart -> lib/src/data/repositories/accounts_repository.dart
+lib/src/features/accounts/presentation/account_page.dart -> lib/src/data/repositories/transactions_repository.dart
+lib/src/features/accounts/presentation/institution_list.dart -> lib/src/data/database/space_databases.dart
+lib/src/features/accounts/presentation/institution_list.dart -> lib/src/data/repositories/institutions_repository.dart
+lib/src/features/accounts/presentation/line_questions.dart -> lib/src/data/database/app_database.dart
+lib/src/features/accounts/presentation/mpesa_family_card.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/accounts/presentation/mpesa_lines_sheet.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/repositories/fuliza_tracking.dart
+lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/database/app_database.dart
+lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/repositories/debts_repository.dart
+lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/repositories/sacco_links.dart
+lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/repositories/sacco_repository.dart
+lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/repositories/transactions_repository.dart
+lib/src/features/activity/presentation/activity_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/activity/presentation/activity_screen.dart -> lib/src/data/repositories/app_settings_repository.dart
+lib/src/features/activity/presentation/activity_screen.dart -> lib/src/data/repositories/fuliza_tracking.dart
+lib/src/features/activity/presentation/add_transaction_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/activity/presentation/add_transaction_sheet.dart -> lib/src/data/repositories/accounts_repository.dart
+lib/src/features/activity/presentation/add_transaction_sheet.dart -> lib/src/data/repositories/transactions_repository.dart
+lib/src/features/activity/presentation/move_chosen.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/activity/presentation/move_chosen.dart -> lib/src/data/repositories/space_move_repository.dart
+lib/src/features/ask/presentation/ask_conversations_screen.dart -> lib/src/data/repositories/ask_repository.dart
+lib/src/features/ask/presentation/ask_screen.dart -> lib/src/data/repositories/ask_repository.dart
+lib/src/features/ask/presentation/ask_settings_screen.dart -> lib/src/data/repositories/ask_repository.dart
+lib/src/features/backup/presentation/backup_screen.dart -> lib/src/features/backup/data/backup_location.dart
+lib/src/features/backup/presentation/backup_screen.dart -> lib/src/features/backup/data/backup_settings_repository.dart
+lib/src/features/backup/presentation/backup_setup_screen.dart -> lib/src/features/backup/data/backup_location.dart
+lib/src/features/backup/presentation/backup_setup_screen.dart -> lib/src/features/backup/data/backup_settings_repository.dart
+lib/src/features/backup/presentation/backup_setup_screen.dart -> lib/src/features/backup/data/backup_sharing.dart
+lib/src/features/backup/presentation/restore_flow.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/backup/presentation/restore_flow.dart -> lib/src/data/repositories/restore_check.dart
+lib/src/features/backup/presentation/restore_flow.dart -> lib/src/features/backup/data/backup_location.dart
+lib/src/features/backup/presentation/restore_flow.dart -> lib/src/features/backup/data/local_database_backup.dart
+lib/src/features/balances/presentation/add_account_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/balances/presentation/add_account_sheet.dart -> lib/src/data/repositories/balances_repository.dart
+lib/src/features/balances/presentation/add_missing_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/balances/presentation/add_missing_sheet.dart -> lib/src/data/repositories/categories_repository.dart
+lib/src/features/balances/presentation/add_missing_sheet.dart -> lib/src/data/repositories/fuliza_tracking.dart
+lib/src/features/balances/presentation/add_missing_sheet.dart -> lib/src/data/repositories/transactions_repository.dart
+lib/src/features/balances/presentation/balance_check_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/balances/presentation/balance_check_screen.dart -> lib/src/data/repositories/balances_repository.dart
+lib/src/features/balances/presentation/balance_check_screen.dart -> lib/src/data/repositories/fuliza_tracking.dart
+lib/src/features/balances/presentation/balance_text.dart -> lib/src/data/database/app_database.dart
+lib/src/features/balances/presentation/balances_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/balances/presentation/balances_screen.dart -> lib/src/data/repositories/balances_repository.dart
+lib/src/features/balances/presentation/fuliza_paid.dart -> lib/src/data/repositories/balances_repository.dart
+lib/src/features/balances/presentation/on_hand_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/balances/presentation/own_transfer_sheets.dart -> lib/src/data/database/app_database.dart
+lib/src/features/balances/presentation/own_transfer_sheets.dart -> lib/src/data/repositories/balances_repository.dart
+lib/src/features/balances/presentation/own_transfer_sheets.dart -> lib/src/data/repositories/own_moves.dart
+lib/src/features/balances/presentation/own_transfer_sheets.dart -> lib/src/data/repositories/transactions_repository.dart
+lib/src/features/balances/presentation/set_balance_sheet.dart -> lib/src/data/repositories/balances_repository.dart
+lib/src/features/balances/presentation/set_balance_sheet.dart -> lib/src/data/repositories/fuliza_tracking.dart
+lib/src/features/books/presentation/money_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/categoriser/presentation/category_suggestion_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/categoriser/presentation/category_suggestion_sheet.dart -> lib/src/data/repositories/categories_repository.dart
+lib/src/features/categoriser/presentation/category_suggestion_sheet.dart -> lib/src/data/repositories/category_suggestions_repository.dart
+lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/accounts_repository.dart
+lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/day_closes_repository.dart
+lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/journal_repository.dart
+lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/transactions_repository.dart
+lib/src/features/crash_reports/presentation/crash_report_sheet.dart -> lib/src/features/crash_reports/data/crash_report_sender.dart
+lib/src/features/crash_reports/presentation/crash_report_sheet.dart -> lib/src/features/crash_reports/data/pending_crash_store.dart
+lib/src/features/crash_reports/presentation/crash_reports_on_start.dart -> lib/src/features/crash_reports/data/crash_report_sender.dart
+lib/src/features/crash_reports/presentation/crash_reports_on_start.dart -> lib/src/features/crash_reports/data/pending_crash_store.dart
+lib/src/features/currency/presentation/base_currency_screen.dart -> lib/src/features/currency/data/rates_client.dart
+lib/src/features/currency/presentation/converter_screen.dart -> lib/src/features/currency/data/rates_client.dart
+lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/database/app_database.dart
+lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/repositories/transactions_repository.dart
+lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/features/currency/data/rates_client.dart
+lib/src/features/debts/presentation/debt_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/debts/presentation/debt_sheet.dart -> lib/src/data/repositories/debts_repository.dart
+lib/src/features/debts/presentation/debts_screen.dart -> lib/src/data/repositories/debts_repository.dart
+lib/src/features/debts/presentation/debts_screen.dart -> lib/src/data/repositories/sacco_links.dart
+lib/src/features/documents/presentation/document_settings_screen.dart -> lib/src/data/repositories/documents_repository.dart
+lib/src/features/documents/presentation/receipt_sheet.dart -> lib/src/data/repositories/contacts_repository.dart
+lib/src/features/goals/presentation/goal_dip_sheet.dart -> lib/src/data/repositories/goals_repository.dart
+lib/src/features/goals/presentation/goal_sheet.dart -> lib/src/data/repositories/goals_repository.dart
+lib/src/features/home/presentation/add_menu.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
+lib/src/features/hours/presentation/log_hours_sheet.dart -> lib/src/data/repositories/hours_repository.dart
+lib/src/features/income/presentation/what_was_this_sheet.dart -> lib/src/data/repositories/purpose_repository.dart
+lib/src/features/insights/presentation/tag_totals_card.dart -> lib/src/data/repositories/tags_repository.dart
+lib/src/features/invoices/presentation/invoices_screen.dart -> lib/src/data/repositories/contacts_repository.dart
+lib/src/features/invoices/presentation/invoices_screen.dart -> lib/src/data/repositories/documents_repository.dart
+lib/src/features/invoices/presentation/make_invoice_screen.dart -> lib/src/data/repositories/hours_repository.dart
+lib/src/features/invoices/presentation/make_invoice_screen.dart -> lib/src/data/repositories/invoices_repository.dart
+lib/src/features/lending/presentation/lending_screen.dart -> lib/src/data/repositories/debts_repository.dart
+lib/src/features/lending/presentation/lending_screen.dart -> lib/src/data/repositories/lending_repository.dart
+lib/src/features/lending/presentation/lending_screen.dart -> lib/src/features/lending/data/reminder_sharer.dart
+lib/src/features/lending/presentation/loan_from_transaction.dart -> lib/src/data/repositories/categories_repository.dart
+lib/src/features/lending/presentation/loan_from_transaction.dart -> lib/src/data/repositories/loan_links_repository.dart
+lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/repositories/debts_repository.dart
+lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/repositories/lending_repository.dart
+lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/repositories/loan_links_repository.dart
+lib/src/features/onboarding/presentation/about_you_cards.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/onboarding/presentation/about_you_cards.dart -> lib/src/data/repositories/goals_repository.dart
+lib/src/features/payees/presentation/categories_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/payees/presentation/categories_screen.dart -> lib/src/data/repositories/categories_repository.dart
+lib/src/features/payees/presentation/category_picker.dart -> lib/src/data/database/app_database.dart
+lib/src/features/payees/presentation/category_picker.dart -> lib/src/data/repositories/categories_repository.dart
+lib/src/features/payees/presentation/category_picker.dart -> lib/src/data/repositories/fuliza_tracking.dart
+lib/src/features/payees/presentation/payee_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/payees/presentation/payee_sheet.dart -> lib/src/data/repositories/payees_repository.dart
+lib/src/features/payees/presentation/payee_sheet.dart -> lib/src/data/repositories/purpose_repository.dart
+lib/src/features/payees/presentation/tag_editor.dart -> lib/src/data/repositories/tags_repository.dart
+lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/categories_repository.dart
+lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/documents_repository.dart
+lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/purpose_repository.dart
+lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/space_move_repository.dart
+lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/tax_repository.dart
+lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/transactions_repository.dart
+lib/src/features/people/presentation/remind_sheet.dart -> lib/src/data/repositories/contacts_repository.dart
+lib/src/features/people/presentation/remind_sheet.dart -> lib/src/features/lending/data/reminder_sharer.dart
+lib/src/features/people/presentation/statement_screen.dart -> lib/src/data/repositories/quick_records_repository.dart
+lib/src/features/people/presentation/statement_screen.dart -> lib/src/data/repositories/transactions_repository.dart
+lib/src/features/plan/presentation/payday_screen.dart -> lib/src/data/repositories/payday_repository.dart
+lib/src/features/plan/presentation/plan_item_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/plan/presentation/plan_item_sheet.dart -> lib/src/data/repositories/plan_repository.dart
+lib/src/features/plan/presentation/plan_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/plan/presentation/plan_screen.dart -> lib/src/data/repositories/plan_repository.dart
+lib/src/features/printing/presentation/receipt_printer_screen.dart -> lib/src/features/printing/data/counter_printer.dart
+lib/src/features/privacy/presentation/policy_review_screen.dart -> lib/src/features/privacy/data/policy_source.dart
+lib/src/features/privacy/presentation/policy_screen.dart -> lib/src/features/privacy/data/policy_source.dart
+lib/src/features/privacy/presentation/privacy_screen.dart -> lib/src/features/privacy/data/policy_source.dart
+lib/src/features/privacy/presentation/privacy_widgets.dart -> lib/src/features/privacy/data/policy_source.dart
+lib/src/features/profile/presentation/profile_screen.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
+lib/src/features/review/presentation/review_inbox_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/review/presentation/review_message_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/sales/presentation/choose_payments_sheet.dart -> lib/src/data/repositories/sales_repository.dart
+lib/src/features/sales/presentation/pay_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/sales/presentation/pay_sheet.dart -> lib/src/data/repositories/sales_repository.dart
+lib/src/features/sales/presentation/pay_sheet.dart -> lib/src/data/repositories/stock_repository.dart
+lib/src/features/sales/presentation/records_sheets.dart -> lib/src/data/database/app_database.dart
+lib/src/features/sales/presentation/records_sheets.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/sales/presentation/records_sheets.dart -> lib/src/data/repositories/category_seeds.dart
+lib/src/features/sales/presentation/records_sheets.dart -> lib/src/data/repositories/stock_repository.dart
+lib/src/features/sales/presentation/sell_screen.dart -> lib/src/data/repositories/stock_repository.dart
+lib/src/features/sales/presentation/sell_screen.dart -> lib/src/data/repositories/tabs_repository.dart
+lib/src/features/savings/presentation/add_savings_sheet.dart -> lib/src/data/repositories/savings_repository.dart
+lib/src/features/savings/presentation/savings_account_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/savings/presentation/savings_account_screen.dart -> lib/src/data/repositories/savings_repository.dart
+lib/src/features/savings/presentation/savings_accounts_card.dart -> lib/src/data/repositories/savings_repository.dart
+lib/src/features/savings/presentation/savings_pocket_sheet.dart -> lib/src/data/repositories/savings_repository.dart
+lib/src/features/savings/presentation/savings_prompt_card.dart -> lib/src/data/repositories/savings_repository.dart
+lib/src/features/savings/presentation/update_savings_balance_sheet.dart -> lib/src/data/repositories/savings_repository.dart
+lib/src/features/security/presentation/security_settings_card.dart -> lib/src/features/security/data/biometric_authenticator.dart
+lib/src/features/security/presentation/security_settings_card.dart -> lib/src/features/security/data/screen_capture_blocker.dart
+lib/src/features/sharing/presentation/approval_screens.dart -> lib/src/data/repositories/share_repository.dart
+lib/src/features/sharing/presentation/share_screens.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/sharing/presentation/share_screens.dart -> lib/src/data/repositories/app_settings_repository.dart
+lib/src/features/sharing/presentation/share_screens.dart -> lib/src/data/repositories/share_repository.dart
+lib/src/features/sms/presentation/connect_messages_screen.dart -> lib/src/features/sms/data/sms_source.dart
+lib/src/features/sms/presentation/connect_messages_screen.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
+lib/src/features/sms/presentation/paste_messages_screen.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
+lib/src/features/sms/presentation/read_again_card.dart -> lib/src/features/sms/data/sms_source.dart
+lib/src/features/spaces/presentation/business_or_personal_screen.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/spaces/presentation/business_or_personal_screen.dart -> lib/src/data/repositories/institutions_repository.dart
+lib/src/features/spaces/presentation/choose_space_screen.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/spaces/presentation/manage_spaces_screens.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/spaces/presentation/manage_spaces_screens.dart -> lib/src/data/database/space_databases.dart
+lib/src/features/spaces/presentation/manage_spaces_screens.dart -> lib/src/data/repositories/category_seeds.dart
+lib/src/features/spaces/presentation/manage_spaces_screens.dart -> lib/src/data/repositories/money_repair.dart
+lib/src/features/spaces/presentation/manage_spaces_screens.dart -> lib/src/features/spaces/data/space_files.dart
+lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/database/space_databases.dart
+lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/repositories/money_repair.dart
+lib/src/features/spaces/presentation/restore_check_card.dart -> lib/src/data/repositories/restore_check.dart
+lib/src/features/spaces/presentation/spaces_sheet.dart -> lib/src/data/database/database_providers.dart
+lib/src/features/stock/presentation/count_stock_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/stock/presentation/count_stock_screen.dart -> lib/src/data/repositories/stock_repository.dart
+lib/src/features/stock/presentation/item_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/stock/presentation/item_screen.dart -> lib/src/data/repositories/stock_repository.dart
+lib/src/features/stock/presentation/item_sheet.dart -> lib/src/data/database/app_database.dart
+lib/src/features/stock/presentation/item_sheet.dart -> lib/src/data/repositories/stock_repository.dart
+lib/src/features/stock/presentation/stock_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/subscriptions/presentation/subscriptions_screen.dart -> lib/src/data/database/app_database.dart
+lib/src/features/subscriptions/presentation/subscriptions_screen.dart -> lib/src/data/repositories/subscriptions_repository.dart
+lib/src/features/tabs/presentation/tab_screens.dart -> lib/src/data/repositories/stock_repository.dart
+lib/src/features/tabs/presentation/tab_screens.dart -> lib/src/data/repositories/tabs_repository.dart
+lib/src/features/tax/presentation/tax_screen.dart -> lib/src/data/repositories/tax_repository.dart
+lib/src/routing/app_router.dart -> lib/src/data/database/database_providers.dart
+
+[presentation-imports-drift]
+lib/src/features/activity/presentation/add_transaction_sheet.dart -> package:drift/drift.dart
+lib/src/features/balances/presentation/add_missing_sheet.dart -> package:drift/drift.dart
+lib/src/features/debts/presentation/debt_sheet.dart -> package:drift/drift.dart
+lib/src/features/lending/presentation/loan_sheet.dart -> package:drift/drift.dart
+lib/src/features/payees/presentation/payee_sheet.dart -> package:drift/drift.dart
