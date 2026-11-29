@@ -68,3 +68,20 @@ DayCash dayCash(
     outMinor: outMinor,
   );
 }
+
+/// A closed day: what the drawer should have held and what was counted.
+class DayClose {
+  const DayClose({
+    required this.day,
+    required this.expectedMinor,
+    required this.countedMinor,
+    this.note,
+  });
+
+  final CalendarDate day;
+  final int expectedMinor;
+  final int countedMinor;
+  final String? note;
+
+  int get differenceMinor => countedMinor - expectedMinor;
+}

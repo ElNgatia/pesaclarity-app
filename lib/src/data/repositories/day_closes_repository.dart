@@ -1,26 +1,10 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/close/day_close.dart';
 import '../../domain/time/calendar.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
-
-/// A closed day: what the drawer should have held and what was counted.
-class DayClose {
-  const DayClose({
-    required this.day,
-    required this.expectedMinor,
-    required this.countedMinor,
-    this.note,
-  });
-
-  final CalendarDate day;
-  final int expectedMinor;
-  final int countedMinor;
-  final String? note;
-
-  int get differenceMinor => countedMinor - expectedMinor;
-}
 
 /// A business's day closes, one a day.
 abstract interface class DayClosesRepository {

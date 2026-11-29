@@ -14,6 +14,7 @@ import 'package:pesaclarity/src/domain/books/business_report.dart';
 import 'package:pesaclarity/src/domain/spaces/space_categories.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/books/application/books_providers.dart';
+import 'package:pesaclarity/src/features/close/application/close_day_providers.dart';
 import 'package:pesaclarity/src/features/close/presentation/close_day_screen.dart';
 import 'package:pesaclarity/src/features/people/application/people_providers.dart';
 import 'package:pesaclarity/src/features/sales/application/sales_providers.dart';

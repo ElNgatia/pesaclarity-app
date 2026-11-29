@@ -142,11 +142,6 @@ lib/src/features/books/presentation/money_screen.dart -> lib/src/data/database/a
 lib/src/features/categoriser/presentation/category_suggestion_sheet.dart -> lib/src/data/database/app_database.dart
 lib/src/features/categoriser/presentation/category_suggestion_sheet.dart -> lib/src/data/repositories/categories_repository.dart
 lib/src/features/categoriser/presentation/category_suggestion_sheet.dart -> lib/src/data/repositories/category_suggestions_repository.dart
-lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/accounts_repository.dart
-lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/day_closes_repository.dart
-lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/journal_repository.dart
-lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/transactions_repository.dart
 lib/src/features/currency/presentation/base_currency_screen.dart -> lib/src/features/currency/data/rates_client.dart
 lib/src/features/currency/presentation/converter_screen.dart -> lib/src/features/currency/data/rates_client.dart
 lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/database/app_database.dart
