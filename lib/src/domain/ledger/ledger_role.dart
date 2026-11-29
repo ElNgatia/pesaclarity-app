@@ -36,7 +36,8 @@ enum LedgerRole {
   reversal,
 
   /// A balance correction the person recorded: it sets an account's balance
-  /// right and is never income, spending or tax.
+  /// right and is never income, spending or tax. A payment and the reversal
+  /// that took it back count as this too: together they changed nothing.
   correction,
 
   /// Money between two spaces that is neither side's income or spending
@@ -87,6 +88,8 @@ LedgerRole roleOf(LedgerEntry entry) {
     return LedgerRole.betweenSpaces;
   }
   if (entry.kind == TransactionKind.correction) return LedgerRole.correction;
+  // Money taken back by a reversal, such as money received by mistake.
+  if (entry.reversedPair) return LedgerRole.correction;
   if (entry.lentLoanId != null) return LedgerRole.lending;
   if (entry.transferPairId != null ||
       entry.transferAccountId != null ||

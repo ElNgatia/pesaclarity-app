@@ -86,7 +86,9 @@ String? linkedReceiptOf(ParsedTransaction parsed) {
   return switch (parsed.type) {
     TransactionType.received ||
     TransactionType.bank ||
-    TransactionType.sent when isTransactionCode(account) => account,
+    TransactionType.sent ||
+    // The code of the payment a reversal takes back.
+    TransactionType.reversal when isTransactionCode(account) => account,
     _ => null,
   };
 }
