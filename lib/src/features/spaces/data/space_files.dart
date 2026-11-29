@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../data/database/connection.dart';
+import '../../../data/secure_storage.dart';
 
 /// The files a space lives in on this phone.
 abstract interface class SpaceFiles {
@@ -53,7 +53,7 @@ class DeviceSpaceFiles implements SpaceFiles {
       }
     }
     // The database key goes too, so nothing left behind can be opened.
-    await const FlutterSecureStorage().deleteAll();
+    await appSecureStorage.deleteAll();
   }
 }
 
