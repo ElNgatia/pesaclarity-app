@@ -7,6 +7,7 @@ import '../../../data/repositories/contacts_repository.dart';
 import '../../../domain/documents/document_settings.dart';
 import '../../../domain/documents/receipt.dart';
 import '../../../domain/enums.dart';
+import '../../../domain/people/contact.dart';
 import '../../../domain/people/phone_number.dart';
 import '../../../domain/people/reminder_text.dart';
 import '../../../shared/widgets/app_sheet.dart';

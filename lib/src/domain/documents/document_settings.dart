@@ -223,3 +223,10 @@ class DocumentSettings {
     );
   }
 }
+
+/// Kinds of file kept for documents.
+abstract final class DocumentFileKind {
+  static const logo = 'logo';
+  static const mpesaQr = 'mpesaQr';
+  static const attachment = 'attachment';
+}

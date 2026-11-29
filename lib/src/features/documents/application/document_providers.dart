@@ -46,6 +46,33 @@ final documentFileProvider = FutureProvider.family<StoredFile?, String>(
   (ref, kind) => ref.watch(documentsRepositoryProvider).file(kind),
 );
 
+/// What the person does with the pictures documents carry, such as the
+/// logo. Each is the repository's own step (see [DocumentsRepository]).
+class DocumentFileActions {
+  DocumentFileActions(this._ref);
+
+  final Ref _ref;
+
+  DocumentsRepository get _repo => _ref.read(documentsRepositoryProvider);
+
+  /// Keeps [picked] as the one file of [kind], replacing any before.
+  Future<int> put(String kind, PickedDocument picked, {required DateTime at}) =>
+      _repo.putFile(
+        kind,
+        name: picked.name,
+        mimeType: picked.mimeType,
+        bytes: picked.bytes,
+        at: at,
+      );
+
+  /// Takes away the file of [kind].
+  Future<void> remove(String kind) => _repo.removeFile(kind);
+}
+
+final documentFileActionsProvider = Provider<DocumentFileActions>(
+  DocumentFileActions.new,
+);
+
 /// A picture or document picked from the phone.
 class PickedDocument {
   const PickedDocument({

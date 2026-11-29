@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/contacts_repository.dart';
+import '../../../domain/people/contact.dart';
 import '../../../domain/people/people.dart';
 import '../../../domain/people/phone_number.dart';
 import '../../../domain/people/reminder_text.dart';
@@ -21,6 +21,7 @@ import '../../invoices/application/invoice_sender.dart';
 import '../../lending/data/reminder_sharer.dart';
 import '../../reminders/application/business_reminders.dart';
 import '../../spaces/application/spaces_providers.dart';
+import '../application/contacts.dart';
 
 /// Remind a customer: a message from the business's templates, which the
 /// owner can change, sent with WhatsApp or SMS to their number. The owner
@@ -72,7 +73,7 @@ class _RemindSheetState extends ConsumerState<_RemindSheet> {
   Future<void> _load(ReminderSetup setup) async {
     _loaded = true;
     final contact = await ref
-        .read(contactsRepositoryProvider)
+        .read(contactActionsProvider)
         .byName(widget.customer.name);
     if (!mounted) return;
     final region = ref.read(deviceRegionProvider);
@@ -149,7 +150,7 @@ class _RemindSheetState extends ConsumerState<_RemindSheet> {
         // message; the owner picks the app and the person.
         if (international != null) {
           await ref
-              .read(contactsRepositoryProvider)
+              .read(contactActionsProvider)
               .save(
                 Contact(
                   name: widget.customer.name,
@@ -174,7 +175,7 @@ class _RemindSheetState extends ConsumerState<_RemindSheet> {
         return;
       }
       await ref
-          .read(contactsRepositoryProvider)
+          .read(contactActionsProvider)
           .save(
             Contact(
               name: widget.customer.name,

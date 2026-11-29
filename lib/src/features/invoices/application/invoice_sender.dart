@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
 import '../../../data/repositories/documents_repository.dart';
+import '../../../domain/documents/document_settings.dart';
 import '../../backup/application/backup_providers.dart';
 import '../../documents/application/document_providers.dart';
 import '../../insights/application/report_sharer.dart';

@@ -5,9 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/contacts_repository.dart';
-import '../../../data/repositories/documents_repository.dart';
 import '../../../domain/documents/invoice.dart';
+import '../../../domain/people/contact.dart';
 import '../../../domain/people/phone_number.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
@@ -22,6 +21,7 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../currency/application/currency_controller.dart';
+import '../../people/application/contacts.dart';
 import '../../people/presentation/remind_sheet.dart';
 import '../../printing/presentation/print_sheet.dart';
 import '../../reminders/application/business_reminders.dart';
@@ -259,11 +259,11 @@ class _ShareInvoiceState extends ConsumerState<_ShareInvoice> {
 
   Future<void> _load() async {
     final contact = await ref
-        .read(contactsRepositoryProvider)
+        .read(contactActionsProvider)
         .byName(widget.view.invoice.client);
     final attached = await ref
-        .read(documentsRepositoryProvider)
-        .attachments(widget.view.invoice.id);
+        .read(invoicesControllerProvider)
+        .attachmentsOf(widget.view.invoice);
     if (!mounted) return;
     setState(() {
       _attachments = [for (final a in attached) a.name];
@@ -302,10 +302,10 @@ class _ShareInvoiceState extends ConsumerState<_ShareInvoice> {
     try {
       if (_number.text.trim().isNotEmpty) {
         final existing = await ref
-            .read(contactsRepositoryProvider)
+            .read(contactActionsProvider)
             .byName(widget.view.invoice.client);
         await ref
-            .read(contactsRepositoryProvider)
+            .read(contactActionsProvider)
             .save(
               Contact(
                 name: widget.view.invoice.client,

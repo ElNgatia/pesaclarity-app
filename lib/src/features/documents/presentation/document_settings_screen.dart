@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/documents_repository.dart';
 import '../../../domain/documents/document_settings.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/app_sheet.dart';
@@ -38,19 +37,13 @@ class DocumentSettingsScreen extends ConsumerWidget {
     final picked = await ref.read(documentPickerProvider).pickImage();
     if (picked == null) return;
     await ref
-        .read(documentsRepositoryProvider)
-        .putFile(
-          kind,
-          name: picked.name,
-          mimeType: picked.mimeType,
-          bytes: picked.bytes,
-          at: ref.read(clockProvider)(),
-        );
+        .read(documentFileActionsProvider)
+        .put(kind, picked, at: ref.read(clockProvider)());
     ref.invalidate(documentFileProvider(kind));
   }
 
   Future<void> _remove(WidgetRef ref, String kind) async {
-    await ref.read(documentsRepositoryProvider).removeFile(kind);
+    await ref.read(documentFileActionsProvider).remove(kind);
     ref.invalidate(documentFileProvider(kind));
   }
 

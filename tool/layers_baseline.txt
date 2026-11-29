@@ -189,16 +189,10 @@ lib/src/features/debts/presentation/debt_sheet.dart -> lib/src/data/database/app
 lib/src/features/debts/presentation/debt_sheet.dart -> lib/src/data/repositories/debts_repository.dart
 lib/src/features/debts/presentation/debts_screen.dart -> lib/src/data/repositories/debts_repository.dart
 lib/src/features/debts/presentation/debts_screen.dart -> lib/src/data/repositories/sacco_links.dart
-lib/src/features/documents/presentation/document_settings_screen.dart -> lib/src/data/repositories/documents_repository.dart
 lib/src/features/documents/presentation/receipt_sheet.dart -> lib/src/data/repositories/contacts_repository.dart
 lib/src/features/home/presentation/add_menu.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
-lib/src/features/hours/presentation/log_hours_sheet.dart -> lib/src/data/repositories/hours_repository.dart
 lib/src/features/income/presentation/what_was_this_sheet.dart -> lib/src/data/repositories/purpose_repository.dart
 lib/src/features/insights/presentation/tag_totals_card.dart -> lib/src/data/repositories/tags_repository.dart
-lib/src/features/invoices/presentation/invoices_screen.dart -> lib/src/data/repositories/contacts_repository.dart
-lib/src/features/invoices/presentation/invoices_screen.dart -> lib/src/data/repositories/documents_repository.dart
-lib/src/features/invoices/presentation/make_invoice_screen.dart -> lib/src/data/repositories/hours_repository.dart
-lib/src/features/invoices/presentation/make_invoice_screen.dart -> lib/src/data/repositories/invoices_repository.dart
 lib/src/features/lending/presentation/lending_screen.dart -> lib/src/data/repositories/debts_repository.dart
 lib/src/features/lending/presentation/lending_screen.dart -> lib/src/data/repositories/lending_repository.dart
 lib/src/features/lending/presentation/lending_screen.dart -> lib/src/features/lending/data/reminder_sharer.dart
@@ -224,7 +218,6 @@ lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repo
 lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/space_move_repository.dart
 lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/tax_repository.dart
 lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/transactions_repository.dart
-lib/src/features/people/presentation/remind_sheet.dart -> lib/src/data/repositories/contacts_repository.dart
 lib/src/features/people/presentation/remind_sheet.dart -> lib/src/features/lending/data/reminder_sharer.dart
 lib/src/features/people/presentation/statement_screen.dart -> lib/src/data/repositories/quick_records_repository.dart
 lib/src/features/people/presentation/statement_screen.dart -> lib/src/data/repositories/transactions_repository.dart

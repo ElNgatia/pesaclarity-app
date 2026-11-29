@@ -4,8 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/hours_repository.dart';
-import '../../../data/repositories/invoices_repository.dart';
 import '../../../domain/documents/invoice.dart';
 import '../../../domain/hours/hours.dart';
 import '../../../domain/tax/tax_pack.dart';
@@ -109,7 +107,7 @@ class _MakeInvoiceScreenState extends ConsumerState<MakeInvoiceScreen> {
       return;
     }
     final unbilled = await ref
-        .read(hoursRepositoryProvider)
+        .read(hoursActionsProvider)
         .unbilled(client: client);
     final remembered = (await ref.read(
       clientWithholdingProvider.future,

@@ -42,37 +42,6 @@ class StoredInvoice {
   final int? saleId;
 }
 
-/// What a new invoice holds, before it has a number.
-class InvoiceDraft {
-  const InvoiceDraft({
-    required this.client,
-    required this.issuedOn,
-    required this.billBy,
-    required this.hoursDetail,
-    required this.withholding,
-    required this.totals,
-    required this.lines,
-    this.dueOn,
-    this.timesheet = false,
-    this.notes,
-    this.hourIds = const [],
-  });
-
-  final String client;
-  final CalendarDate issuedOn;
-  final CalendarDate? dueOn;
-  final BillBy billBy;
-  final HoursDetail hoursDetail;
-  final bool timesheet;
-  final Withholding withholding;
-  final InvoiceTotals totals;
-  final List<InvoiceLine> lines;
-  final String? notes;
-
-  /// The hours it bills.
-  final List<int> hourIds;
-}
-
 abstract interface class InvoicesRepository {
   /// Keeps [draft] as invoice [number], marks its hours billed, and returns
   /// its id.
