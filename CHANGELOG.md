@@ -2,6 +2,51 @@
 
 All notable changes to the app. Versions follow [semantic versioning](https://semver.org): until 1.0, a `feat` bumps the minor version and a `fix` the patch. Entries from 0.2.0 on are written by release-please from commit titles (pull request titles until pull requests into `dev` were rebase-merged).
 
+## [0.5.14](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.13...v0.5.14) (2026-11-29)
+
+
+### Features
+
+* **activity:** edit and delete transactions typed in by hand ([#479](https://github.com/pesaclarity/pesaclarity-app/issues/479)) ([07fff84](https://github.com/pesaclarity/pesaclarity-app/commit/07fff843ee8e7346f2ba3652354f8784a68d0bc0))
+* **activity:** hide a message's transaction from totals ([#481](https://github.com/pesaclarity/pesaclarity-app/issues/481)) ([4f1e789](https://github.com/pesaclarity/pesaclarity-app/commit/4f1e78973c2cbf0069dd8e6abfb2f9c23f8cf22e))
+* **activity:** keep deleted transactions 30 days in Recently deleted ([#482](https://github.com/pesaclarity/pesaclarity-app/issues/482)) ([bb5e264](https://github.com/pesaclarity/pesaclarity-app/commit/bb5e2647a032d680d8c94bd895c1f3b7dce12fa9))
+* **activity:** open an unsorted transaction in full from its quick sheet ([#484](https://github.com/pesaclarity/pesaclarity-app/issues/484)) ([a18bb1f](https://github.com/pesaclarity/pesaclarity-app/commit/a18bb1f0b6037af8577ee0e6e98a8807443bb622))
+* **categories:** sort a new payee like its nearest sorted match ([#454](https://github.com/pesaclarity/pesaclarity-app/issues/454)) ([ecd7ab8](https://github.com/pesaclarity/pesaclarity-app/commit/ecd7ab8e88847f22e05d57936ed89b5cb4c5b98a))
+* **payees:** ask "Same person?" and make two payees of one name one ([#487](https://github.com/pesaclarity/pesaclarity-app/issues/487)) ([13bba6b](https://github.com/pesaclarity/pesaclarity-app/commit/13bba6b70d315ac7684665d1331f6f5944049d45))
+* **security:** restore or start again when the secure storage will not open ([#485](https://github.com/pesaclarity/pesaclarity-app/issues/485)) ([1381afe](https://github.com/pesaclarity/pesaclarity-app/commit/1381afea7c63c373706d8e9c2fcbda92480f2391))
+* **sharing:** shared spaces say where each transaction came from, and whether it is hidden ([#483](https://github.com/pesaclarity/pesaclarity-app/issues/483)) ([291c39c](https://github.com/pesaclarity/pesaclarity-app/commit/291c39cee1772f4a900759bb0400cf5f856ce34c))
+* **sync:** say what the server's quotas mean, and let the owner send a member everything again ([#494](https://github.com/pesaclarity/pesaclarity-app/issues/494)) ([e83ea97](https://github.com/pesaclarity/pesaclarity-app/commit/e83ea97a15e813e5f80d3f01089a867f89094304))
+* **sync:** seal each group sync batch whole, so the server sees no size or header ([#490](https://github.com/pesaclarity/pesaclarity-app/issues/490)) ([7d62060](https://github.com/pesaclarity/pesaclarity-app/commit/7d62060c86d692e2c3284afc8476aa6d6c20db65))
+
+
+### Fixes
+
+* **activity:** let the "Use for all" note go, and say what it changed ([#470](https://github.com/pesaclarity/pesaclarity-app/issues/470)) ([f6d78b8](https://github.com/pesaclarity/pesaclarity-app/commit/f6d78b88d66b74968b7aeffd9f891936c7293ee4))
+* **ask:** links under an answer open their tab, and the biggest payment says what it is ([#471](https://github.com/pesaclarity/pesaclarity-app/issues/471)) ([63e471e](https://github.com/pesaclarity/pesaclarity-app/commit/63e471ef48846d04db80d388b6e6577ec4c9b6b2))
+* **auth:** stay signed in after an update or a renewal whose answer is lost ([#464](https://github.com/pesaclarity/pesaclarity-app/issues/464)) ([400aa36](https://github.com/pesaclarity/pesaclarity-app/commit/400aa361ac2e5342a1dec227147347137421f233))
+* **balances:** keep and check each account in its own currency ([#472](https://github.com/pesaclarity/pesaclarity-app/issues/472)) ([b729e80](https://github.com/pesaclarity/pesaclarity-app/commit/b729e8071d968600ea7f8513178fc12d1d1442d4))
+* **books:** count a reversed payment and a customer overpayment right ([#468](https://github.com/pesaclarity/pesaclarity-app/issues/468)) ([f120a56](https://github.com/pesaclarity/pesaclarity-app/commit/f120a56815d5874b7f6ca4d4bf7709ddfcf2b6ef))
+* **cash:** keep typed cash, count the float, and close same-minute gaps ([#469](https://github.com/pesaclarity/pesaclarity-app/issues/469)) ([8aa9ae4](https://github.com/pesaclarity/pesaclarity-app/commit/8aa9ae4b2d776dd87728f5442fc083b5c4e67009))
+* **categories:** ask before sorting a person like a namesake on another number ([#463](https://github.com/pesaclarity/pesaclarity-app/issues/463)) ([ce65ee8](https://github.com/pesaclarity/pesaclarity-app/commit/ce65ee88f3b3cc9ab9d4ecbfc63094a7c2b39c6d))
+* **categories:** keep a category with a monthly budget top-level ([#457](https://github.com/pesaclarity/pesaclarity-app/issues/457)) ([910d727](https://github.com/pesaclarity/pesaclarity-app/commit/910d7274485963218283883a2c8367a7e3da7580))
+* **forms:** keep what was typed, and say when backups cannot load ([#475](https://github.com/pesaclarity/pesaclarity-app/issues/475)) ([9f19982](https://github.com/pesaclarity/pesaclarity-app/commit/9f19982c28b8d466a9e21299c6e1e2e5909381a9))
+* **goals:** stop a new loan showing as net worth going up ([#458](https://github.com/pesaclarity/pesaclarity-app/issues/458)) ([8ed59ff](https://github.com/pesaclarity/pesaclarity-app/commit/8ed59fff7e5a3d93f4543cac3e4ac5726400fcd5))
+* **home:** the daily amount ignores payday and next month's bills ([#456](https://github.com/pesaclarity/pesaclarity-app/issues/456)) ([832bb42](https://github.com/pesaclarity/pesaclarity-app/commit/832bb424ea4bbdec1aa1a348f10cec5d4ada57d2))
+* **income:** count a usual week only from the weeks since records began ([#459](https://github.com/pesaclarity/pesaclarity-app/issues/459)) ([b492815](https://github.com/pesaclarity/pesaclarity-app/commit/b492815c71e0b2d0f22313f8725734c170e3c46b))
+* **insights:** one spending total, and shares that add up, with a refund ([#460](https://github.com/pesaclarity/pesaclarity-app/issues/460)) ([39e7447](https://github.com/pesaclarity/pesaclarity-app/commit/39e744704dcb3d528b9a1f9072895f95cfb493e4))
+* **layout:** whole money figures and titles on narrow phones, and named Insights rows ([#474](https://github.com/pesaclarity/pesaclarity-app/issues/474)) ([2374dc8](https://github.com/pesaclarity/pesaclarity-app/commit/2374dc8e29c4d6ee943c25380f3fa3687d03a7d3))
+* **navigation:** back undoes a jump, then goes to Home, then leaves ([#480](https://github.com/pesaclarity/pesaclarity-app/issues/480)) ([f271729](https://github.com/pesaclarity/pesaclarity-app/commit/f271729601f1061bdcb0c19f6f3b841ba457e458))
+* **plan:** take an arrear away when the bill's payment shows up late ([#461](https://github.com/pesaclarity/pesaclarity-app/issues/461)) ([edcab99](https://github.com/pesaclarity/pesaclarity-app/commit/edcab99ab4be23e914479713e59c419dc70beade))
+* **review:** clear notices like the one that is not money ([#473](https://github.com/pesaclarity/pesaclarity-app/issues/473)) ([aa1d962](https://github.com/pesaclarity/pesaclarity-app/commit/aa1d962478f82e6366d1d1ad5b70bbf0cf140443))
+* **review:** say "Not money" in few words, with Undo ([#486](https://github.com/pesaclarity/pesaclarity-app/issues/486)) ([146b36c](https://github.com/pesaclarity/pesaclarity-app/commit/146b36c9f4c2f6ca2d6f89d2a4073421b308b4d7))
+* **security:** never delete a secret the phone could not read ([#478](https://github.com/pesaclarity/pesaclarity-app/issues/478)) ([95e64d0](https://github.com/pesaclarity/pesaclarity-app/commit/95e64d0166ea3b85a0f8f534a70c1d9820e979f8))
+* **sharing:** keep an update sealed before its sender heard of a removal ([62bcd83](https://github.com/pesaclarity/pesaclarity-app/commit/62bcd83a1969f913db2ba68c30c38026b3dbc650))
+* **sharing:** refuse a join request with a member's key, and never remove a key a member holds ([#499](https://github.com/pesaclarity/pesaclarity-app/issues/499)) ([0354d33](https://github.com/pesaclarity/pesaclarity-app/commit/0354d3327b54b2d7a8624f55d01d5bd9244542dc))
+* **sms:** tell which messages are one payment ([#465](https://github.com/pesaclarity/pesaclarity-app/issues/465)) ([8c21008](https://github.com/pesaclarity/pesaclarity-app/commit/8c210085f56a56643d9aec1f9046b23bf5e947f8))
+* **statements:** end where the statement does, on the account it is for ([#467](https://github.com/pesaclarity/pesaclarity-app/issues/467)) ([1bdba2b](https://github.com/pesaclarity/pesaclarity-app/commit/1bdba2b08bbafea6613f9b8a7b3495666a9789b3))
+* **theme:** notes at the foot of the screen look like the app, and read in dark ([#477](https://github.com/pesaclarity/pesaclarity-app/issues/477)) ([894491c](https://github.com/pesaclarity/pesaclarity-app/commit/894491cbe0d7e253efb40e3751c5b17b6c5e5e5a))
+* **wording:** a transaction's day and kind, and one count after setup ([#476](https://github.com/pesaclarity/pesaclarity-app/issues/476)) ([ad04ea6](https://github.com/pesaclarity/pesaclarity-app/commit/ad04ea6895b884969ec9d46fc1c55c937a1dfd25))
+
 ## [0.5.13](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.12...v0.5.13) (2026-11-28)
 
 
