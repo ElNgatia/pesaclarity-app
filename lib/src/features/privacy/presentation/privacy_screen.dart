@@ -9,7 +9,7 @@ import '../../../shared/widgets/sections.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../app_status/application/update_check_choice.dart';
 import '../application/consent_controller.dart';
-import '../data/policy_source.dart';
+import '../application/policy_providers.dart';
 import 'privacy_choices_card.dart';
 import 'privacy_widgets.dart';
 

@@ -17,6 +17,7 @@ import 'package:pesaclarity/src/features/auth/data/auth_api.dart';
 import 'package:pesaclarity/src/features/auth/data/google_id_token_source.dart';
 import 'package:pesaclarity/src/features/auth/data/session_store.dart';
 import 'package:pesaclarity/src/features/currency/application/currency_controller.dart';
+import 'package:pesaclarity/src/features/privacy/application/policy_providers.dart';
 import 'package:pesaclarity/src/features/privacy/data/policy_source.dart';
 import 'package:pesaclarity/src/features/reminders/data/reminder_notifications.dart';
 import 'package:pesaclarity/src/features/security/data/biometric_authenticator.dart';

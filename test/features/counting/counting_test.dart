@@ -14,7 +14,7 @@ import 'package:pesaclarity/src/features/counting/application/counting.dart';
 import 'package:pesaclarity/src/features/counting/data/count_token_store.dart';
 import 'package:pesaclarity/src/features/counting/domain/count_token.dart';
 import 'package:pesaclarity/src/features/privacy/application/consent_controller.dart';
-import 'package:pesaclarity/src/features/privacy/data/policy_source.dart';
+import 'package:pesaclarity/src/features/privacy/application/policy_providers.dart';
 
 import '../app_status/app_status_fakes.dart';
 

@@ -14,7 +14,7 @@ import '../../../domain/categoriser/trainable.dart';
 import '../../../domain/privacy/consent.dart';
 import '../../ask/data/ask_model_store.dart' show AssetReader;
 import '../../privacy/application/consent_controller.dart';
-import '../../privacy/data/policy_source.dart';
+import '../../privacy/application/policy_providers.dart';
 import '../data/charging.dart';
 import '../data/model_store.dart';
 import '../data/rayo_categoriser_runtime.dart';

@@ -13,7 +13,7 @@ import '../../../domain/privacy/consent.dart';
 import '../../app_status/application/update_links.dart';
 import '../../counting/application/counting.dart';
 import '../../privacy/application/consent_controller.dart';
-import '../../privacy/data/policy_source.dart';
+import '../../privacy/application/policy_providers.dart';
 import '../data/crash_error_type.dart';
 import '../data/crash_report_sender.dart';
 import '../data/pending_crash_store.dart';

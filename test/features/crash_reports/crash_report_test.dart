@@ -18,7 +18,7 @@ import 'package:pesaclarity/src/features/crash_reports/data/crash_report_sender.
 import 'package:pesaclarity/src/features/crash_reports/data/pending_crash_store.dart';
 import 'package:pesaclarity/src/features/crash_reports/domain/crash_report.dart';
 import 'package:pesaclarity/src/features/privacy/application/consent_controller.dart';
-import 'package:pesaclarity/src/features/privacy/data/policy_source.dart';
+import 'package:pesaclarity/src/features/privacy/application/policy_providers.dart';
 
 import '../app_status/app_status_fakes.dart';
 
