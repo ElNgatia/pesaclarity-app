@@ -68,11 +68,23 @@ Color fieldColor(BuildContext context, ReaderField field) {
 }
 
 /// What the person is told once a message is added, with [more] other
-/// waiting messages read the same way.
-String addedMessage(int more) => switch (more) {
-  0 => 'Added to Activity.',
-  1 => 'Added to Activity. Also read 1 more message with this layout.',
-  _ => 'Added to Activity. Also read $more more messages with this layout.',
+/// waiting messages read the same way and [back] set aside like it that
+/// wait to be checked again.
+String addedMessage(int more, {int back = 0}) => [
+  switch (more) {
+    0 => 'Added to Activity.',
+    1 => 'Added to Activity. Also read 1 more message with this layout.',
+    _ => 'Added to Activity. Also read $more more messages with this layout.',
+  },
+  if (back == 1) '1 more like it is back to check.',
+  if (back > 1) '$back more like it are back to check.',
+].join(' ');
+
+/// What "It's not money" says, with how many more like it it set aside.
+String checkedMessage(int more) => switch (more) {
+  0 => 'Checked.',
+  1 => 'Checked. Also set aside 1 more message like it.',
+  _ => 'Checked. Also set aside $more more messages like it.',
 };
 
 /// One message: the text with its fields marked, the suggested values to
@@ -180,8 +192,7 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = ref.watch(pendingReviewProvider).value;
-    final item = items?.where((i) => i.id == widget.itemId).firstOrNull;
+    final item = ref.watch(reviewItemProvider(widget.itemId));
     final reading = ref.watch(reviewReadingProvider(widget.itemId));
     if (item == null || reading == null) {
       return Scaffold(
@@ -284,7 +295,13 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
                               sameWay: _sameWay,
                             ),
                         'Added to Activity.',
-                        doneWith: (more) => addedMessage(more as int? ?? 0),
+                        doneWith: (result) => switch (result) {
+                          (:int read, :int back) => addedMessage(
+                            read,
+                            back: back,
+                          ),
+                          _ => 'Added to Activity.',
+                        },
                       ),
                 child: const Text('Add a transaction'),
               ),
@@ -296,6 +313,7 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
                     : () => _finish(
                         () => ref.read(reviewControllerProvider).dismiss(item),
                         'Checked.',
+                        doneWith: (more) => checkedMessage(more as int? ?? 0),
                       ),
                 child: const Text("It's not money"),
               ),

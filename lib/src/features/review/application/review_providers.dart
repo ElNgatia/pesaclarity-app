@@ -94,16 +94,34 @@ final whichLineItemsProvider = StreamProvider<List<ReviewItem>>((ref) {
       );
 });
 
+/// Messages set aside, newest first: in a format the person said is not
+/// money. One that is money can still be added, which brings the rest in
+/// its format back to check.
+final setAsideReviewProvider = StreamProvider<List<ReviewItem>>(
+  (ref) => ref.watch(reviewInboxRepositoryProvider).watchSetAside(),
+);
+
+/// Review item [id], waiting to be checked or set aside; null once it is
+/// gone or while it loads.
+final reviewItemProvider = Provider.family<ReviewItem?, int>((ref, id) {
+  for (final items in [
+    ref.watch(pendingReviewProvider).value,
+    ref.watch(setAsideReviewProvider).value,
+  ]) {
+    for (final item in items ?? const <ReviewItem>[]) {
+      if (item.id == id) return item;
+    }
+  }
+  return null;
+});
+
 /// What the reader makes of review item [id]'s message, or null once the
 /// item is gone or while the reader loads.
 final reviewReadingProvider = Provider.family<MessageReading?, int>((ref, id) {
   final reader = ref.watch(messageReaderProvider).value;
-  final items = ref.watch(pendingReviewProvider).value;
-  if (reader == null || items == null) return null;
-  for (final item in items) {
-    if (item.id == id) return reader.read(item.body ?? '');
-  }
-  return null;
+  final item = ref.watch(reviewItemProvider(id));
+  if (reader == null || item == null) return null;
+  return reader.read(item.body ?? '');
 });
 
 /// Adds checked messages to the ledger or sets them aside.
@@ -123,15 +141,17 @@ class ReviewController {
   /// keeps the layout so later messages like it are read without asking;
   /// only fields the person left as suggested become part of it, and the
   /// other messages waiting here from the same sender are read again with
-  /// it at once. Returns how many of those it read; the rest stay.
-  Future<int> confirm(
+  /// it at once. A format remembered as not money is forgotten, so the
+  /// messages set aside in it come back to check. Returns how many it read
+  /// again and how many came back.
+  Future<({int read, int back})> confirm(
     ReviewItem item,
     ReviewDraft draft, {
     required MessageReading reading,
     required bool sameWay,
   }) async {
     final institution = _institution(item.institutionId);
-    if (institution == null || !draft.isComplete) return 0;
+    if (institution == null || !draft.isComplete) return (read: 0, back: 0);
     final when = draft.occurredAt(item.receivedAt);
     final currency = draft.currency ?? institution.pack.currency;
     final accountId = await _ref
@@ -163,8 +183,16 @@ class ReviewController {
         learned = true;
       }
     }
-    await _ref.read(reviewInboxRepositoryProvider).resolve(item.id);
-    return learned ? readWaitingAgain(institution) : 0;
+    final inbox = _ref.read(reviewInboxRepositoryProvider);
+    final waiting = {for (final i in await inbox.pending()) i.id};
+    await inbox.bringBack(item);
+    await inbox.resolve(item.id);
+    final read = learned ? await readWaitingAgain(institution) : 0;
+    final back = [
+      for (final i in await inbox.pending())
+        if (!waiting.contains(i.id)) i,
+    ].length;
+    return (read: read, back: back);
   }
 
   /// Reads the messages from [institution] still waiting here again, the
@@ -260,9 +288,11 @@ class ReviewController {
     return id;
   }
 
-  /// Clears [item]: it holds no transaction.
-  Future<void> dismiss(ReviewItem item) =>
-      _ref.read(reviewInboxRepositoryProvider).resolve(item.id);
+  /// Clears [item]: it holds no transaction. A notice sets the others
+  /// waiting in the same format aside with it, and later ones; returns how
+  /// many others it set aside.
+  Future<int> dismiss(ReviewItem item) =>
+      _ref.read(reviewInboxRepositoryProvider).setAsideNotice(item);
 }
 
 /// A template from the fields of [reading] whose values the person kept in
