@@ -11,7 +11,14 @@ import '../database/app_database.dart';
 
 /// The dedupe key of the side written for transaction [id] on an account
 /// that gets no messages (see [writeQuietSide]).
-String quietSideKey(int id) => 'own-side:$id';
+String quietSideKey(int id) => '$_quietSide$id';
+
+const _quietSide = 'own-side:';
+
+/// Whether a row with [dedupeKey] is a side [writeQuietSide] wrote: it
+/// follows its payment, so the person changes that instead.
+bool isQuietSide(String? dedupeKey) =>
+    dedupeKey?.startsWith(_quietSide) ?? false;
 
 /// Whether no message or statement ever tells about [account]: cash or
 /// another account added by hand, that the app does not keep in step itself

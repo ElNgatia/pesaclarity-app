@@ -69,8 +69,8 @@ void main() {
         );
   }
 
-  testAppWidgets('cash typed in: the day as the app says it, and its '
-      "account's kind", (tester) async {
+  testAppWidgets('cash typed in: the day as the app says it, and that it '
+      'was added by hand (decision 0036)', (tester) async {
     final db = openTestDatabase();
     final id = (await tester.runAsync(
       // Saturday 14 November, 17:00 in Nairobi.
@@ -83,7 +83,10 @@ void main() {
     ))!;
     await pumpSheet(tester, db, id);
 
-    expect(find.text('Sat 14 Nov 17:00 · Cash in hand · Cash'), findsOneWidget);
+    expect(
+      find.text('Sat 14 Nov 17:00 · Cash in hand · Added by hand'),
+      findsOneWidget,
+    );
     expect(find.textContaining('2026-11-14'), findsNothing);
     expect(find.textContaining('· Bank'), findsNothing);
   });
@@ -102,7 +105,28 @@ void main() {
     await pumpSheet(tester, db, id);
 
     expect(
-      find.text('Fri 14 Nov 2025 17:00 · Cash in hand · Cash'),
+      find.text('Fri 14 Nov 2025 17:00 · Cash in hand · Added by hand'),
+      findsOneWidget,
+    );
+  });
+
+  testAppWidgets("one the app wrote with no kind reads as its account's", (
+    tester,
+  ) async {
+    final db = openTestDatabase();
+    final id = (await tester.runAsync(
+      // A SACCO's entry, kept by the app.
+      () => add(
+        db,
+        account: 'Mwangaza SACCO',
+        type: AccountType.sacco,
+        at: DateTime.utc(2026, 11, 14, 14),
+      ),
+    ))!;
+    await pumpSheet(tester, db, id);
+
+    expect(
+      find.text('Sat 14 Nov 17:00 · Mwangaza SACCO · SACCO'),
       findsOneWidget,
     );
   });

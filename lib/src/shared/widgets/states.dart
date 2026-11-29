@@ -82,13 +82,15 @@ void showNote(BuildContext context, String text, {bool problem = false}) {
 }
 
 /// [showNote] on [messenger], for a note said once the screen or sheet
-/// that asked has closed. With [action], such as Undo, it offers it for a
-/// few seconds and [onAction] runs when it is tapped.
+/// that asked has closed. With [action], such as Undo, it offers it for
+/// [actionFor] (a few seconds unless a design says how long) and
+/// [onAction] runs when it is tapped.
 void showNoteOn(
   ScaffoldMessengerState messenger,
   String text, {
   String? action,
   VoidCallback? onAction,
+  Duration actionFor = const Duration(seconds: 6),
 }) {
   if (!messenger.mounted) return;
   final offers = action != null && onAction != null;
@@ -97,9 +99,7 @@ void showNoteOn(
     ..showSnackBar(
       SnackBar(
         content: Text(text),
-        duration: offers
-            ? const Duration(seconds: 6)
-            : const Duration(seconds: 4),
+        duration: offers ? actionFor : const Duration(seconds: 4),
         persist: offers ? false : null,
         action: offers
             ? SnackBarAction(label: action, onPressed: onAction)
