@@ -158,20 +158,28 @@ String readByOf(ParsedTransaction parsed) =>
     '$engineVersion ${parsed.packId}@${parsed.packVersion}';
 
 /// Whether [fresh] reads any field of [row] differently. Its account and
-/// currency are left to `MessageRecheck`.
-bool readsDifferently(TransactionRecord row, TransactionsCompanion fresh) =>
+/// currency are left to `MessageRecheck`. With [statementSays], a statement
+/// gave [row] its fee and balance (see
+/// `MessageReadsRepository.confirmedByStatement`), so the message's are
+/// not compared.
+bool readsDifferently(
+  TransactionRecord row,
+  TransactionsCompanion fresh, {
+  bool statementSays = false,
+}) =>
     !row.occurredAt.isAtSameMomentAs(fresh.occurredAt.value) ||
     row.amountMinor != fresh.amountMinor.value ||
     row.direction != fresh.direction.value ||
     row.kind != fresh.kind.value ||
-    row.feeMinor != fresh.feeMinor.value ||
+    (!statementSays && row.feeMinor != fresh.feeMinor.value) ||
     row.counterpartyKind != fresh.counterpartyKind.value ||
     row.counterpartyValue != fresh.counterpartyValue.value ||
     row.counterpartyName != fresh.counterpartyName.value ||
     row.receiptNo != fresh.receiptNo.value ||
     row.linkedReceiptNo != fresh.linkedReceiptNo.value ||
     row.dedupeKey != fresh.dedupeKey.value ||
-    row.balanceAfterMinor != fresh.balanceAfterMinor.value ||
+    (!statementSays &&
+        row.balanceAfterMinor != fresh.balanceAfterMinor.value) ||
     row.owedAfterMinor != fresh.owedAfterMinor.value ||
     (fresh.otherBalanceMinor.present &&
         fresh.otherBalanceMinor.value != null &&
@@ -686,10 +694,18 @@ class SmsIngestor {
       fresh = fresh.copyWith(dedupeKey: Value(row.dedupeKey));
     }
     final readBy = readByOf(parsed);
-    if (!readsDifferently(row, fresh)) {
+    // The fee and balance a statement's line gave it stand over the
+    // message's.
+    final statementSays = await reads.confirmedByStatement(row);
+    if (!readsDifferently(row, fresh, statementSays: statementSays)) {
       if (row.readBy != readBy) await reads.stamp(row.id, readBy);
       return false;
     }
-    return reads.update(row, fresh, readBy: readBy);
+    return reads.update(
+      row,
+      fresh,
+      readBy: readBy,
+      statementSays: statementSays,
+    );
   }
 }

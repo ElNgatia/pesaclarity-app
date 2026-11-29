@@ -100,13 +100,44 @@ class MessageReadsRepository {
     return found;
   }
 
+  /// Whether a statement imported for [row]'s account covers its time, so
+  /// its import gave [row], a message's, the fee and balance its line
+  /// prints (see `StatementImporter`): a bank prints its balance before a
+  /// charge it takes later, and some messages print neither. Reading the
+  /// message again keeps them. The import matches a line to a message up to
+  /// a day from the line's date, and the period's days are where the
+  /// statement prints them.
+  Future<bool> confirmedByStatement(TransactionRecord row) async {
+    if (row.source != TransactionSource.sms) return false;
+    final i = _db.imports;
+    final at = row.occurredAt;
+    final found =
+        await (_db.selectOnly(i)
+              ..addColumns([i.id])
+              ..where(
+                i.accountId.equals(row.accountId) &
+                    i.periodStart.isSmallerOrEqualValue(
+                      at.add(const Duration(days: 1)),
+                    ) &
+                    i.periodEnd.isBiggerThanValue(
+                      at.subtract(const Duration(days: 2)),
+                    ),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return found != null;
+  }
+
   /// Writes [fresh]'s reader fields over [row], read by [readBy]. Returns
   /// false, changing nothing, when [fresh]'s dedupe key belongs to another
-  /// transaction in the account: it would then be a copy of that one.
+  /// transaction in the account: it would then be a copy of that one. With
+  /// [statementSays] ([confirmedByStatement]), [row] keeps its fee and
+  /// balance.
   Future<bool> update(
     TransactionRecord row,
     TransactionsCompanion fresh, {
     required String readBy,
+    bool statementSays = false,
   }) => _db.transaction(() async {
     final key = fresh.dedupeKey.value;
     if (key != null && key != row.dedupeKey) {
@@ -129,14 +160,16 @@ class MessageReadsRepository {
         amountMinor: fresh.amountMinor,
         direction: fresh.direction,
         kind: fresh.kind,
-        feeMinor: fresh.feeMinor,
+        feeMinor: statementSays ? const Value.absent() : fresh.feeMinor,
         counterpartyKind: fresh.counterpartyKind,
         counterpartyValue: fresh.counterpartyValue,
         counterpartyName: fresh.counterpartyName,
         receiptNo: fresh.receiptNo,
         linkedReceiptNo: fresh.linkedReceiptNo,
         dedupeKey: fresh.dedupeKey,
-        balanceAfterMinor: fresh.balanceAfterMinor,
+        balanceAfterMinor: statementSays
+            ? const Value.absent()
+            : fresh.balanceAfterMinor,
         owedAfterMinor: fresh.owedAfterMinor,
         owedDueAt: fresh.owedDueAt,
         otherBalanceMinor:

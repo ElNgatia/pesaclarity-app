@@ -118,6 +118,7 @@ class MessageRecheck {
       final stored = await _storedByHash({
         for (final (p, _) in parsed) p.rawHash,
       });
+      final accounts = {for (final a in await _accounts.all()) a.id: a};
       for (final (p, sentAt) in parsed) {
         final row = _rowOf(stored[p.rawHash], p, sentAt);
         if (row == null) continue;
@@ -128,16 +129,28 @@ class MessageRecheck {
             : _catalogue.where((i) => i.id == p.institution).firstOrNull;
         if (on == null) continue;
         final pochi = isPochiOwnAccount(p.ownAccount);
-        final accountId = await _accounts.accountForInstitution(
-          on.id,
-          name: pochi ? pochiName : on.name,
-          type: pochi ? AccountType.other : on.type,
-          openingDate: p.time,
-          // As when first read: a message naming no account of its own is
-          // on the account in the institution's currency.
-          currency: p.ownAccount == null ? on.pack.currency : p.currency,
-          reference: ownAccountReference(p.ownAccount),
-        );
+        // As when first read: a message naming no account of its own is
+        // on the account in the institution's currency.
+        final currency = p.ownAccount == null ? on.pack.currency : p.currency;
+        final reference = ownAccountReference(p.ownAccount);
+        final current = accounts[row.accountId];
+        // A message that names no account of its own says nothing about
+        // which of the institution's accounts it is on: one on a second
+        // M-Pesa line stays there.
+        final accountId =
+            reference == null &&
+                current != null &&
+                current.institutionId == on.id &&
+                current.currency == currency
+            ? current.id
+            : await _accounts.accountForInstitution(
+                on.id,
+                name: pochi ? pochiName : on.name,
+                type: pochi ? AccountType.other : on.type,
+                openingDate: p.time,
+                currency: currency,
+                reference: reference,
+              );
         final currencyChanged = row.currency != p.currency;
         if (!currencyChanged && row.accountId == accountId) continue;
         final fresh = transactionFromParsed(p, accountId: accountId);

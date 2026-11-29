@@ -8,9 +8,18 @@ import 'package:ujumbe/ujumbe.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../data/database/app_database.dart';
+import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/accounts_repository.dart';
+import '../../../data/repositories/own_moves.dart' show readLinePhones;
 import '../../../data/repositories/statement_imports_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
+import '../../../domain/accounts/account_reference.dart';
+import '../../../domain/accounts/mpesa_family.dart' show isPochiReference;
+import '../../../domain/accounts/mpesa_lines.dart' show lineOfReference;
+import '../../../domain/books/book_account.dart';
+import '../../../domain/books/journal.dart';
+import '../../../domain/ledger/balances.dart';
+import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/statements/reconciliation.dart';
 import '../../../domain/statements/statement_dedupe.dart';
 import '../../../domain/statements/statement_type.dart';
@@ -139,7 +148,13 @@ class StatementRead {
     required this.unreadCount,
     this.datesOnly = false,
     this.utcOffset = Duration.zero,
+    this.accountNumber,
   });
+
+  /// The number of the account the statement is for, as its first page
+  /// prints it: an M-Pesa statement's "Mobile Number", a bank's "Account
+  /// Number". Null when it prints none.
+  final String? accountNumber;
 
   /// Whether rows print only a date, no time, so each falls at midnight.
   final bool datesOnly;
@@ -190,8 +205,18 @@ StatementRead? readStatement(List<StatementPage> pages) {
         (read.matchesSummary ? 0 : 1),
     datesOnly: !pack.hasTimes,
     utcOffset: pack.utcOffset,
+    accountNumber: pages.isEmpty
+        ? null
+        : printedAccountNumber(pages.first.text),
   );
 }
+
+/// The account number a statement's first page [text] prints after
+/// "Mobile Number" or "Account Number", such as `0700 000 000`.
+String? printedAccountNumber(String text) => RegExp(
+  r'(?:Mobile|Account)\s+(?:Number|No\.?)\s*:?\s*([0-9][0-9 *xX]{4,}[0-9])',
+  caseSensitive: false,
+).firstMatch(text)?.group(1)?.trim();
 
 /// Imports statement PDFs: reads them on the phone, adds the transactions
 /// SMS missed, and checks the ledger against the closing balance.
@@ -204,7 +229,8 @@ class StatementImporter {
     required this._imports,
     required this._institutions,
     required this._now,
-  });
+    Future<Map<String, String>> Function()? linePhones,
+  }) : _linePhones = linePhones ?? (() async => const {});
 
   final PdfTextExtractor _extractor;
   final StatementReadBatch _read;
@@ -213,6 +239,9 @@ class StatementImporter {
   final StatementImportsRepository _imports;
   final List<Institution> _institutions;
   final DateTime Function() _now;
+
+  /// The numbers the person typed for their M-Pesa lines, by line id.
+  final Future<Map<String, String>> Function() _linePhones;
 
   /// SHA-256 of [bytes], which identifies a statement file.
   static String hashOf(Uint8List bytes) => sha256.convert(bytes).toString();
@@ -293,13 +322,20 @@ class StatementImporter {
     final institutionId = statement.institutionId;
     final institution = _institution(institutionId);
     if (institution == null) return const StatementNotRead(isPdf: true);
-    final accountId = await _accounts.accountForInstitution(
-      institutionId,
-      name: institution.name,
-      type: institution.type,
-      openingDate: from,
-      currency: parsed.first.currency,
-    );
+    final accountId =
+        await _accountOf(
+          statement,
+          institutionId,
+          from: from.subtract(margin),
+          to: to.add(margin),
+        ) ??
+        await _accounts.accountForInstitution(
+          institutionId,
+          name: institution.name,
+          type: institution.type,
+          openingDate: from,
+          currency: parsed.first.currency,
+        );
 
     final nearby = await _imports.transactionsBetween(
       accountId,
@@ -315,32 +351,64 @@ class StatementImporter {
       dayOffset: statement.utcOffset,
     );
     await _fillMissingFees(parsed, matches, nearby, dayOf);
+    await _keepBalances(parsed, matches, nearby);
+    final byId = {for (final t in nearby) t.id: t};
+    // A line with only a date goes after the lines its statement lists
+    // before it that day, as messages brought them, not at midnight ahead
+    // of them: the balance it prints is after theirs.
+    final at = <int, DateTime>{};
+    if (statement.datesOnly) {
+      DateTime? last;
+      CalendarDate? day;
+      for (var i = 0; i < parsed.length; i++) {
+        final today = dayOf(parsed[i].time);
+        if (today != day) (day, last) = (today, null);
+        final record = byId[matches[i]];
+        if (record != null) {
+          if (last == null || record.occurredAt.isAfter(last)) {
+            last = record.occurredAt;
+          }
+          continue;
+        }
+        final after = last?.add(const Duration(seconds: 1));
+        final end = startOf(today.addDays(1));
+        final time =
+            after != null &&
+                after.isBefore(end) &&
+                after.isAfter(parsed[i].time)
+            ? after
+            : parsed[i].time;
+        at[i] = last = time;
+      }
+    }
     final added = await _transactions.addNew([
       for (var i = 0; i < parsed.length; i++)
         if (matches[i] == null)
-          transactionFromParsed(
+          switch (transactionFromParsed(
             parsed[i],
             accountId: accountId,
-          ).copyWith(source: const Value(TransactionSource.statement)),
+          ).copyWith(source: const Value(TransactionSource.statement))) {
+            final row when at[i] != null => row.copyWith(
+              occurredAt: Value(at[i]!),
+            ),
+            final row => row,
+          },
     ]);
     await _imports.openEarlier(accountId, balanceMinor: opening, at: from);
 
-    final inPeriod = await _imports.transactionsBetween(
+    // "Matches" when what Balances will show at the statement's end is its
+    // closing balance, and the lines add up to it from its opening one: a
+    // line the text lost shows as a gap even when the balances around it
+    // came through.
+    final (:shown, :moved) = await _whatBalancesShow(
       accountId,
       from: from,
       to: to,
     );
-    final reconciliation = Reconciliation.of(
+    final reconciliation = Reconciliation(
       openingBalanceMinor: opening,
       closingBalanceMinor: closing,
-      moves: [
-        for (final t in inPeriod)
-          BalanceMove(
-            amountMinor: t.amountMinor,
-            direction: t.direction,
-            feeMinor: t.feeMinor,
-          ),
-      ],
+      ledgerClosingMinor: shown != closing ? shown : opening + moved,
     );
 
     final unread = statement.unreadCount;
@@ -414,6 +482,138 @@ class StatementImporter {
     }
   }
 
+  /// The account [statement] is for when its institution has more than one
+  /// in its currency, such as two M-Pesa lines: the one whose number the
+  /// statement prints, else the only one holding payments it lists. Null
+  /// when that does not tell, and the first is taken, as before.
+  Future<int?> _accountOf(
+    StatementRead statement,
+    String institutionId, {
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final currency = statement.transactions.first.currency;
+    final accounts = [
+      for (final a in await _accounts.all())
+        if (a.institutionId == institutionId &&
+            a.currency == currency &&
+            a.familyOf == null &&
+            !isPochiReference(a.reference))
+          a,
+    ];
+    if (accounts.length < 2) return null;
+    final printed = AccountReference.tryParse(
+      _phoneDigits(statement.accountNumber),
+    );
+    if (printed != null) {
+      final phones = await _linePhones();
+      final numbered = [
+        for (final a in accounts)
+          if (AccountReference.tryParse(
+                _phoneDigits(switch (lineOfReference(a.reference)) {
+                  final line? => phones[line],
+                  null => a.reference,
+                }),
+              )?.sameAs(printed) ??
+              false)
+            a,
+      ];
+      if (numbered.length == 1) return numbered.single.id;
+    }
+    // A line holds a payment the statement lists when its code, way and
+    // amount are a line's: the other side of money sent between the two
+    // lines prints the same code.
+    String code(String receipt) => receipt.trim().toUpperCase();
+    final listed = {
+      for (final p in statement.transactions)
+        if (p.receipt case final r? when r.trim().isNotEmpty)
+          (
+            code(r),
+            transactionDirectionFor(p.direction),
+            inCurrencyMinor(p.amountMinor, p.currency),
+          ),
+    };
+    final holding = [
+      for (final a in accounts)
+        if ((await _imports.transactionsBetween(a.id, from: from, to: to)).any(
+          (t) =>
+              t.receiptNo != null &&
+              listed.contains((code(t.receiptNo!), t.direction, t.amountMinor)),
+        ))
+          a,
+    ];
+    return holding.length == 1 ? holding.single.id : null;
+  }
+
+  /// Gives each transaction a statement line matched the balance the line
+  /// prints: a checkpoint, as the line would have been. The statement's
+  /// stands over the message's, which a bank prints before a charge it
+  /// takes later, and which some messages leave out.
+  Future<void> _keepBalances(
+    List<ParsedTransaction> parsed,
+    List<int?> matches,
+    List<TransactionRecord> nearby,
+  ) async {
+    final byId = {for (final t in nearby) t.id: t};
+    for (var i = 0; i < parsed.length; i++) {
+      final record = byId[matches[i]];
+      final balance = parsed[i].balanceMinor;
+      if (record == null || balance == null) continue;
+      // Another transaction's balance, such as the Fuliza line's that
+      // prints the payment's code. A Fuliza draw's line prints the balance
+      // between it and the payment it paid for, which the messages can
+      // place the other way round: that payment's line says where they end.
+      if (record.currency != parsed[i].currency ||
+          record.direction != transactionDirectionFor(parsed[i].direction) ||
+          record.kind == TransactionKind.fulizaDraw) {
+        continue;
+      }
+      final minor = inCurrencyMinor(balance, parsed[i].currency);
+      if (record.balanceAfterMinor == minor) continue;
+      await _imports.keepBalance(record.id, minor);
+    }
+  }
+
+  /// What Balances shows [accountId] holds just before [to], and what its
+  /// transactions from [from] moved it by: its own transactions walked from
+  /// its opening balance, with Fuliza and reported balances as the journal
+  /// counts them (a Fuliza access fee is owed, not taken from M-Pesa).
+  Future<({int shown, int moved})> _whatBalancesShow(
+    int accountId, {
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final opening = (await _accounts.openings()).firstWhere(
+      (a) => a.id == accountId,
+    );
+    final records = await _imports.transactionsBetween(
+      accountId,
+      from: opening.openingDate,
+      to: to,
+    );
+    final entries = [for (final r in records) _walkEntryOf(r)];
+    final walk = WalletWalk.of(opening, entries);
+    var moved = 0;
+    for (final e in walk.entries) {
+      if (e.occurredAt.isBefore(from)) continue;
+      moved += walk.change(e) + walk.fundedBy(e);
+    }
+    final journal = postJournal(
+      accounts: [opening],
+      history: entries,
+      categories: const {},
+    );
+    return (
+      shown: journalBalance(
+        journal,
+        BookAccount.money(accountId),
+        currency: opening.currency,
+        at: to,
+      ),
+      moved: moved,
+    );
+  }
+
   StatementImportSummary _summaryOf(Import record) {
     final id = record.institutionId;
     return StatementImportSummary.fromRecord(
@@ -460,7 +660,37 @@ DedupeFields _fieldsOfParsed(ParsedTransaction p, {required bool dayOnly}) =>
       receipt: p.receipt,
       counterparty: p.counterparty,
       dedupeKey: p.dedupeKey,
+      kind: transactionKindOf(p),
     );
+
+/// [number] as digits, with a Kenyan phone number's country code as a
+/// leading 0, so `+254 700 000 000` and `0700 000 000` are one number.
+String? _phoneDigits(String? number) {
+  if (number == null) return null;
+  final digits = number.replaceAll(RegExp(r'[\s+-]'), '');
+  return RegExp(r'^254\d{9}$').hasMatch(digits)
+      ? '0${digits.substring(3)}'
+      : digits;
+}
+
+/// [r] as the balance walk reads it, in its own currency.
+LedgerEntry _walkEntryOf(TransactionRecord r) => LedgerEntry(
+  id: r.id,
+  accountId: r.accountId,
+  occurredAt: r.occurredAt,
+  amountMinor: r.amountMinor,
+  direction: r.direction,
+  kind: r.kind ?? TransactionKind.bank,
+  currency: r.currency,
+  feeMinor: r.feeMinor,
+  transferPairId: r.transferPairId,
+  transferAccountId: r.transferAccountId,
+  source: r.source,
+  balanceAfterMinor: r.balanceAfterMinor,
+  claimedBalanceMinor: r.claimedBalanceMinor,
+  owedAfterMinor: r.owedAfterMinor,
+  owedDueAt: r.owedDueAt,
+);
 
 DedupeFields _fieldsOfRecord(TransactionRecord t) => DedupeFields(
   amountMinor: t.amountMinor,
@@ -469,6 +699,7 @@ DedupeFields _fieldsOfRecord(TransactionRecord t) => DedupeFields(
   receipt: t.receiptNo,
   counterparty: t.counterpartyName,
   dedupeKey: t.dedupeKey,
+  kind: t.kind,
 );
 
 final statementImporterProvider = Provider<StatementImporter>(
@@ -483,6 +714,7 @@ final statementImporterProvider = Provider<StatementImporter>(
     imports: ref.watch(statementImportsRepositoryProvider),
     institutions: ref.watch(institutionCatalogueProvider),
     now: ref.watch(clockProvider),
+    linePhones: () => readLinePhones(ref.read(appDatabaseProvider)),
   ),
 );
 

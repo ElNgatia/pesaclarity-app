@@ -98,4 +98,52 @@ void main() {
     expect(await recheck().runIfNeeded([equity]), isNotNull);
     expect(await recheck().runIfNeeded([equity]), isNull);
   });
+
+  test('a payment on the second M-Pesa line stays on that line', () async {
+    Future<int> line(String name, String key) => db
+        .into(db.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            name: name,
+            type: AccountType.mpesa,
+            openingDate: DateTime.utc(2026, 10),
+            institutionId: const Value('mpesa'),
+            reference: Value('line:$key'),
+          ),
+        );
+    await line('M-Pesa 1', 'sim-a');
+    final second = await line('M-Pesa 2', 'sim-b');
+    final message = mpesaSent();
+    final id = await db
+        .into(db.transactions)
+        .insert(
+          TransactionsCompanion.insert(
+            accountId: second,
+            occurredAt: DateTime.utc(2026, 10, 26, 6, 15),
+            amountMinor: 150000,
+            feeMinor: const Value(1500),
+            direction: TransactionDirection.outflow,
+            kind: const Value(TransactionKind.sent),
+            source: TransactionSource.sms,
+            receiptNo: const Value('TJA0000001'),
+            messageHash: Value(hashMessageBody(message.body)),
+            balanceAfterMinor: const Value(325000),
+          ),
+        );
+    final mpesa = institutionCatalogue.singleWhere((i) => i.id == 'mpesa');
+
+    final notice = await MessageRecheck(
+      db: db,
+      source: FakeSmsSource(inbox: [message]),
+      accounts: DriftAccountsRepository(db),
+      settings: DriftAppSettingsRepository(db),
+      parse: (packs, messages) async => parseAll(packs, messages),
+    ).runIfNeeded([mpesa]);
+
+    final row = await (db.select(
+      db.transactions,
+    )..where((t) => t.id.equals(id))).getSingle();
+    expect(row.accountId, second);
+    expect(notice, isNull);
+  });
 }

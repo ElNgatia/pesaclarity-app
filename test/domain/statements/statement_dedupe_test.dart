@@ -10,8 +10,10 @@ DedupeFields _fields({
   String? counterparty,
   String? key,
   bool dayOnly = false,
+  TransactionKind? kind,
 }) => DedupeFields(
   dayOnly: dayOnly,
+  kind: kind,
   amountMinor: amount,
   direction: direction,
   occurredAt: at ?? DateTime.utc(2026, 10, 26, 6, 15),
@@ -33,6 +35,68 @@ void main() {
         ],
       ),
       [7],
+    );
+  });
+
+  test('the same dedupe key the other way, or of another kind, is other '
+      'money', () {
+    // A payment Fuliza paid in full and Fuliza's line for it print one
+    // code, amount and minute.
+    const key = 'TJC0000003|100000|2026-10-26T10:45Z';
+    final payment = LedgerCandidate(
+      1,
+      _fields(
+        amount: 100000,
+        receipt: 'TJC0000003',
+        key: key,
+        kind: TransactionKind.till,
+      ),
+    );
+    final draw = LedgerCandidate(
+      2,
+      _fields(
+        amount: 100000,
+        direction: TransactionDirection.inflow,
+        receipt: 'TJC0000003',
+        key: '$key|inflow|fulizaDraw',
+        kind: TransactionKind.fulizaDraw,
+      ),
+    );
+    expect(
+      matchStatementLines(
+        [
+          _fields(
+            amount: 100000,
+            direction: TransactionDirection.inflow,
+            receipt: 'TJC0000003',
+            key: key,
+            kind: TransactionKind.fulizaDraw,
+          ),
+          _fields(
+            amount: 100000,
+            receipt: 'TJC0000003',
+            key: key,
+            kind: TransactionKind.till,
+          ),
+        ],
+        [payment, draw],
+      ),
+      [2, 1],
+    );
+    expect(
+      matchStatementLines(
+        [_fields(key: 'K', kind: TransactionKind.fulizaRepayment)],
+        [LedgerCandidate(5, _fields(key: 'K', kind: TransactionKind.till))],
+      ),
+      [null],
+    );
+    expect(
+      matchStatementLines(
+        [_fields(key: 'K', kind: TransactionKind.sent)],
+        [LedgerCandidate(5, _fields(key: 'K', kind: TransactionKind.bank))],
+      ),
+      [5],
+      reason: 'a bank alert can be any kind',
     );
   });
 

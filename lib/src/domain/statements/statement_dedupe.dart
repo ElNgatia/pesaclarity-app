@@ -10,6 +10,7 @@ class DedupeFields {
     this.counterparty,
     this.dedupeKey,
     this.dayOnly = false,
+    this.kind,
   });
 
   final int amountMinor;
@@ -28,6 +29,9 @@ class DedupeFields {
   /// Whether [occurredAt] is only a date, as on a statement that prints no
   /// times (KCB's): the transaction happened some time that day.
   final bool dayOnly;
+
+  /// What kind of transaction it is, when known.
+  final TransactionKind? kind;
 }
 
 /// A transaction already in the ledger.
@@ -46,7 +50,9 @@ const defaultDedupeWindow = Duration(minutes: 10);
 /// For each of [lines] from a statement, the id of the [existing] ledger
 /// transaction it duplicates, or null when it is new.
 ///
-/// A line matches, in order of preference: the same dedupe key; the same
+/// A line matches, in order of preference: the same dedupe key, the same
+/// way and of the same kind (a payment Fuliza paid for in full and the
+/// Fuliza line for it print one code, amount and minute); the same
 /// receipt, amount and direction; when the receipts do not contradict
 /// each other, the same amount, direction and counterparty within [window];
 /// or, for a line with only a date ([DedupeFields.dayOnly]), the same
@@ -84,7 +90,13 @@ List<int?> matchStatementLines(
     }
   }
 
-  pass((a, b) => a.dedupeKey != null && a.dedupeKey == b.dedupeKey);
+  pass(
+    (a, b) =>
+        a.dedupeKey != null &&
+        a.dedupeKey == b.dedupeKey &&
+        a.direction == b.direction &&
+        _kindsAgree(a.kind, b.kind),
+  );
   pass(
     (a, b) =>
         _sameReceipt(a, b) &&
@@ -109,6 +121,15 @@ List<int?> matchStatementLines(
   );
   return result;
 }
+
+/// Whether kinds [a] and [b] can be one transaction's: either unknown or a
+/// plain bank alert, or the same.
+bool _kindsAgree(TransactionKind? a, TransactionKind? b) =>
+    a == null ||
+    b == null ||
+    a == b ||
+    a == TransactionKind.bank ||
+    b == TransactionKind.bank;
 
 DateTime _dayOf(DateTime time, Duration offset) {
   final t = time.toUtc().add(offset);
