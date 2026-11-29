@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
@@ -883,6 +885,67 @@ void main() {
       final table = transactionsTable(exported);
       final column = table.columns.indexOf('Hidden from totals');
       expect(table.rows.single[column], 'Yes');
+    });
+  });
+
+  group('Recently deleted', () {
+    test('keeps a deletion 30 days and puts back the same id, tags and '
+        'loan; what is older goes', () async {
+      var now = eat(2026, 11, 19, 10);
+      final kept = TransactionEdits(db, transactions, clock: () => now);
+      final id = await byHand(2000, name: 'Grace');
+      final tags = DriftTagsRepository(db);
+      await tags.tag(id, await tags.findOrCreate('family'));
+      final loanId = await DriftLoanLinksRepository(db).lend(
+        id,
+        person: 'Grace',
+        amountMinor: kes(2000),
+        lentOn: CalendarDate(2026, 11, 19),
+      );
+
+      await kept.delete(id);
+      final list = await kept.watchDeleted().first;
+      expect(list.single.deleted.row.id, id);
+      expect(
+        list.single.goesAt.isAtSameMomentAs(eat(2026, 12, 19, 10)),
+        isTrue,
+      );
+
+      expect(await kept.restoreDeleted(id), isTrue);
+      expect((await row(id))!.lentLoanId, loanId);
+      expect((await tags.tagsOf(id)).map((t) => t.name), ['family']);
+      expect(await kept.watchDeleted().first, isEmpty);
+
+      // Undo after a delete takes it off the list too.
+      final undo = (await kept.delete(id))!;
+      await kept.restore(undo);
+      expect(await kept.watchDeleted().first, isEmpty);
+
+      await kept.delete(id);
+      now = eat(2026, 12, 19, 9);
+      expect(await kept.forgetOld(), 0);
+      now = eat(2026, 12, 19, 11);
+      expect(await kept.forgetOld(), 1);
+      expect(await kept.restoreDeleted(id), isFalse);
+    });
+
+    test('what it keeps reads back whole', () async {
+      final id = await byHand(
+        800,
+        name: 'Uncle Jo',
+        direction: TransactionDirection.inflow,
+      );
+      await DriftLoanLinksRepository(db).borrow(id);
+      final deleted = (await edits.delete(id))!;
+      final again = DeletedTransaction.fromJson(
+        (jsonDecode(jsonEncode(deleted.toJson())) as Map)
+            .cast<String, Object?>(),
+      );
+      expect(again.row, deleted.row);
+      expect(again.debt, deleted.debt);
+      expect(again.paidDebt, deleted.paidDebt);
+      expect(await edits.restore(again), isTrue);
+      expect((await row(id))!.debtId, deleted.debt!.id);
     });
   });
 }

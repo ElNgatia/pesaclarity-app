@@ -145,7 +145,7 @@ void main() {
     expect(
       find.text(
         "5,000 from Cash on 19 Nov. It leaves your totals and Cash's "
-        'balance.',
+        'balance. You can bring it back from Recently deleted for 30 days.',
       ),
       findsOneWidget,
     );

@@ -10,6 +10,7 @@ import '../domain/time/calendar.dart';
 import '../features/accounts/presentation/choose_accounts_screen.dart';
 import '../features/accounts/presentation/my_accounts_settings_screen.dart';
 import '../features/activity/presentation/activity_screen.dart';
+import '../features/activity/presentation/recently_deleted_screen.dart';
 import '../features/ask/presentation/ask_conversations_screen.dart';
 import '../features/ask/presentation/ask_screen.dart';
 import '../features/ask/presentation/ask_settings_screen.dart';
@@ -382,6 +383,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                             path: 'deleted',
                             builder: (context, state) =>
                                 const RecentlyDeletedScreen(),
+                          ),
+                          AppRoute(
+                            path: 'deleted-transactions',
+                            builder: (context, state) =>
+                                const RecentlyDeletedTransactionsScreen(),
                           ),
                           AppRoute(
                             path: 'delete-all',

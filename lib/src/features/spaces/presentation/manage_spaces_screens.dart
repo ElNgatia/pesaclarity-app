@@ -29,6 +29,8 @@ import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/value_tile.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../activity/application/transaction_edit.dart';
+import '../../activity/presentation/recently_deleted_screen.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../backup/application/backup_labels.dart';
 import '../../backup/application/backup_providers.dart';
@@ -147,6 +149,7 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
                 ),
                 onTap: () => context.push(AppRoutes.recentlyDeleted),
               ),
+              const _DeletedTransactionsTile(),
             ],
           ),
           const SizedBox(height: 16),
@@ -916,6 +919,30 @@ class _ClearSpaceScreenState extends ConsumerState<ClearSpaceScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Beside Recently deleted: the open space's transactions deleted by
+/// hand, kept for 30 days (decision 0036).
+class _DeletedTransactionsTile extends ConsumerWidget {
+  const _DeletedTransactionsTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(recentlyDeletedProvider).value?.length ?? 0;
+    return ListTile(
+      key: const Key('spaces-recently-deleted-transactions'),
+      title: const Text(DeletedText.title),
+      subtitle: const Text(DeletedText.kept),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (count > 0) Text('$count'),
+          const Icon(Icons.chevron_right),
+        ],
+      ),
+      onTap: () => context.push(AppRoutes.recentlyDeletedTransactions),
     );
   }
 }

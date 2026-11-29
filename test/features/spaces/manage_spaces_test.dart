@@ -178,6 +178,22 @@ void main() {
               source: TransactionSource.manual,
             ),
           );
+      // Recently deleted transactions, one in the range and one before.
+      for (final (id, at) in [
+        (900, DateTime.utc(2026, 11, 3)),
+        (901, DateTime.utc(2026, 10, 3)),
+      ]) {
+        await db
+            .into(db.deletedTransactions)
+            .insert(
+              DeletedTransactionsCompanion.insert(
+                transactionId: Value(id),
+                occurredAt: at,
+                deletedAt: DateTime.utc(2026, 11, 10),
+                snapshot: '{}',
+              ),
+            );
+      }
       await container
           .read(spaceManagerProvider)
           .clear(
@@ -188,6 +204,13 @@ void main() {
           );
       final left = await db.select(db.transactions).get();
       expect(left.single.occurredAt.toUtc(), DateTime.utc(2026, 10, 5));
+      expect(
+        [
+          for (final d in await db.select(db.deletedTransactions).get())
+            d.transactionId,
+        ],
+        [901],
+      );
     });
   });
 

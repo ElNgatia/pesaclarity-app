@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/time/clock.dart';
 import '../../domain/ledger/ledger_role.dart';
 import '../../domain/ledger/row_origin.dart';
 import '../../domain/ledger/transaction_changes.dart';
@@ -29,6 +32,36 @@ class DeletedTransaction {
     this.paidDebt = const [],
   });
 
+  /// What [toJson] wrote.
+  factory DeletedTransaction.fromJson(Map<String, Object?> json) {
+    Map<String, dynamic> map(Object? o) => (o! as Map).cast<String, dynamic>();
+    List<Object?> list(Object? o) => (o as List?) ?? const [];
+    return DeletedTransaction(
+      row: TransactionRecord.fromJson(map(json['row'])),
+      tagIds: [for (final t in list(json['tags'])) t! as int],
+      etims: json['etims'] == true,
+      loan: json['loan'] == null
+          ? null
+          : LentLoanRecord.fromJson(map(json['loan'])),
+      loanPayments: [
+        for (final p in list(json['payments']))
+          LoanPaymentRecord.fromJson(map(p)),
+      ],
+      debt: json['debt'] == null
+          ? null
+          : DebtRecord.fromJson(map(json['debt'])),
+      debtInstalments: [
+        for (final i in list(json['instalments']))
+          DebtInstalmentRecord.fromJson(map(i)),
+      ],
+      paidLoan: {
+        for (final pair in list(json['paidLoan']).cast<List<Object?>>())
+          pair[0]! as int: pair[1] as int?,
+      },
+      paidDebt: [for (final t in list(json['paidDebt'])) t! as int],
+    );
+  }
+
   /// The row itself, its own transfer partner and loan links included.
   final TransactionRecord row;
   final List<int> tagIds;
@@ -53,6 +86,35 @@ class DeletedTransaction {
 
   /// Other transactions that paid that debt, which lost the link.
   final List<int> paidDebt;
+
+  /// As Recently deleted keeps it.
+  Map<String, Object?> toJson() => {
+    'row': row.toJson(),
+    'tags': tagIds,
+    'etims': etims,
+    'loan': loan?.toJson(),
+    'payments': [for (final p in loanPayments) p.toJson()],
+    'debt': debt?.toJson(),
+    'instalments': [for (final i in debtInstalments) i.toJson()],
+    'paidLoan': [
+      for (final MapEntry(:key, :value) in paidLoan.entries) [key, value],
+    ],
+    'paidDebt': paidDebt,
+  };
+}
+
+/// How long Recently deleted keeps a deleted transaction.
+const keptDeleted = Duration(days: 30);
+
+/// A deleted transaction as Recently deleted lists it.
+class KeptDeletion {
+  const KeptDeletion(this.deleted, {required this.deletedAt});
+
+  final DeletedTransaction deleted;
+  final DateTime deletedAt;
+
+  /// When it goes for good.
+  DateTime get goesAt => deletedAt.add(keptDeleted);
 }
 
 /// Edit, Delete and Undo for transactions typed in by hand (decision
@@ -62,10 +124,12 @@ class DeletedTransaction {
 /// again, savings and SACCO mirrors follow, and a loan made from the row
 /// follows it.
 class TransactionEdits {
-  TransactionEdits(this._db, this._transactions);
+  TransactionEdits(this._db, this._transactions, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
   final TransactionsRepository _transactions;
+  final DateTime Function() _clock;
 
   Future<TransactionRecord?> _row(int id) => (_db.select(
     _db.transactions,
@@ -353,7 +417,7 @@ class TransactionEdits {
     await removeQuietSides(_db, [id]);
     await syncSavingsAccounts(_db);
     await syncSaccos(_db, transactionIds: [id]);
-    return DeletedTransaction(
+    final deleted = DeletedTransaction(
       row: row,
       tagIds: tags,
       etims: etims,
@@ -364,7 +428,65 @@ class TransactionEdits {
       paidLoan: paidLoan,
       paidDebt: paidDebt,
     );
+    // Kept for Recently deleted.
+    await _db
+        .into(_db.deletedTransactions)
+        .insertOnConflictUpdate(
+          DeletedTransactionsCompanion.insert(
+            transactionId: Value(id),
+            occurredAt: row.occurredAt,
+            deletedAt: _clock(),
+            snapshot: jsonEncode(deleted.toJson()),
+          ),
+        );
+    return deleted;
   });
+
+  /// What Recently deleted keeps, newest deletion first.
+  Stream<List<KeptDeletion>> watchDeleted() =>
+      (_db.select(_db.deletedTransactions)..orderBy([
+            (d) => OrderingTerm.desc(d.deletedAt),
+            (d) => OrderingTerm.desc(d.transactionId),
+          ]))
+          .watch()
+          .map(
+            (rows) => [
+              for (final r in rows)
+                KeptDeletion(
+                  DeletedTransaction.fromJson(
+                    (jsonDecode(r.snapshot) as Map).cast<String, Object?>(),
+                  ),
+                  deletedAt: r.deletedAt,
+                ),
+            ],
+          );
+
+  /// Puts back what Recently deleted kept of transaction [id] (see
+  /// [restore]). Returns false when it cannot.
+  Future<bool> restoreDeleted(int id) => _db.transaction(() async {
+    final kept = await (_db.select(
+      _db.deletedTransactions,
+    )..where((d) => d.transactionId.equals(id))).getSingleOrNull();
+    if (kept == null) return false;
+    return restore(
+      DeletedTransaction.fromJson(
+        (jsonDecode(kept.snapshot) as Map).cast<String, Object?>(),
+      ),
+    );
+  });
+
+  /// Lets go of what Recently deleted keeps of [ids], for good.
+  Future<void> forget(Iterable<int> ids) => (_db.delete(
+    _db.deletedTransactions,
+  )..where((d) => d.transactionId.isIn(ids))).go();
+
+  /// Lets go of every deletion older than [keptDeleted]. Returns how many.
+  Future<int> forgetOld() =>
+      (_db.delete(_db.deletedTransactions)..where(
+            (d) =>
+                d.deletedAt.isSmallerThanValue(_clock().subtract(keptDeleted)),
+          ))
+          .go();
 
   /// Puts back [deleted] as it was: the same id, tags and links, where
   /// what they point at is still there. Returns false when it cannot come
@@ -372,6 +494,7 @@ class TransactionEdits {
   Future<bool> restore(DeletedTransaction deleted) => _db.transaction(() async {
     final was = deleted.row;
     if (await _row(was.id) != null) return false;
+    await forget([was.id]);
     Future<bool> has(String table, int? id) async =>
         id != null && await _any('SELECT 1 FROM $table WHERE id = ?1', id);
     if (!await has('accounts', was.accountId)) return false;
@@ -477,5 +600,6 @@ final transactionEditsProvider = Provider<TransactionEdits>(
   (ref) => TransactionEdits(
     ref.watch(appDatabaseProvider),
     ref.watch(transactionsRepositoryProvider),
+    clock: ref.watch(clockProvider),
   ),
 );

@@ -35,6 +35,7 @@ abstract final class TransactionEditText {
     '$money ${outflow ? 'from' : 'into'} $account on $day.',
     "It leaves your totals and $account's balance.",
     ?loan,
+    'You can bring it back from Recently deleted for 30 days.',
   ].join(' ');
 
   /// What deleting does to the loan it is linked to.

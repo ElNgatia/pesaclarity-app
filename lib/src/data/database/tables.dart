@@ -620,6 +620,25 @@ class BalanceRecords extends Table {
   TextColumn get spaceId => text()();
 }
 
+/// Transactions typed in by hand that the person deleted (decision 0036),
+/// kept for 30 days so Recently deleted can put each back as it was: the
+/// row with its id, its tags and its links, as [snapshot] holds them.
+@DataClassName('DeletedTransactionRow')
+class DeletedTransactions extends Table {
+  /// The id it had, and gets back.
+  IntColumn get transactionId => integer()();
+
+  /// When the money moved, so clearing a range of records takes these too.
+  DateTimeColumn get occurredAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime()();
+
+  /// What it was and what pointed at it, as JSON.
+  TextColumn get snapshot => text()();
+
+  @override
+  Set<Column> get primaryKey => {transactionId};
+}
+
 /// Own-transfer pairs the person unmatched, so pairing never makes them
 /// again.
 @DataClassName('DeclinedTransferRow')
