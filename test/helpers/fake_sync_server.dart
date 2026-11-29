@@ -4,15 +4,15 @@ import 'package:cryptography/cryptography.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pesaclarity/src/core/share/share_codec.dart';
-import 'package:pesaclarity/src/data/sync/group_sync_client.dart';
+import 'package:pesaclarity/src/core/share/sync_batch.dart';
 
 String _b64(List<int> b) => base64Url.encode(b).replaceAll('=', '');
 
 /// The sync server's rules for one space, in memory: signed requests,
-/// members, padded batches by cursor, read-only when the licence is out
-/// and renewal. Cursors start at [firstCursor], a large number as on the
-/// real server, and a cursor the space never gave out starts the pull
-/// again from the beginning.
+/// members, batches of a size step by cursor (never opened), read-only
+/// when the licence is out and renewal. Cursors start at [firstCursor], a
+/// large number as on the real server, and a cursor the space never gave
+/// out starts the pull again from the beginning.
 class FakeSyncServer {
   FakeSyncServer({this.firstCursor = 140737488367673})
     : lastCursor = firstCursor;

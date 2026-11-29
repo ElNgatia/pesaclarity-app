@@ -67,6 +67,27 @@ List<int> randomBytes(int n, [Random? random]) {
   return List<int>.generate(n, (_) => r.nextInt(256));
 }
 
+/// The X25519 secret of the key pair of [mySeed] with the member key
+/// [theirPublic], or null for a key nothing may be sealed to or opened
+/// from: not 32 bytes, or of small order. A key of small order makes the
+/// secret all zeros whatever the other key is, so anyone could work it
+/// out.
+Future<List<int>?> memberSecret(List<int> mySeed, List<int> theirPublic) async {
+  if (theirPublic.length != 32) return null;
+  final List<int> secret;
+  try {
+    final x25519 = X25519();
+    final shared = await x25519.sharedSecretKey(
+      keyPair: await x25519.newKeyPairFromSeed(mySeed),
+      remotePublicKey: SimplePublicKey(theirPublic, type: KeyPairType.x25519),
+    );
+    secret = await shared.extractBytes();
+  } on Object {
+    return null;
+  }
+  return secret.every((b) => b == 0) ? null : secret;
+}
+
 /// The outside of a `.pcshare` file: who it is from and for. Read before
 /// the file is opened, and bound into its authentication, so none of it
 /// can be changed.
@@ -169,19 +190,16 @@ final class ShareCodec {
   static const joinPrefix = 'pcshare-join:1:';
   static final _aes = AesGcm.with256bits();
   static final _hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
-  static final _x25519 = X25519();
 
   /// A new random space key.
   List<int> newSpaceKey() => randomBytes(32, _random);
 
-  Future<List<int>> _shared(List<int> mySeed, List<int> theirPublic) async {
-    final pair = await _x25519.newKeyPairFromSeed(mySeed);
-    final secret = await _x25519.sharedSecretKey(
-      keyPair: pair,
-      remotePublicKey: SimplePublicKey(theirPublic, type: KeyPairType.x25519),
-    );
-    return secret.extractBytes();
-  }
+  /// Refuses a member key of small order ([memberSecret]): an invite to
+  /// one is not made, an invite from one is not opened, and no file is
+  /// sealed to or opened from one.
+  Future<List<int>> _shared(List<int> mySeed, List<int> theirPublic) async =>
+      await memberSecret(mySeed, theirPublic) ??
+      (throw const ShareFileException('member key'));
 
   Future<SecretKey> _derive(List<int> ikm, String salt, String info) =>
       _hkdf.deriveKey(

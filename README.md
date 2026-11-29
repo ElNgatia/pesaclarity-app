@@ -78,6 +78,8 @@ A sign-in lasts until the person signs out, or the server says the session is ov
 
 Group sync for shared spaces is off in every build: nothing shows it and nothing is sent. A test build turns it on with `--dart-define=GROUP_SYNC=true`. It then syncs through the same server, with the pinned client, or through a test server named with `--dart-define=GROUP_SYNC_URL=...`, with the plain one. The owner of a space needs a licence to turn sync on. Licences are not issued yet, so a test build carries one in `--dart-define=GROUP_SYNC_LICENCE=pclic.1...`, minted with the server's `ngome-licence-key mint` for the key the server checks against. The licence is in the built app, where anyone holding the file can read it: use it for test builds only, and mint it to last no longer than the test. The app never shows, logs or saves it.
 
+Each update goes to the server as one batch sealed whole ([decision 0037](https://github.com/pesaclarity/docs/blob/main/decisions/0037-group-sync-batches-sealed-whole.md), `lib/src/core/share/sync_batch.dart`): a format byte, 16 random bytes and AES-256-GCM over the file's length, the `.pcshare` file and zeros, exactly 1, 2, 4 … 1024 KiB long. Its key and nonce come from HKDF over the X25519 secret of its sender and recipient with those 16 bytes, so each batch has its own key, and the server and anyone reading its storage see neither the update's true size nor its header (the space, the members, the key epoch, the time). The phone that pulls it tries only the key of the member whose signing key the server names (or the Owner's, until the Owner's first file has brought their signing key), and opens the file inside as one shared by hand. Files shared by hand keep their format.
+
 ## Project layout
 
 ```text

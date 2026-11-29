@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/share/share_codec.dart';
+import '../../core/share/sync_batch.dart';
 
 /// Group sync through our server (decision 0033). Off until licences exist:
 /// it is a paid feature for the space's owner (0032). Build with
@@ -38,33 +38,7 @@ String _b64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 
 List<int> _unb64(String s) => base64Url.decode(base64Url.normalize(s));
 
-/// The sizes a batch is padded to, so its length says little: 1 KiB to 1 MiB.
-final List<int> syncSizeSteps = [for (var i = 0; i <= 10; i++) 1024 << i];
-
-/// A `.pcshare` file as it travels to the server: its length (4 bytes,
-/// big-endian), the file, then zeros up to the next size step. The file's
-/// own AES-GCM seal is untouched.
-Uint8List padForSync(List<int> file) {
-  final size = syncSizeSteps.firstWhere(
-    (s) => s >= file.length + 4,
-    orElse: () => throw ArgumentError('Update too big to sync'),
-  );
-  final out = Uint8List(size);
-  ByteData.sublistView(out).setUint32(0, file.length);
-  out.setRange(4, 4 + file.length, file);
-  return out;
-}
-
-/// The `.pcshare` file inside a padded batch.
-Uint8List unpadFromSync(List<int> batch) {
-  if (batch.length < 4) throw const FormatException('Batch too short');
-  final bytes = Uint8List.fromList(batch);
-  final length = ByteData.sublistView(bytes).getUint32(0);
-  if (length > bytes.length - 4) throw const FormatException('Bad batch');
-  return Uint8List.sublistView(bytes, 4, 4 + length);
-}
-
-/// One batch from a pull: a padded `.pcshare` file and who sent it.
+/// One batch from a pull: a sealed batch (`sealSyncBatch`) and who sent it.
 class SyncedBatch {
   const SyncedBatch({
     required this.cursor,
@@ -76,7 +50,8 @@ class SyncedBatch {
   final int cursor;
   final String id;
 
-  /// The sender's signing key, as the server knows them.
+  /// The sender's signing key, as the server knows them: the key the push
+  /// was signed with.
   final String from;
   final List<int> data;
 }
@@ -104,7 +79,7 @@ class SyncPull {
 /// Talks to the sync server for one shared space. Each request is signed
 /// with the member's Ed25519 key, derived from their share seed exactly as
 /// [ShareSigner] does, so the server's member list is the space's signing
-/// keys. The server only ever sees sealed `.pcshare` files.
+/// keys. The server only ever sees batches sealed whole (decision 0037).
 class GroupSyncClient {
   GroupSyncClient({
     required this.server,
@@ -217,25 +192,27 @@ class GroupSyncClient {
   /// Owner: deletes the space and everything the server holds for it.
   Future<void> deleteSpace() => _call('DELETE', _base);
 
-  /// Sends one `.pcshare` file, padded, to the member with [toSignKey] (or
-  /// to everyone). Sending the same [batchId] again is harmless.
+  /// A new id for a batch: 16 random bytes, so it says nothing of what is
+  /// in the batch.
+  String newBatchId() => _b64(randomBytes(16, _random));
+
+  /// Sends [batch], sealed for the member with [toSignKey] alone, as it is.
+  /// Every batch is for one member: the file in it and its seal are theirs.
+  /// Sending the same [batchId] and batch again is harmless.
   Future<int> push(
     String batchId,
-    List<int> pcshare, {
-    List<int>? toSignKey,
+    List<int> batch, {
+    required List<int> toSignKey,
   }) async {
-    // What the server would say of anything past the largest size step.
-    if (pcshare.length + 4 > syncSizeSteps.last) {
-      throw const GroupSyncException(413, 'too_large');
+    // What the server would say of a body that is not a size step.
+    if (!syncSizeSteps.contains(batch.length)) {
+      throw const GroupSyncException(400, 'not_padded');
     }
     final r = await _call(
       'POST',
       '$_base/batches',
-      body: padForSync(pcshare),
-      headers: {
-        'x-pc-batch': batchId,
-        if (toSignKey != null) 'x-pc-to': keyOf(toSignKey),
-      },
+      body: batch,
+      headers: {'x-pc-batch': batchId, 'x-pc-to': keyOf(toSignKey)},
     );
     return r['cursor']! as int;
   }
