@@ -52,8 +52,10 @@ class DeviceSpaceFiles implements SpaceFiles {
         await entry.delete(recursive: true);
       }
     }
-    // The database key goes too, so nothing left behind can be opened.
-    await appSecureStorage.deleteAll();
+    // The database key goes too, so nothing left behind can be opened. Even
+    // when the phone has lost the storage's own key, so the app can start
+    // again.
+    await eraseAppSecureStorage();
   }
 }
 

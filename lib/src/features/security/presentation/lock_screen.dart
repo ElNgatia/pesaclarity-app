@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
+import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/app_lock_controller.dart';
+import '../application/storage_way_out.dart';
 import '../domain/unlock_delay.dart';
 import 'pin_pad.dart';
 
@@ -144,7 +146,7 @@ class AppLockGate extends ConsumerWidget {
           const _LockOverlay(),
         ],
       ),
-      LockStatus.failed => const _LockFailedScreen(),
+      LockStatus.failed => const _LockFailedNavigator(),
     };
   }
 }
@@ -173,18 +175,175 @@ class _LockOverlayState extends State<_LockOverlay> {
   Widget build(BuildContext context) => Overlay(initialEntries: [_entry]);
 }
 
-class _LockFailedScreen extends ConsumerWidget {
+/// Gives [_LockFailedScreen] a navigator of its own, since it sits above
+/// the router's; its confirmations need one. Back closes a confirmation,
+/// and otherwise leaves the app as before.
+class _LockFailedNavigator extends StatefulWidget {
+  const _LockFailedNavigator();
+
+  @override
+  State<_LockFailedNavigator> createState() => _LockFailedNavigatorState();
+}
+
+class _LockFailedNavigatorState extends State<_LockFailedNavigator>
+    with WidgetsBindingObserver {
+  final _navigator = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Future<bool> didPopRoute() async =>
+      await _navigator.currentState?.maybePop() ?? false;
+
+  @override
+  Widget build(BuildContext context) => Navigator(
+    key: _navigator,
+    onGenerateRoute: (_) => PageRouteBuilder<void>(
+      pageBuilder: (_, _, _) => const _LockFailedScreen(),
+    ),
+  );
+}
+
+/// Pesa Clarity could not open its secure storage: Try again, and once that
+/// has failed, Restore from backup or Start again, each asked first.
+class _LockFailedScreen extends ConsumerStatefulWidget {
   const _LockFailedScreen();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_LockFailedScreen> createState() => _LockFailedScreenState();
+}
+
+class _LockFailedScreenState extends ConsumerState<_LockFailedScreen> {
+  bool _busy = false;
+
+  Future<void> _restore() async {
+    final yes = await confirmDelete(
+      context,
+      title: 'Restore from a backup?',
+      body:
+          'The records on this phone cannot be opened, so they are erased '
+          'and replaced by your backup. Pesa Clarity then closes: open it '
+          'again, set it up, and Backup and restore opens. You need the '
+          "backup's passphrase or recovery key, and for a vault backup, to "
+          'sign in during setup.',
+      action: 'Erase and restore',
+    );
+    if (yes) await _erase(ref.read(storageWayOutProvider).restoreFromBackup);
+  }
+
+  Future<void> _startAgain() async {
+    final yes = await confirmDelete(
+      context,
+      title: 'Start again?',
+      body:
+          'Everything on this phone is erased: every space, record and '
+          'setting. Pesa Clarity then closes and opens at setup. Your online '
+          'backups and your sign-in stay as they are.',
+      action: 'Erase everything',
+    );
+    if (yes) await _erase(ref.read(storageWayOutProvider).startAgain);
+  }
+
+  Future<void> _erase(Future<void> Function() wayOut) async {
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      await wayOut();
+    } on Object catch (error, stack) {
+      debugPrint('The phone could not be erased: $error\n$stack');
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showNote(
+        context,
+        'Pesa Clarity could not erase everything. Remove the app and '
+        'install it again; your online backups stay as they are.',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final failedRetries = ref.watch(
+      appLockControllerProvider.select((state) => state.failedRetries),
+    );
     return Scaffold(
       body: SafeArea(
-        child: ErrorView(
-          'Pesa Clarity could not open its secure storage.',
-          onRetry: () => ref.read(appLockControllerProvider.notifier).retry(),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ErrorView(
+                      'Pesa Clarity could not open its secure storage.',
+                      onRetry: () {
+                        if (_busy) return;
+                        ref.read(appLockControllerProvider.notifier).retry();
+                      },
+                    ),
+                    if (failedRetries > 0)
+                      _WaysOut(
+                        onRestore: _busy ? null : _restore,
+                        onStartAgain: _busy ? null : _startAgain,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// What may have happened, and the two ways out, under Try again.
+class _WaysOut extends StatelessWidget {
+  const _WaysOut({required this.onRestore, required this.onStartAgain});
+
+  final VoidCallback? onRestore;
+  final VoidCallback? onStartAgain;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            'It still did not open. If it keeps failing, the phone may have '
+            'lost its key, and the records on this phone may not open again.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium!
+                .copyWith(color: PesaColors.of(context).textMuted),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextButton(
+          key: const Key('storage-restore'),
+          onPressed: onRestore,
+          child: const Text('Restore from backup', textAlign: TextAlign.center),
+        ),
+        TextButton(
+          key: const Key('storage-start-again'),
+          onPressed: onStartAgain,
+          child: const Text('Start again', textAlign: TextAlign.center),
+        ),
+      ],
+    ),
+  );
 }

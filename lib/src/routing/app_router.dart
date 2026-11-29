@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +15,7 @@ import '../features/ask/presentation/ask_screen.dart';
 import '../features/ask/presentation/ask_settings_screen.dart';
 import '../features/auth/presentation/devices_screen.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
+import '../features/backup/application/restore_after_setup.dart';
 import '../features/backup/presentation/backup_screen.dart';
 import '../features/backup/presentation/backup_setup_screen.dart';
 import '../features/balances/presentation/balance_check_screen.dart';
@@ -107,11 +110,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.launch,
     refreshListenable: onboarded,
-    redirect: (context, state) => onboardingRedirect(
-      onboarded.value,
-      state.matchedLocation,
-      askSpace: ref.read(spaceQuestionProvider),
-    ),
+    redirect: (context, state) {
+      final to = onboardingRedirect(
+        onboarded.value,
+        state.matchedLocation,
+        askSpace: ref.read(spaceQuestionProvider),
+        restore: ref.read(restoreAfterSetupProvider),
+      );
+      if (to == AppRoutes.backup) {
+        // Once: the next start opens as usual.
+        unawaited(Future(ref.read(restoreAfterSetupProvider.notifier).done));
+      }
+      return to;
+    },
     routes: [
       AppRoute(
         path: AppRoutes.launch,
@@ -625,11 +636,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 /// Where to send someone at [location] given the saved onboarding state.
 ///
 /// Waits on the launch screen while the state loads; a failed read shows
-/// onboarding rather than skipping it.
+/// onboarding rather than skipping it. Once it is complete, [restore] opens
+/// Backup and restore (see `RestoreAfterSetup`).
 String? onboardingRedirect(
   AsyncValue<bool> onboarded,
   String location, {
   bool askSpace = false,
+  bool restore = false,
 }) {
   if (!onboarded.hasValue && !onboarded.hasError) {
     return location == AppRoutes.launch ? null : AppRoutes.launch;
@@ -638,6 +651,7 @@ String? onboardingRedirect(
   final inOnboarding = location.startsWith(AppRoutes.onboarding);
   if (!complete) return inOnboarding ? null : AppRoutes.onboarding;
   if (inOnboarding || location == AppRoutes.launch) {
+    if (restore) return AppRoutes.backup;
     return askSpace ? AppRoutes.chooseSpace : AppRoutes.home;
   }
   return null;

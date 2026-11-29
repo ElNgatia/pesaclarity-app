@@ -19,7 +19,29 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// phone was still starting; signing in keeps the session it could not read
 /// (see `AuthController`). When the Keystore key is really gone, the values
 /// were lost with it either way; the difference is that the app says so
-/// instead of starting again on top of them.
+/// instead of starting again on top of them, and once Try again has failed
+/// it offers to restore from a backup or start again, both of which erase
+/// everything first ([eraseAppSecureStorage]).
 const appSecureStorage = FlutterSecureStorage(
   aOptions: AndroidOptions(resetOnError: false),
+);
+
+/// Deletes every value in [appSecureStorage], and on Android its key too
+/// when the phone can no longer use it. Only for erasing everything, once
+/// the person has asked for it.
+///
+/// When the Keystore key is lost, every call to [appSecureStorage] fails
+/// before it starts, a delete as much as a read, so its own `deleteAll()`
+/// would leave the storage unreadable for good and the app could never
+/// start again. This one call is made with `resetOnError: true` and the
+/// same storage otherwise: the plugin then deletes the values it cannot
+/// read, the key that wrapped them and the Keystore key, starts afresh, and
+/// deletes all. When the storage still works it deletes the values only, as
+/// `deleteAll()` does.
+///
+/// If the storage had not opened before in this run, the plugin keeps that
+/// setting for its later calls too, so the app closes straight after (see
+/// `AppRestarter`).
+Future<void> eraseAppSecureStorage() => appSecureStorage.deleteAll(
+  aOptions: appSecureStorage.aOptions.copyWith(resetOnError: true),
 );
