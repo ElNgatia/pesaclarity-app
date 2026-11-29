@@ -22,7 +22,10 @@
 /// from made-up Kenyan payee names (`similar_payees_test.dart`):
 ///
 /// - [similarAutoApplyConfidence] and above is applied automatically: the
-///   distinctive words are all the same, at most the branch differs.
+///   distinctive words are all the same, at most the branch differs. Not
+///   for a person's payment on another number than the sorted payee's
+///   ([SimilarPayee.numbers]): the suggester asks, as it may be someone
+///   else of the same name.
 /// - [similarMinConfidence] and above is a suggestion to confirm: most of
 ///   the name is shared, or it is the same but for spelling
 ///   ([partMatchMaxConfidence] at most).
@@ -31,6 +34,8 @@ library;
 
 import 'dart:math' as math;
 import 'dart:typed_data';
+
+import '../payees/payee_identifier.dart';
 
 /// At or above this a similar payee's category is applied automatically.
 ///
@@ -279,6 +284,7 @@ class SortedPayee {
     required this.name,
     required this.categoryId,
     this.otherNames = const [],
+    this.numbers = const [],
   });
 
   /// Who it is, as `payeeKeys` names a payee: `payee:12`, `id:till:000111`
@@ -295,19 +301,31 @@ class SortedPayee {
   /// The category the person gave it; a subcategory stays one.
   final int categoryId;
 
+  /// The numbers it is known by: its phone, till, paybill or account, and
+  /// every one of a named payee's. None for a payee known by name alone.
+  final List<PayeeIdentifier> numbers;
+
   @override
   bool operator ==(Object other) =>
       other is SortedPayee &&
       other.key == key &&
       other.name == name &&
       other.categoryId == categoryId &&
-      other.otherNames.length == otherNames.length &&
-      other.otherNames.indexed.every((n) => n.$2 == otherNames[n.$1]);
+      _sameList(other.otherNames, otherNames) &&
+      _sameList(other.numbers, numbers);
 
   @override
-  int get hashCode =>
-      Object.hash(key, name, categoryId, Object.hashAll(otherNames));
+  int get hashCode => Object.hash(
+    key,
+    name,
+    categoryId,
+    Object.hashAll(otherNames),
+    Object.hashAll(numbers),
+  );
 }
+
+bool _sameList<T>(List<T> a, List<T> b) =>
+    a.length == b.length && a.indexed.every((n) => n.$2 == b[n.$1]);
 
 /// The sorted payee most like a new one.
 class SimilarPayee {
@@ -315,6 +333,7 @@ class SimilarPayee {
     required this.name,
     required this.categoryId,
     required this.similarity,
+    this.numbers = const [],
   });
 
   /// The sorted payee's name, for "Like …".
@@ -323,6 +342,10 @@ class SimilarPayee {
 
   /// From [similarMinConfidence] to 1.
   final double similarity;
+
+  /// The sorted payee's [SortedPayee.numbers], to tell whether a new payee
+  /// of the same name is on one of them.
+  final List<PayeeIdentifier> numbers;
 }
 
 /// The payees the person has sorted by hand, indexed by their distinctive
@@ -390,6 +413,13 @@ class SimilarPayeeIndex {
   /// Whether no payee is sorted yet.
   bool get isEmpty => _entries.isEmpty;
 
+  /// The numbers of the sorted payee [key] names (`payee:12`), or none when
+  /// it is not sorted.
+  List<PayeeIdentifier> numbersOf(String key) =>
+      _byKey[key]?.numbers ?? const [];
+
+  late final _byKey = {for (final payee in _payees) payee.key: payee};
+
   /// What [word] counts for: 1 while no more than two payees carry it,
   /// which the two being compared may be, and less the more do (0.59 at
   /// three, a half at four, a third at nine). So "JOHN" and "MAMA", and an
@@ -434,6 +464,7 @@ class SimilarPayeeIndex {
       name: payee.name,
       categoryId: payee.categoryId,
       similarity: best.similarity,
+      numbers: payee.numbers,
     );
   }
 

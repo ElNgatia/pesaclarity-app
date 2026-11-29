@@ -349,4 +349,42 @@ void main() {
     expect(index.nearest('JOHN MWANGI'), isNull);
     expect(index.nearest('JOHN KAMAU 2')!.categoryId, groceries);
   });
+
+  test('knows the numbers each sorted payee is on', () async {
+    final rent = await space.category('rent');
+    const one = PayeeIdentifier.stored(PayeeIdentifierKind.phone, '0700***001');
+    const two = PayeeIdentifier.stored(PayeeIdentifierKind.phone, '0700***002');
+    const three = PayeeIdentifier.stored(
+      PayeeIdentifierKind.phone,
+      '0700***003',
+    );
+    await space.paid(
+      'JOHN KAMAU',
+      till: one.value,
+      kind: PayeeIdentifierKind.phone,
+      setByHand: rent,
+    );
+    final payees = DriftPayeesRepository(space.db);
+    final mary = await payees.name(
+      two,
+      displayName: 'Mary Atieno',
+      defaultCategoryId: rent,
+    );
+    // Known by a name alone: no number.
+    await space.paid('MFANO MOJA', setByHand: rent);
+
+    final indexes = <SimilarPayeeIndex>[];
+    final watching = space.repo.watchSimilarPayees().listen(indexes.add);
+    addTearDown(watching.cancel);
+    await _settle();
+    expect(indexes.last.numbersOf('id:phone:0700***001'), [one]);
+    expect(indexes.last.nearest('JOHN KAMAU')!.numbers, [one]);
+    expect(indexes.last.numbersOf('payee:$mary'), [two]);
+    expect(indexes.last.nearest('MFANO MOJA')!.numbers, isEmpty);
+
+    // A number given to a payee follows.
+    await payees.addIdentifier(mary, three);
+    await _settle();
+    expect(indexes.last.numbersOf('payee:$mary'), [two, three]);
+  });
 }

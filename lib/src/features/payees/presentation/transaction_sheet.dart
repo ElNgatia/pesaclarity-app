@@ -113,7 +113,9 @@ class _Body extends ConsumerWidget {
   }
 
   /// Where an automatic category came from: "Like NAIVAS KILIMANI" when a
-  /// similar payee the person sorted gave it and still would.
+  /// similar payee the person sorted gave it and still would, and that it
+  /// may be someone else when that payee has the same name on another
+  /// number (given before such a payee was asked about instead).
   String _autoNote(WidgetRef ref) {
     const predicted = 'Predicted automatically';
     final r = detail.record;

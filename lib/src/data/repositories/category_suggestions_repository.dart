@@ -7,6 +7,7 @@ import '../../domain/categoriser/learning.dart';
 import '../../domain/categoriser/similar_payees.dart';
 import '../../domain/categoriser/suggester.dart';
 import '../../domain/ledger/ledger_entry.dart';
+import '../../domain/payees/payee_identifier.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
 
@@ -181,6 +182,7 @@ class DriftCategorySuggestionsRepository
         readsFrom: {
           _db.transactions,
           _db.payees,
+          _db.payeeIdentifiers,
           _db.categoryCorrections,
           _db.categories,
         },
@@ -210,7 +212,17 @@ class DriftCategorySuggestionsRepository
       for (final c in await _db.select(_db.categoryCorrections).get())
         c.payeeKey: c.categoryId,
     };
+    final identifiers = <int, List<PayeeIdentifier>>{};
+    for (final row in await _db.select(_db.payeeIdentifiers).get()) {
+      (identifiers[row.payeeId] ??= []).add(
+        PayeeIdentifier.stored(row.kind, row.value),
+      );
+    }
     final found = <String, _Sorting>{};
+    // A named payee is known by every number it was given.
+    _Sorting sortingOf(String key, Payee? payee) =>
+        found[key] ??= _Sorting(payee)
+          ..numbers.addAll(identifiers[payee?.id] ?? const []);
     for (final row in rows) {
       final payee = payees[row.read<int?>('payee_id')];
       final kind = row.read<String?>('party_kind');
@@ -226,7 +238,11 @@ class DriftCategorySuggestionsRepository
           : null;
       if (key == null) continue;
       final uses = row.read<int>('uses');
-      final sorting = found[key] ??= _Sorting(payee);
+      final sorting = sortingOf(key, payee);
+      final number = PayeeIdentifierKind.values.asNameMap()[kind];
+      if (number != null && value != null) {
+        sorting.numbers.add(PayeeIdentifier.stored(number, value));
+      }
       if (name != null) {
         sorting.names[name] = (sorting.names[name] ?? 0) + uses;
       }
@@ -237,7 +253,7 @@ class DriftCategorySuggestionsRepository
     }
     for (final payee in payees.values) {
       if (payee.defaultCategoryId != null) {
-        found['payee:${payee.id}'] ??= _Sorting(payee);
+        sortingOf('payee:${payee.id}', payee);
       }
     }
     // "Use for all" for a name no transaction above carries any more.
@@ -277,6 +293,8 @@ class DriftCategorySuggestionsRepository
           name: name,
           otherNames: names,
           categoryId: category,
+          numbers: sorting.numbers.toList()
+            ..sort((a, b) => a.toString().compareTo(b.toString())),
         ),
       );
     }
@@ -313,6 +331,7 @@ class DriftCategorySuggestionsRepository
             name: payee.name,
             categoryId: payee.categoryId,
             otherNames: {...payee.otherNames, ...others}.toList(),
+            numbers: payee.numbers,
           ),
         },
     ], allNames: names);
@@ -337,6 +356,9 @@ class _Sorting {
 
   /// How many of its transactions the person set to each category.
   final votes = <int, int>{};
+
+  /// The numbers it is known by: its transactions' and a named payee's.
+  final numbers = <PayeeIdentifier>{};
 
   /// The category most of them were set to; null when none was, or when
   /// two tie.

@@ -8,6 +8,7 @@ import '../../../data/repositories/category_suggestions_repository.dart';
 import '../../../domain/categoriser/suggester.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/lending/loan_link.dart';
+import '../../../domain/payees/payee_identifier.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/marks.dart';
@@ -29,12 +30,24 @@ String suggestionSourceLabel(SuggestionSource source) => switch (source) {
 };
 
 /// Why [suggestion] was made: for a similar payee, which one ("Like NAIVAS
-/// KILIMANI"), otherwise where it came from.
+/// KILIMANI"), and for a payee of the same name on another number that it
+/// may be someone else; otherwise where it came from.
 String suggestionReason(CategorySuggestion suggestion) =>
     switch (suggestion.like) {
+      final like? when suggestion.otherNumber => sameNameOtherNumber(
+        like,
+        suggestion.likeNumber,
+      ),
       final like? => 'Like $like',
       null => suggestionSourceLabel(suggestion.source),
     };
+
+/// "Same name as JOHN KAMAU on 0700 ••• 001, but this is another number: it
+/// may be someone else". The number is shown masked
+/// ([PayeeIdentifier.shortLabel]), and left out when it is not known.
+String sameNameOtherNumber(String name, PayeeIdentifier? number) =>
+    'Same name as $name${number == null ? '' : ' on ${number.shortLabel}'}, '
+    'but this is another number: it may be someone else';
 
 /// Sets [entry]'s category to [categoryId], for that transaction only,
 /// then offers to use it for all of the payee's transactions.

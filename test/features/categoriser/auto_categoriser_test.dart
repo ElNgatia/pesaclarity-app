@@ -284,6 +284,89 @@ void main() {
       expect(await autoCategoriser.autoCategorise(await suggester()), 0);
     });
 
+    test('a person of the same name on another number is asked', () async {
+      /// A made-up payment sent to [name] on [phone].
+      Future<LedgerEntry> sent(String name, String phone) async {
+        final at = DateTime.utc(2026, 11, 27, 9);
+        final id = await db
+            .into(db.transactions)
+            .insert(
+              TransactionsCompanion.insert(
+                accountId: 1,
+                occurredAt: at,
+                amountMinor: 50000,
+                direction: TransactionDirection.outflow,
+                kind: const Value(TransactionKind.sent),
+                counterpartyName: Value(name),
+                counterpartyKind: const Value(PayeeIdentifierKind.phone),
+                counterpartyValue: Value(phone),
+                source: TransactionSource.sms,
+              ),
+            );
+        return LedgerEntry(
+          id: id,
+          accountId: 1,
+          occurredAt: at,
+          amountMinor: 50000,
+          direction: TransactionDirection.outflow,
+          kind: TransactionKind.sent,
+          counterpartyName: name,
+          counterpartyKind: PayeeIdentifierKind.phone,
+          counterpartyValue: phone,
+        );
+      }
+
+      final first = await sent('JOHN KAMAU', '0700***001');
+      expect(await autoCategoriser.autoCategorise(await suggester()), 0);
+      // Sorted by hand and used for all of that number and that name.
+      await choices.confirm(
+        first,
+        categoryId: eatingOut,
+        at: DateTime.utc(2026, 11, 27, 10),
+      );
+      await choices.useForPayee(
+        first,
+        categoryId: eatingOut,
+        at: DateTime.utc(2026, 11, 27, 10),
+      );
+
+      final again = await sent('JOHN KAMAU', '0700***001');
+      final other = await sent('JOHN KAMAU', '0700***002');
+      await autoCategoriser.autoCategorise(await suggester());
+      expect((await read(again)).autoCategoryId, eatingOut);
+      // Another number: offered, not applied.
+      expect((await read(other)).autoCategoryId, isNull);
+      final asked = (await suggester()).suggest(other)!;
+      expect(asked.categoryId, eatingOut);
+      expect(asked.otherNumber, isTrue);
+      expect(asked.likeNumber?.shortLabel, '0700 ••• 001');
+
+      // One an earlier version sorted by the name alone is asked about too.
+      final earlier = await sent('JOHN KAMAU', '0700***004');
+      await (db.update(
+        db.transactions,
+      )..where((t) => t.id.equals(earlier.id))).write(
+        TransactionsCompanion(
+          autoCategoryId: Value(eatingOut),
+          autoCategorySource: const Value(SuggestionSource.correction),
+          autoCategoryConfidence: const Value(1.0),
+        ),
+      );
+      await autoCategoriser.autoCategorise(await suggester());
+      expect((await read(earlier)).autoCategoryId, isNull);
+      expect((await suggester()).suggest(earlier)!.otherNumber, isTrue);
+
+      // Once the person says so for that number, it is theirs.
+      await choices.useForPayee(
+        other,
+        categoryId: groceries,
+        at: DateTime.utc(2026, 11, 27, 11),
+      );
+      await autoCategoriser.autoCategorise(await suggester());
+      expect((await read(other)).autoCategoryId, groceries);
+      expect((await read(again)).autoCategoryId, eatingOut);
+    });
+
     test('never replaces a category set by hand', () async {
       await paid('ZAWADI GREENS KILIMANI', '000111', setByHand: groceries);
       expect(await autoCategoriser.autoCategorise(await suggester()), 0);

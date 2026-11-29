@@ -104,6 +104,27 @@ class PayeeIdentifier {
           : 'Paybill ${value.replaceFirst(_paybillSeparator, ', account ')}',
   };
 
+  /// [label] without a whole number in it, for a line that says which payee
+  /// is meant: a phone as `0712 ••• 678`, the way an M-Pesa line's number
+  /// is shown, and a bank account by its last digits, `···5678`, the way
+  /// two accounts are told apart. A till or a paybill is a business's and
+  /// shows as `Till NAIVAS JUJA` or `Paybill KPLC`, without the account
+  /// paid to.
+  String get shortLabel => switch (kind) {
+    PayeeIdentifierKind.phone =>
+      '${RegExp(r'^\d{0,4}').firstMatch(value)![0]} ••• '
+          '${RegExp(r'\d{0,3}$').firstMatch(value)![0]}',
+    PayeeIdentifierKind.account => switch (RegExp(r'\d{1,4}$')
+        .firstMatch(value)?[0]) {
+      final last? => '···$last',
+      // Masked at the end: the digits it starts with.
+      null => '${RegExp(r'^\d{0,4}').firstMatch(value)![0]}···',
+    },
+    PayeeIdentifierKind.till => label,
+    PayeeIdentifierKind.paybill =>
+      'Paybill ${value.split(_paybillSeparator).first}',
+  };
+
   @override
   bool operator ==(Object other) =>
       other is PayeeIdentifier && other.kind == kind && other.value == value;

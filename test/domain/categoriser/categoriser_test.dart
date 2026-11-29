@@ -649,6 +649,84 @@ void main() {
       expect(s.suggest(e)!.categoryId, 2);
     });
 
+    test("a choice for a person's name on another number is asked", () {
+      // "Use for all" on JOHN on 0700***000 keeps it for the number and the
+      // name; another JOHN on another phone may be someone else.
+      final s = CategorySuggester(
+        categoriser: FixedCategoriser([const CategoryScore('groceries', 0.9)]),
+        categories: options,
+        corrections: {'id:phone:0700***000': 2, 'name:john': 2},
+      );
+      final other = entry(
+        name: 'John',
+        idKind: PayeeIdentifierKind.phone,
+        idValue: '0700***009',
+      );
+      final asked = s.suggest(other)!;
+      expect(asked.categoryId, 2);
+      expect(asked.source, SuggestionSource.similarPayee);
+      expect(asked.otherNumber, isTrue);
+      expect(asked.like, 'John');
+      expect(asked.likeNumber, isNull);
+      expect(asked.percent, 60);
+      expect(autoApplies(asked), isFalse);
+
+      // The same number printed in full is theirs as before.
+      final same = s.suggest(
+        entry(
+          name: 'John',
+          idKind: PayeeIdentifierKind.phone,
+          idValue: '0700123000',
+        ),
+      )!;
+      expect(same.source, SuggestionSource.correction);
+      expect(autoApplies(same), isTrue);
+    });
+
+    test('a name choice still sorts a business and a name alone', () {
+      final s = CategorySuggester(
+        categoriser: const RuleCategoriser(),
+        categories: options,
+        corrections: {'name:tamu tamu hotel': 9, 'name:john': 2},
+      );
+      // Another till of the same name.
+      final till = s.suggest(
+        entry(
+          name: 'TAMU TAMU HOTEL',
+          idKind: PayeeIdentifierKind.till,
+          idValue: 'TAMU TAMU HOTEL 2',
+        ),
+      )!;
+      expect(till.source, SuggestionSource.correction);
+      expect(autoApplies(till), isTrue);
+      // A message that prints the name and no number.
+      final nameOnly = s.suggest(entry(name: 'John'))!;
+      expect(nameOnly.source, SuggestionSource.correction);
+      expect(autoApplies(nameOnly), isTrue);
+    });
+
+    test('two choices for numbers that could both be it are asked', () {
+      final s = CategorySuggester(
+        categoriser: const RuleCategoriser(),
+        categories: options,
+        corrections: {
+          'id:phone:0700000001': 1,
+          'id:phone:0700999001': 2,
+          'name:john': 2,
+        },
+      );
+      // 0700***001 could be either: it never guesses between them.
+      final masked = s.suggest(
+        entry(
+          name: 'John',
+          idKind: PayeeIdentifierKind.phone,
+          idValue: '0700***001',
+        ),
+      )!;
+      expect(masked.otherNumber, isTrue);
+      expect(autoApplies(masked), isFalse);
+    });
+
     test('skips labels that do not fit the direction or are missing', () {
       final s = CategorySuggester(
         categoriser: FixedCategoriser([

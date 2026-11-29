@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pesaclarity/src/domain/categoriser/similar_payees.dart';
+import 'package:pesaclarity/src/domain/enums.dart';
+import 'package:pesaclarity/src/domain/payees/payee_identifier.dart';
 
 /// Every name here is made up.
 double _alike(String a, String b, {SimilarPayeeIndex? among}) =>
@@ -185,7 +187,8 @@ void main() {
         _alike('ZAWADI GREENS', 'ZAWADI GREENS JOHN', among: index),
         partMatchMaxConfidence,
       );
-      // The same name is still the same name.
+      // The same name is still the same name. Two people can share it: on
+      // another number the suggester asks (`suggester_similar_test.dart`).
       expect(_alike('JOHN KAMAU', 'JOHN KAMAU', among: index), 1);
       expect(
         _alike('JOHN KAMAU', 'JOHN MWANGI', among: index),
@@ -316,6 +319,29 @@ void main() {
       );
       expect(match!.categoryId, household);
       expect(index.nearest('NAIVAS RUAKA', fits: (_) => false), isNull);
+    });
+
+    test('a match says which numbers the payee is known by', () {
+      const phone = PayeeIdentifier.stored(
+        PayeeIdentifierKind.phone,
+        '0700***001',
+      );
+      final index = SimilarPayeeIndex([
+        const SortedPayee(
+          key: 'id:phone:0700***001',
+          name: 'JOHN KAMAU',
+          categoryId: rent,
+          numbers: [phone],
+        ),
+        _sorted('NAIVAS KILIMANI', groceries),
+      ]);
+      // Alike by name: whether the number differs is the suggester's.
+      final match = index.nearest('JOHN KAMAU')!;
+      expect(match.similarity, 1);
+      expect(match.numbers, [phone]);
+      expect(index.nearest('NAIVAS WESTLANDS')!.numbers, isEmpty);
+      expect(index.numbersOf('id:phone:0700***001'), [phone]);
+      expect(index.numbersOf('payee:9'), isEmpty);
     });
 
     test('a payee is found by any name messages print for it', () {
