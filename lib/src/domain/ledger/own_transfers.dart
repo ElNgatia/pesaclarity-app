@@ -151,6 +151,8 @@ int? transferShortfall(LedgerEntry out, LedgerEntry into) {
 /// a kind transfers come as, not put in a non-transfer category.
 bool _canPair(LedgerEntry entry) {
   if (entry.transferPairId != null || entry.isCorrection) return false;
+  // Hidden from totals: the person said it is not their money moving.
+  if (entry.hiddenFromTotals) return false;
   if (entry.transferAccountId != null) return true;
   final type = entry.categoryType;
   if (type != null && type != CategoryType.transfer) return false;

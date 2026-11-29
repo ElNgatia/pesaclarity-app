@@ -1884,7 +1884,10 @@ class AskEngine {
     final role = roleOf(e);
     return switch (flow) {
       _Flow.spent => e.isOutflow && role == LedgerRole.spending,
-      _Flow.sent => e.isOutflow && role != LedgerRole.ownTransfer,
+      _Flow.sent =>
+        e.isOutflow &&
+            role != LedgerRole.ownTransfer &&
+            role != LedgerRole.leftOut,
       _Flow.received => isMoneyArrived(e),
     };
   }

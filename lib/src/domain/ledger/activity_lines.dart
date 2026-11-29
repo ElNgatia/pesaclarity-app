@@ -1,6 +1,7 @@
 import '../enums.dart';
 import '../time/calendar.dart';
 import 'ledger_entry.dart';
+import 'ledger_role.dart';
 
 /// Small, frequent entries that Activity shows as one line per day.
 enum NoiseGroup { fulizaDraws, fulizaRepayments, roundUps, charges, airtime }
@@ -95,7 +96,10 @@ List<ActivityLine> collapseNoise(Iterable<LedgerEntry> entries) {
   final order = <Object>[];
   final groups = <_NoiseKey, List<LedgerEntry>>{};
   for (final entry in sorted) {
-    final group = noiseGroupOf(entry.kind);
+    // One hidden from totals shows on its own line, as hidden.
+    final group = roleOf(entry) == LedgerRole.leftOut
+        ? null
+        : noiseGroupOf(entry.kind);
     if (group == null) {
       order.add(EntryLine(entry));
       continue;

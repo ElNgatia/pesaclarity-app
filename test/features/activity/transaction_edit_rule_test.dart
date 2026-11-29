@@ -21,6 +21,7 @@ void main() {
         source: TransactionSource.manual,
         addedBy: addedBy,
         recordedBy: recordedBy,
+        hiddenFromTotals: false,
       );
 
   ShareOverview household(ShareRole myRole) => ShareOverview(

@@ -224,7 +224,7 @@ List<(SliceKey, int)> spendingPartsOf(
     ];
   }
   final parts = <(SliceKey, int)>[];
-  if (entry.feeMinor > 0) parts.add((const FeesSlice(), entry.feeMinor));
+  if (feeOf(entry) > 0) parts.add((const FeesSlice(), entry.feeMinor));
   // What an own transfer across currencies cost to exchange; a gain lowers
   // fees.
   final exchange = entry.exchangeCostMinor ?? 0;

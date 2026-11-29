@@ -413,6 +413,7 @@ bool _canBeSide(
   bool byHand = false,
 }) {
   if (entry.transferPairId != null || entry.isCorrection) return false;
+  if (entry.hiddenFromTotals) return false;
   if (_amount(entry) <= 0 || !_inOwnCurrency(entry, accounts)) return false;
   if (entry.transferAccountId != null) return true;
   if (entry.source == TransactionSource.manual && !byHand) return false;

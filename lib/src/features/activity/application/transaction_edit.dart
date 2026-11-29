@@ -37,19 +37,31 @@ bool keptFromMe(
 }
 
 /// What transaction [id] is for editing, deleting and hiding (see
-/// [rowOrigin]); null once it is gone. Follows every change to the ledger
-/// and to the space's members and rule.
-final rowOriginProvider = FutureProvider.autoDispose.family<RowOrigin?, int>((
+/// [rowOrigin] and [canHideFromTotals]); null once it is gone. Follows
+/// every change to the ledger and to the space's members and rule.
+final rowOriginProvider = FutureProvider.autoDispose.family<RowChanges?, int>((
   ref,
   id,
 ) async {
   ref.watch(ledgerChangesProvider);
   final found = await ref.watch(transactionEditsProvider).factsOf(id);
   if (found == null) return null;
-  final (row, facts) = found;
+  final (row, facts, role) = found;
   final share = await ref.watch(shareOverviewProvider.future);
   final policy = await ref.watch(sharePolicyProvider.future);
-  return rowOrigin(facts.withKeptToOthers(keptFromMe(row, share, policy)));
+  final origin = rowOrigin(
+    facts.withKeptToOthers(keptFromMe(row, share, policy)),
+  );
+  return RowChanges(
+    origin,
+    hidden: row.hiddenFromTotals,
+    canHide: canHideFromTotals(
+      origin,
+      role,
+      linked:
+          row.lentLoanId != null || row.debtId != null || row.goalId != null,
+    ),
+  );
 });
 
 /// Edit, Delete and bringing a deleted transaction back, for the
@@ -74,6 +86,10 @@ class TransactionEditor {
           .autoCategorise(suggester, transactionIds: [id]),
     );
   }
+
+  /// Hides [id] from totals, or counts it again.
+  Future<void> setHidden(int id, {required bool hidden}) =>
+      _edits.setHidden(id, hidden: hidden);
 
   /// Deletes [id]. Returns what brings it back as it was (true when it
   /// did), or null when it was gone already.

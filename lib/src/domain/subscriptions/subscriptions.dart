@@ -1,6 +1,7 @@
 import '../../core/money/money.dart';
 import '../enums.dart';
 import '../ledger/ledger_entry.dart';
+import '../ledger/ledger_role.dart';
 import '../reminders/recurring_charges.dart';
 import '../time/calendar.dart';
 
@@ -101,7 +102,7 @@ class SubscriptionsOverview {
     currency ??= BaseCurrency.code;
     final chargesByPayee = <int, List<LedgerEntry>>{};
     for (final e in entries) {
-      if (e.isOutflow && e.payeeId != null) {
+      if (e.isOutflow && e.payeeId != null && countsInTotals(e)) {
         (chargesByPayee[e.payeeId!] ??= []).add(e);
       }
     }

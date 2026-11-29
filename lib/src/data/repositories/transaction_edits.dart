@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/ledger/ledger_role.dart';
 import '../../domain/ledger/row_origin.dart';
 import '../../domain/ledger/transaction_changes.dart';
 import '../../domain/spaces/space_categories.dart';
@@ -76,10 +77,11 @@ class TransactionEdits {
           .getSingleOrNull()) !=
       null;
 
-  /// Transaction [id] and what [rowOrigin] reads of it; null once it is
-  /// gone. [RowFacts.keptToOthers] is left to the caller, which knows the
-  /// shared space's members and rule.
-  Future<(TransactionRecord, RowFacts)?> factsOf(int id) async {
+  /// Transaction [id], what [rowOrigin] reads of it, and the role it
+  /// counts as with nothing hidden; null once it is gone.
+  /// [RowFacts.keptToOthers] is left to the caller, which knows the shared
+  /// space's members and rule.
+  Future<(TransactionRecord, RowFacts, LedgerRole)?> factsOf(int id) async {
     final row = await _row(id);
     if (row == null) return null;
     final account = await (_db.select(
@@ -97,6 +99,9 @@ class TransactionEdits {
           "AND t.source = 'manual' AND c.key = '${cashDifferenceSeed.key}'",
           id,
         );
+    final entry = (await DriftTransactionsRepository(
+      _db,
+    ).ledgerEntries(from: _always, to: _never, ids: {id})).single;
     return (
       row,
       RowFacts(
@@ -110,8 +115,21 @@ class TransactionEdits {
         businessRecord: business,
         quietSide: isQuietSide(row.dedupeKey),
       ),
+      roleOf(entry.copyWith(hiddenFromTotals: false)),
     );
   }
+
+  static final _always = DateTime.utc(1970);
+  static final _never = DateTime.utc(9999);
+
+  /// Hides read transaction [id] from totals, or counts it again
+  /// (decision 0036). Its account's balance, the balance check and its
+  /// message stay as they are; the journal posts it against Left out of
+  /// totals, and reading its message again leaves it alone.
+  Future<void> setHidden(int id, {required bool hidden}) =>
+      (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(hiddenFromTotals: Value(hidden)),
+      );
 
   /// Whether [id] is a mirror the app keeps for a payment: an entry on a
   /// savings app, a SACCO's deposit, or the side written on an account that

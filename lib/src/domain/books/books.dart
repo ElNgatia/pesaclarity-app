@@ -592,6 +592,19 @@ JournalEntry postEntry(
       e.isInflow
           ? inFrom(spendingAccount(), amount)
           : outTo(incomeAccount(), amount);
+    case LedgerRole.leftOut:
+      // Hidden from totals: the account moves as the message says, against
+      // Left out of totals, its fee with it.
+      e.isInflow
+          ? inFrom(BookAccount.leftOutOfTotals, amount)
+          : outTo(BookAccount.leftOutOfTotals, amount + e.feeMinor);
+      return JournalEntry(
+        source: JournalSource.transaction,
+        sourceId: e.id,
+        at: e.occurredAt,
+        currency: e.currency,
+        lines: lines,
+      );
   }
   if (e.feeMinor > 0 && e.kind == TransactionKind.fulizaDraw) {
     // Fuliza's access fee is added to what is owed, not taken from M-Pesa.

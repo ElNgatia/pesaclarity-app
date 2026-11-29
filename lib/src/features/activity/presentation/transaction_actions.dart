@@ -58,18 +58,31 @@ abstract final class TransactionEditText {
         '$what says.';
   }
 
+  static const hide = 'Hide from totals';
+  static const countAgain = 'Count in totals again';
+
+  /// Under the amount of one hidden from totals.
+  static String hiddenNote(String account, {required bool statement}) =>
+      "Hidden from totals. It still counts in $account's balance, as the "
+      '${statement ? 'statement' : 'message'} says.';
+
+  static String hidden(String name) => '$name is hidden from totals.';
+  static String countedAgain(String name) => '$name counts in totals again.';
+
   /// Under the amount of a business's sale or record.
   static const throughItsRecord =
       'It changes through its sale or record, not here.';
 }
 
-/// How long the note after Delete offers Undo (decision 0036).
+/// How long the notes after Delete, hiding and counting again offer Undo
+/// (decision 0036).
 const undoNoteDuration = Duration(seconds: 10);
 
 /// Under a transaction's amount on its sheet: what can be done to the
 /// transaction itself (decision 0036). One typed in by hand has Edit and
 /// Delete; one a message or a statement says keeps its amount and date,
-/// and says so; a business's sale or record changes through it. Nothing
+/// says so, and can be hidden from totals; a business's sale or record
+/// changes through it. Nothing
 /// for the rest, whose sheet has its own way back (Undo this correction,
 /// switching back, the savings account's page).
 class TransactionActions extends ConsumerWidget {
@@ -139,9 +152,33 @@ class TransactionActions extends ConsumerWidget {
     );
   }
 
+  /// Hides it from totals, or counts it again, with a note to undo it.
+  Future<void> _setHidden(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool hidden,
+  }) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final editor = ref.read(transactionEditorProvider);
+    await editor.setHidden(id, hidden: hidden);
+    // The sheet closes, so the note shows on the screen below with the row.
+    navigator.pop();
+    showNoteOn(
+      messenger,
+      hidden
+          ? TransactionEditText.hidden(name)
+          : TransactionEditText.countedAgain(name),
+      action: TransactionEditText.undo,
+      actionFor: undoNoteDuration,
+      onAction: () => unawaited(editor.setHidden(id, hidden: !hidden)),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final origin = ref.watch(rowOriginProvider(id)).value;
+    final changes = ref.watch(rowOriginProvider(id)).value;
+    final origin = changes?.origin;
     final theme = Theme.of(context);
     final note = theme.textTheme.bodySmall!.copyWith(
       color: PesaColors.of(context).textMuted,
@@ -175,14 +212,63 @@ class TransactionActions extends ConsumerWidget {
           ],
         ),
       ),
-      RowOrigin.message => says(
-        TransactionEditText.fromSource(accountName, statement: false),
-      ),
-      RowOrigin.statement => says(
-        TransactionEditText.fromSource(accountName, statement: true),
+      RowOrigin.message || RowOrigin.statement => _read(
+        context,
+        ref,
+        changes!,
+        says,
+        statement: origin == RowOrigin.statement,
       ),
       RowOrigin.business => says(TransactionEditText.throughItsRecord),
       _ => const SizedBox.shrink(),
     };
+  }
+
+  /// One a message or a statement says: why its amount and date stay, and
+  /// Hide from totals, or Count in totals again once hidden.
+  Widget _read(
+    BuildContext context,
+    WidgetRef ref,
+    RowChanges changes,
+    Widget Function(String) says, {
+    required bool statement,
+  }) {
+    final hidden = changes.hidden;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        says(
+          hidden
+              ? TransactionEditText.hiddenNote(
+                  accountName,
+                  statement: statement,
+                )
+              : TransactionEditText.fromSource(
+                  accountName,
+                  statement: statement,
+                ),
+        ),
+        if (hidden)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: OutlinedButton.icon(
+              key: const Key('transaction-unhide'),
+              icon: const Icon(Icons.visibility_outlined),
+              label: const Text(TransactionEditText.countAgain),
+              onPressed: () => _setHidden(context, ref, hidden: false),
+            ),
+          )
+        else if (changes.canHide)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: OutlinedButton.icon(
+              key: const Key('transaction-hide'),
+              icon: const Icon(Icons.visibility_off_outlined),
+              label: const Text(TransactionEditText.hide),
+              onPressed: () => _setHidden(context, ref, hidden: true),
+            ),
+          ),
+      ],
+    );
   }
 }

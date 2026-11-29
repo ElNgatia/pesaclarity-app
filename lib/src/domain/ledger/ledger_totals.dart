@@ -95,7 +95,7 @@ class LedgerTotals {
         }
         continue;
       }
-      fees += entry.feeMinor + (entry.exchangeCostMinor ?? 0);
+      fees += feeOf(entry) + (entry.exchangeCostMinor ?? 0);
       switch (role) {
         case LedgerRole.income:
           income += amount;
@@ -122,7 +122,8 @@ class LedgerTotals {
           awaiting += amount;
         case LedgerRole.correction ||
             LedgerRole.betweenSpaces ||
-            LedgerRole.lending:
+            LedgerRole.lending ||
+            LedgerRole.leftOut:
           break;
         case LedgerRole.reversal:
           if (entry.isInflow) {

@@ -97,7 +97,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 51;
+  int get schemaVersion => 52;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -463,6 +463,14 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(table);
           }
         }
+      }
+      // Rows hidden from totals (decision 0036).
+      if (from < 52) {
+        await _addColumnIfMissing(
+          m,
+          transactions,
+          transactions.hiddenFromTotals,
+        );
       }
       // Plain English names: the seeded giving category, unless renamed.
       if (from < 17) {

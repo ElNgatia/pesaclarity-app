@@ -1,4 +1,5 @@
 import '../enums.dart';
+import 'ledger_role.dart';
 
 /// Where a transaction came from, as far as changing it goes (decision
 /// 0036): what the person typed in can be edited and deleted; what a
@@ -136,6 +137,43 @@ RowOrigin rowOrigin(RowFacts f) {
     TransactionSource.manual => RowOrigin.byHand,
   };
 }
+
+/// What the transaction sheet can offer for one row (decision 0036).
+class RowChanges {
+  const RowChanges(this.origin, {this.hidden = false, this.canHide = false});
+
+  final RowOrigin origin;
+
+  /// Whether it is hidden from totals now.
+  final bool hidden;
+
+  /// Whether it can be hidden from totals, or counted again.
+  final bool canHide;
+}
+
+/// The roles a row read from a message or a statement can be hidden from
+/// totals in: money that would count as income, spending, fees, tax or
+/// saving. Not an own transfer, borrowing or paying a debt back, money
+/// lent, a correction or money between spaces: those are not totals.
+const _hideableRoles = {
+  LedgerRole.spending,
+  LedgerRole.income,
+  LedgerRole.fee,
+  LedgerRole.tax,
+  LedgerRole.saving,
+  LedgerRole.awaitingPayee,
+  LedgerRole.reversal,
+};
+
+/// Whether a row of [origin] that counts as [role] (as it would with
+/// nothing hidden) can be hidden from totals: read from a message or a
+/// statement, in a role totals count, and linked to no loan, debt or goal
+/// ([linked]).
+bool canHideFromTotals(
+  RowOrigin origin,
+  LedgerRole role, {
+  required bool linked,
+}) => origin.isRead && !linked && _hideableRoles.contains(role);
 
 extension RowOriginChanges on RowOrigin {
   /// Whether the person can edit and delete it.

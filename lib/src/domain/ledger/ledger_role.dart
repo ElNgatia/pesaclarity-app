@@ -51,6 +51,12 @@ enum LedgerRole {
   /// moves what they owe the person (Owed to you in the journal), so it is
   /// never spending or income, money in or money out.
   lending,
+
+  /// Money the person hid from totals (decision 0036), such as a dinner
+  /// the office paid back: it still moves its account, as its message says,
+  /// and counts in no total, its fee neither. The journal posts its other
+  /// side to Left out of totals.
+  leftOut,
 }
 
 /// Roles that never count as spending or income.
@@ -61,6 +67,7 @@ const neutralRoles = {
   LedgerRole.correction,
   LedgerRole.betweenSpaces,
   LedgerRole.lending,
+  LedgerRole.leftOut,
 };
 
 /// Whether [entry] is money that arrived: income, or money from someone the
@@ -96,6 +103,9 @@ LedgerRole roleOf(LedgerEntry entry) {
       entry.categoryType == CategoryType.transfer) {
     return LedgerRole.ownTransfer;
   }
+  // Hidden from totals, unless it has since been matched as an own
+  // transfer or linked to a loan, which win as they always do.
+  if (entry.hiddenFromTotals) return LedgerRole.leftOut;
 
   switch (entry.kind) {
     case TransactionKind.roundUp:
@@ -155,6 +165,15 @@ LedgerRole roleOf(LedgerEntry entry) {
     null => LedgerRole.spending,
   };
 }
+
+/// What [entry]'s own transaction cost adds to fees: none for one hidden
+/// from totals. Every sum of fees that reads entries rather than the
+/// journal takes them from here.
+int feeOf(LedgerEntry entry) =>
+    roleOf(entry) == LedgerRole.leftOut ? 0 : entry.feeMinor;
+
+/// Whether [entry] counts in totals at all: not hidden from them.
+bool countsInTotals(LedgerEntry entry) => roleOf(entry) != LedgerRole.leftOut;
 
 /// What [entry] adds to spending as it reads alone: its amount when it is
 /// spending, less a refund's (a reversal coming in), otherwise zero. The

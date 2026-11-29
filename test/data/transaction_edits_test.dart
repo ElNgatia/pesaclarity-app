@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/repositories/balances_repository.dart';
 import 'package:pesaclarity/src/data/repositories/category_seeds.dart';
+import 'package:pesaclarity/src/data/repositories/export_repository.dart';
 import 'package:pesaclarity/src/data/repositories/firefly_triggers.dart';
 import 'package:pesaclarity/src/data/repositories/journal_repository.dart';
 import 'package:pesaclarity/src/data/repositories/loan_links_repository.dart';
+import 'package:pesaclarity/src/data/repositories/message_reads_repository.dart';
 import 'package:pesaclarity/src/data/repositories/plan_repository.dart';
 import 'package:pesaclarity/src/data/repositories/quick_records_repository.dart';
 import 'package:pesaclarity/src/data/repositories/sacco_repository.dart';
@@ -13,6 +15,10 @@ import 'package:pesaclarity/src/data/repositories/sales_repository.dart';
 import 'package:pesaclarity/src/data/repositories/tags_repository.dart';
 import 'package:pesaclarity/src/data/repositories/transaction_edits.dart';
 import 'package:pesaclarity/src/data/repositories/transactions_repository.dart';
+import 'package:pesaclarity/src/domain/books/book_account.dart';
+import 'package:pesaclarity/src/domain/export/export_tables.dart';
+import 'package:pesaclarity/src/domain/ledger/ledger_role.dart';
+import 'package:pesaclarity/src/domain/ledger/ledger_totals.dart';
 import 'package:pesaclarity/src/domain/ledger/row_origin.dart';
 import 'package:pesaclarity/src/domain/ledger/transaction_changes.dart';
 import 'package:pesaclarity/src/domain/plan/month_snapshot.dart';
@@ -112,7 +118,7 @@ void main() {
   )..where((t) => t.accountId.equals(accountId))).get();
 
   Future<RowOrigin> originOf(int id, {bool keptToOthers = false}) async {
-    final (_, facts) = (await edits.factsOf(id))!;
+    final (_, facts, _) = (await edits.factsOf(id))!;
     return rowOrigin(facts.withKeptToOthers(keptToOthers));
   }
 
@@ -754,6 +760,129 @@ void main() {
       expect((await db.select(db.lentLoans).get()).single.id, loanId);
       expect((await row(out))!.lentLoanId, loanId);
       expect((await row(back))!.lentLoanId, loanId);
+    });
+  });
+
+  group('hide from totals', () {
+    Future<int?> held(BookAccount account) async {
+      await journal.sync();
+      return (await journal.balances())[(account, 'KES')];
+    }
+
+    test("keeps the account's balance and its message; the journal posts "
+        'it to Left out of totals; totals leave it; reading again and the '
+        'next scan leave it alone', () async {
+      final read = message(
+        mpesa,
+        eat(2026, 11, 18, 20, 15),
+        3200,
+        TransactionDirection.outflow,
+        kind: TransactionKind.till,
+        name: 'KAHAWA CORNER CAFE',
+      );
+      await transactions.addNew([read]);
+      final cafe = (await rowsOn(mpesa)).single;
+      final before = await held(BookAccount.money(mpesa));
+
+      await edits.setHidden(cafe.id, hidden: true);
+      expect(await held(BookAccount.money(mpesa)), before);
+      // Money out of the person's equity, as a correction down would be.
+      expect(await held(BookAccount.leftOutOfTotals), -kes(3200));
+      expect(await journal.unbalanced(), isEmpty);
+      final entries = await transactions.ledgerEntries(
+        from: eat(2026, 11, 1),
+        to: eat(2026, 12, 1),
+      );
+      final totals = LedgerTotals.of(
+        entries,
+        from: eat(2026, 11, 1),
+        to: eat(2026, 12, 1),
+      );
+      expect(totals.spendingMinor, 0);
+      expect(roleOf(entries.single), LedgerRole.leftOut);
+
+      final hash = cafe.messageHash!;
+      expect((await row(cafe.id))!.messageHash, hash);
+      final stored = await MessageReadsRepository(db).stored({hash});
+      expect(stored[hash]!.single.touched, isTrue);
+      expect(await transactions.addNew([read]), 0);
+      expect(await rowsOn(mpesa), hasLength(1));
+
+      await edits.setHidden(cafe.id, hidden: false);
+      expect(await held(BookAccount.leftOutOfTotals) ?? 0, 0);
+      expect(await held(BookAccount.money(mpesa)), before);
+      expect(await journal.unbalanced(), isEmpty);
+    });
+
+    test(
+      'only a read row in a total, linked to nothing, can be hidden',
+      () async {
+        Future<bool> hideable(int id) async {
+          final (row, facts, role) = (await edits.factsOf(id))!;
+          return canHideFromTotals(
+            rowOrigin(facts),
+            role,
+            linked:
+                row.lentLoanId != null ||
+                row.debtId != null ||
+                row.goalId != null,
+          );
+        }
+
+        final spent = await transactions.add(
+          message(mpesa, eat(2026, 11, 6), 80, TransactionDirection.outflow),
+        );
+        expect(await hideable(spent), isTrue);
+        expect(await hideable(await byHand(500)), isFalse);
+
+        final out = await transactions.add(
+          message(mpesa, eat(2026, 11, 7), 900, TransactionDirection.outflow),
+        );
+        final into = await transactions.add(
+          message(
+            bank,
+            eat(2026, 11, 7, 12, 5),
+            900,
+            TransactionDirection.inflow,
+            kind: TransactionKind.bank,
+          ),
+        );
+        await transactions.match(out, into);
+        expect(await hideable(out), isFalse);
+
+        final lent = await transactions.add(
+          message(mpesa, eat(2026, 11, 8), 700, TransactionDirection.outflow),
+        );
+        await DriftLoanLinksRepository(db).lend(
+          lent,
+          person: 'Grace',
+          amountMinor: kes(700),
+          lentOn: CalendarDate(2026, 11, 8),
+        );
+        expect(await hideable(lent), isFalse);
+
+        final fuliza = await transactions.add(
+          message(
+            mpesa,
+            eat(2026, 11, 9),
+            300,
+            TransactionDirection.outflow,
+            kind: TransactionKind.fulizaRepayment,
+          ),
+        );
+        expect(await hideable(fuliza), isFalse);
+      },
+    );
+
+    test('exports keep it, marked', () async {
+      final id = await transactions.add(
+        message(mpesa, eat(2026, 11, 6), 80, TransactionDirection.outflow),
+      );
+      await edits.setHidden(id, hidden: true);
+      final exported = await DriftExportRepository(db).transactions();
+      final table = transactionsTable(exported);
+      final column = table.columns.indexOf('Hidden from totals');
+      expect(table.rows.single[column], 'Yes');
     });
   });
 }

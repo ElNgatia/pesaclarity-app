@@ -239,7 +239,8 @@ class _Body extends ConsumerWidget {
         counterparty?.label ??
         kindLabel(r.kind ?? TransactionKind.bank);
     final loan = ref.watch(loanLinksProvider).value?[r.id];
-    final byHand = ref.watch(rowOriginProvider(r.id)).value?.isByHand ?? false;
+    final byHand =
+        ref.watch(rowOriginProvider(r.id)).value?.origin.isByHand ?? false;
     final categoryNote = loan != null
         ? loanLinkLabel(loan.link, loan.person)
         : detail.isCategoryOverridden

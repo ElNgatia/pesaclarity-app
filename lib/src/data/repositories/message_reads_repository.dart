@@ -35,8 +35,8 @@ class MessageReadsRepository {
   /// One counts as touched when the person has given it anything of their
   /// own: a category, a named payee, a note, a goal or debt, an own-account
   /// link or transfer pair, a rate, tags, a sale or record, an eTIMS
-  /// invoice, a category they confirmed, or when it came from a message
-  /// they checked themselves.
+  /// invoice, a category they confirmed, hiding it from totals, or when it
+  /// came from a message they checked themselves.
   Future<Map<String, List<StoredReading>>> stored(Set<String> hashes) async {
     final rows = <TransactionRecord>[];
     for (final chunk in _chunks(hashes)) {
@@ -65,7 +65,8 @@ class MessageReadsRepository {
               r.debtId != null ||
               r.transferAccountId != null ||
               r.transferPairId != null ||
-              r.fxRateMicros != null,
+              r.fxRateMicros != null ||
+              r.hiddenFromTotals,
         ),
       );
     }

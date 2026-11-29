@@ -114,6 +114,7 @@ class DriftExportRepository implements ExportRepository {
             tags: (tagsByTransaction[r.id] ?? [])..sort(),
             receiptNo: r.receiptNo,
             isOwnTransfer: r.transferPairId != null,
+            isHidden: r.hiddenFromTotals,
           );
         }(),
     ];

@@ -565,6 +565,13 @@ class Transactions extends Table {
 
   /// The space on the other side of [linkId].
   TextColumn get linkedSpaceId => text().nullable()();
+
+  /// The person said this money is not theirs to count (decision 0036),
+  /// such as a dinner the office paid back: it stays in its account's
+  /// balance and the balance check, as its message says, and leaves every
+  /// total. Only a row read from a message or a statement is hidden.
+  BoolColumn get hiddenFromTotals =>
+      boolean().withDefault(const Constant(false))();
 }
 
 /// What a payment switched to another space leaves on its account where

@@ -353,6 +353,11 @@ const fireflyFulizaCharges = 'Fuliza charges';
 const fireflyNotYetSorted = 'Not yet sorted';
 const fireflyBalanceCorrection = 'Balance correction';
 
+/// The category a transaction hidden from totals is sent under, with
+/// [fireflyHiddenTag] (decision 0036): it moves its account there as here.
+const fireflyLeftOut = 'Left out of totals';
+const fireflyHiddenTag = 'pesaclarity-hidden';
+
 /// The revenue account the owner's own money put into a business comes
 /// from (decision 0027, Put money in): capital, never a sale.
 const fireflyPutInByYou = 'Put in by you';
@@ -440,6 +445,7 @@ List<FireflyPart> fireflyParts(
     names.spaceName,
     ...facts.tagNames,
     if (needsName || role == LedgerRole.awaitingPayee) fireflyToNameTag,
+    if (role == LedgerRole.leftOut) fireflyHiddenTag,
   ];
   final notes = [
     if (facts.receipt case final r? when r.trim().isNotEmpty)
@@ -577,6 +583,13 @@ List<FireflyPart> fireflyParts(
       }
     case LedgerRole.awaitingPayee:
       earn(notNamedYet, category: category);
+    case LedgerRole.leftOut:
+      // Hidden from totals: the account still moves as its message says.
+      if (e.isOutflow) {
+        spend(name, category: fireflyLeftOut);
+      } else {
+        earn(name, category: fireflyLeftOut);
+      }
     case LedgerRole.reversal:
       if (e.isInflow) {
         earn(name, category: category);
@@ -758,7 +771,8 @@ List<FireflyPart> fireflyParts(
         asset,
         FireflyAccountSpec.expense(fireflyFees),
         description: payee == null ? 'Transaction fee' : 'Fee · $payee',
-        category: fireflyFees,
+        // A hidden one's fee is left out of totals with it.
+        category: role == LedgerRole.leftOut ? fireflyLeftOut : fireflyFees,
       );
     }
   }
