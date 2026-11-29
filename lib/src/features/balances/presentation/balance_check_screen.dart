@@ -137,18 +137,36 @@ Future<void> applyGapFix(WidgetRef ref, GapFix fix) {
 }
 
 /// Records a correction that closes [gap], just before its later balance.
-Future<void> correctGap(WidgetRef ref, BalanceGap gap, String currency) {
+Future<void> correctGap(WidgetRef ref, BalanceGap gap, String currency) =>
+    recordGapCorrection(ref.read(balancesRepositoryProvider), gap, currency);
+
+/// [correctGap] in [repository]. Two balances printed in the same minute
+/// leave no time between them: the correction then goes with the later one
+/// and states its balance, so the balances that follow count from it.
+Future<void> recordGapCorrection(
+  BalancesRepository repository,
+  BalanceGap gap,
+  String currency,
+) {
   final at = gap.to.occurredAt.subtract(const Duration(seconds: 1));
-  return ref
-      .read(balancesRepositoryProvider)
-      .addGapCorrection(
-        gap.accountId,
-        differenceMinor: gap.gapMinor,
-        at: at.isAfter(gap.from.occurredAt) || identical(gap.from, gap.to)
-            ? at
-            : gap.from.occurredAt,
-        currency: currency,
-      );
+  if (!identical(gap.from, gap.to) &&
+      !gap.to.occurredAt.isAfter(gap.from.occurredAt)) {
+    return repository.setBalance(
+      gap.accountId,
+      statedMinor: gap.reportedMinor,
+      differenceMinor: gap.gapMinor,
+      at: gap.to.occurredAt,
+      currency: currency,
+    );
+  }
+  return repository.addGapCorrection(
+    gap.accountId,
+    differenceMinor: gap.gapMinor,
+    at: at.isAfter(gap.from.occurredAt) || identical(gap.from, gap.to)
+        ? at
+        : gap.from.occurredAt,
+    currency: currency,
+  );
 }
 
 class _Body extends ConsumerWidget {

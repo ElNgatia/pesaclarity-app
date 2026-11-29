@@ -10,6 +10,7 @@ import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/balance_records_repository.dart';
 import '../../../data/repositories/balances_repair.dart';
+import '../../../data/repositories/correction_repair.dart';
 import '../../../data/repositories/journal_repository.dart';
 import '../../../data/repositories/ledger_history.dart';
 import '../../../data/repositories/own_moves.dart';
@@ -313,6 +314,9 @@ final onHandProvider = FutureProvider<OnHand?>((ref) async {
 final pairHistoryOnceProvider = FutureProvider<void>((ref) async {
   const key = 'ledger.ownTransfersPaired';
   const version = 2;
+  // Corrections an earlier version recorded between two balances of one
+  // minute close their gap.
+  await stateSameMinuteCorrectionsOnce(ref.watch(appDatabaseProvider));
   final spaces = ref.watch(spaceDatabasesProvider);
   await repairBalancesOnce(
     ref.watch(appDatabaseProvider),

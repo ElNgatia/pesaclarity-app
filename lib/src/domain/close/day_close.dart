@@ -32,14 +32,17 @@ DayCash dayCash(
   BusinessDay business = BusinessDay.midnight,
 }) {
   final accounts = cash.toList();
-  final ids = {for (final a in accounts) a.id};
+  final opened = {for (final a in accounts) a.id: a.openingDate};
   final list = entries.toList();
   final start = business.startOf(day);
   final end = business.endOf(day);
   var inMinor = 0;
   var outMinor = 0;
   for (final e in list) {
-    if (!ids.contains(e.accountId) ||
+    final openedAt = opened[e.accountId];
+    // Cash before an account's opening is held in its opening balance.
+    if (openedAt == null ||
+        e.occurredAt.isBefore(openedAt) ||
         e.occurredAt.isBefore(start) ||
         !e.occurredAt.isBefore(end)) {
       continue;
@@ -51,8 +54,16 @@ DayCash dayCash(
     }
     outMinor += e.feeMinor;
   }
+  // A drawer whose records start this day holds its float from the start,
+  // though the journal counts it only from its opening.
+  final float = accounts
+      .where(
+        (a) => !a.openingDate.isBefore(start) && a.openingDate.isBefore(end),
+      )
+      .fold(0, (sum, a) => sum + a.openingBalanceMinor);
   return DayCash(
-    startMinor: balances.totalWalletAt(accounts, at: start, where: (_) => true),
+    startMinor:
+        balances.totalWalletAt(accounts, at: start, where: (_) => true) + float,
     inMinor: inMinor,
     outMinor: outMinor,
   );

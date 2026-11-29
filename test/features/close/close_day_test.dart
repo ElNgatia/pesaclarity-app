@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/core/time/clock.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
+import 'package:pesaclarity/src/data/repositories/accounts_repository.dart';
 import 'package:pesaclarity/src/data/repositories/day_closes_repository.dart';
+import 'package:pesaclarity/src/data/repositories/journal_repository.dart';
 import 'package:pesaclarity/src/data/repositories/sales_repository.dart';
 import 'package:pesaclarity/src/domain/books/business_report.dart';
 import 'package:pesaclarity/src/domain/spaces/space_categories.dart';
@@ -15,6 +17,7 @@ import 'package:pesaclarity/src/features/books/application/books_providers.dart'
 import 'package:pesaclarity/src/features/close/presentation/close_day_screen.dart';
 import 'package:pesaclarity/src/features/people/application/people_providers.dart';
 import 'package:pesaclarity/src/features/sales/application/sales_providers.dart';
+import 'package:pesaclarity/src/features/spaces/application/business_setup_providers.dart';
 import 'package:pesaclarity/src/theme/app_theme.dart';
 
 import '../../domain/fixtures.dart';
@@ -86,6 +89,75 @@ void main() {
     expect(day.outMinor, 25000);
     expect(day.expectedMinor, 155000);
   });
+
+  test(
+    'on the day the records start, the drawer starts with its float',
+    () async {
+      final shop = openTestDatabase();
+      var at = eat(2026, 11, 5, 8);
+      final c = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(shop),
+          clockProvider.overrideWithValue(() => at),
+        ],
+      );
+      addTearDown(c.dispose);
+      await c.read(businessSetupProvider.future);
+      await c
+          .read(businessSetupProvider.notifier)
+          .startRecords(cashMinor: 200000, accounts: const {});
+      at = eat(2026, 11, 5);
+      await c.read(salesControllerProvider).sell([
+        const SalePart(SalePaymentMethod.cash, 300000),
+      ]);
+      at = eat(2026, 11, 5, 19);
+
+      final day = await c.read(todayCashProvider.future);
+      expect((day.startMinor, day.expectedMinor), (200000, 500000));
+
+      // Counted as it should be: no difference to book, so no money that is
+      // not there.
+      await c
+          .read(salesControllerProvider)
+          .bookCashDifference(500000 - day.expectedMinor);
+      final opening = (await DriftAccountsRepository(shop).openings()).single;
+      final journal = await JournalRepository(shop, clock: () => at).read();
+      expect(
+        journal.heldAt(opening, at: at.add(const Duration(seconds: 1))),
+        500000,
+      );
+    },
+  );
+
+  test(
+    'a drawer opened during the day counts its cash from its opening',
+    () async {
+      final c = container();
+      // A second drawer added at 13:00 holding KES 2,000, which already
+      // holds the KES 500 that came in on it at 10:00.
+      final drawer = await db
+          .into(db.accounts)
+          .insert(
+            AccountsCompanion.insert(
+              name: 'Drawer',
+              type: AccountType.cash,
+              openingDate: eat(2026, 11, 5, 13),
+              openingBalanceMinor: const Value(200000),
+            ),
+          );
+      await tx(drawer, 50000, 10);
+      await tx(drawer, 30000, 15);
+
+      final day = await c.read(todayCashProvider.future);
+      expect((day.startMinor, day.inMinor), (300000, 30000));
+      final journal = await JournalRepository(db, clock: () => now).read();
+      final held = [
+        for (final o in await DriftAccountsRepository(db).openings())
+          if (o.id == cash || o.id == drawer) journal.heldAt(o, at: now),
+      ];
+      expect(day.expectedMinor, held.fold(0, (s, x) => s + x));
+    },
+  );
 
   test('payments with no record can become a sale, a customer paying, '
       'or other income', () async {

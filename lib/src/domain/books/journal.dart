@@ -292,7 +292,13 @@ List<JournalEntry> _postAccount(
           accountId: account.id,
           lines: [
             JournalLine(money, gap),
-            JournalLine(BookAccount.notYetSorted, -gap),
+            // A gap the person confirmed is their correction.
+            JournalLine(
+              confirmedByCorrection(e, own, account)
+                  ? BookAccount.balanceCorrections
+                  : BookAccount.notYetSorted,
+              -gap,
+            ),
           ],
         ),
       );

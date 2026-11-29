@@ -44,7 +44,11 @@ Future<void> linkAgentCash(
   final cash = await (db.select(
     db.accounts,
   )..where((a) => a.id.equals(cashId))).getSingle();
-  if (cash.openingDate.isAfter(row.occurredAt)) {
+  // Cash in hand made for an earlier withdrawal opens with it. A balance
+  // the person typed, or a drawer float, already holds what came before
+  // it: its date stays, and older cash counts before it, as nothing.
+  if (cash.openingDate.isAfter(row.occurredAt) &&
+      cash.openingBalanceMinor == 0) {
     await (db.update(db.accounts)..where((a) => a.id.equals(cashId))).write(
       AccountsCompanion(openingDate: Value(row.occurredAt)),
     );
