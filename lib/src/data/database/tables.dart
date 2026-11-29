@@ -157,6 +157,63 @@ class PayeeIdentifiers extends Table {
   ];
 }
 
+/// Two payees the person said are one person ("Same person?"): [payeeId]
+/// took in another payee, kept here as it was, or a number no payee
+/// named. Splitting them puts back what it had (`PayeeMergesRepository`).
+@DataClassName('PayeeMergeRow')
+class PayeeMerges extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The payee both are now.
+  IntColumn get payeeId =>
+      integer().references(Payees, #id, onDelete: KeyAction.cascade)();
+
+  /// The payee that joined it, whose row comes back with this id on a
+  /// split. Null when what joined was a number no payee named.
+  IntColumn get formerPayeeId => integer().nullable()();
+
+  /// The payee's name, or the one the number's messages printed.
+  TextColumn get formerName => text()();
+
+  /// The category it had: the payee's own, or the one the person chose for
+  /// the number. Not a reference: one removed since is left out on a split.
+  IntColumn get formerCategoryId => integer().nullable()();
+  TextColumn get formerLeakType => textEnum<LeakType>().nullable()();
+  BoolColumn get formerAskPurpose =>
+      boolean().withDefault(const Constant(false))();
+
+  /// [payeeId]'s category before, and the one the merge gave it: a split
+  /// puts it back unless the person has changed it since.
+  IntColumn get categoryBefore => integer().nullable()();
+  IntColumn get categoryAfter => integer().nullable()();
+  DateTimeColumn get mergedAt => dateTime()();
+}
+
+/// What one merge moved to the payee that stayed ([PayeeMergeMoveKind]), by
+/// row id, so a split moves exactly that back.
+@DataClassName('PayeeMergeMoveRow')
+class PayeeMergeMoves extends Table {
+  IntColumn get mergeId =>
+      integer().references(PayeeMerges, #id, onDelete: KeyAction.cascade)();
+  TextColumn get kind => textEnum<PayeeMergeMoveKind>()();
+  IntColumn get rowId => integer()();
+
+  @override
+  Set<Column> get primaryKey => {mergeId, kind, rowId};
+}
+
+/// Two numbers the person said are not one person ("Someone else"), so
+/// they are not asked about again. Each is `kind:value`; [a] sorts first.
+@DataClassName('PayeesApartRow')
+class PayeesApart extends Table {
+  TextColumn get a => text()();
+  TextColumn get b => text()();
+  DateTimeColumn get saidAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {a, b};
+}
+
 @DataClassName('DebtRecord')
 class Debts extends Table {
   IntColumn get id => integer().autoIncrement()();

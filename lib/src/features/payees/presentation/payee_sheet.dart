@@ -14,6 +14,7 @@ import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../theme/pesa_colors.dart';
 import 'category_picker.dart';
+import 'payee_numbers.dart';
 
 /// Names the party behind [identifier], or edits [payee] when given. The
 /// name, category and leak type apply to every past and future transaction
@@ -149,7 +150,17 @@ class _PayeeSheetState extends ConsumerState<PayeeSheet> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        // Its numbers, and "Same person?" for a namesake on another number:
+        // made one or split, the payee is not what this sheet opened with.
+        if (widget.payee case final payee?)
+          PayeeNumbersSection(
+            payeeId: payee.id,
+            onChanged: () {
+              if (mounted) Navigator.pop(context);
+            },
+          )
+        else
+          const SizedBox(height: 12),
         CategorySelectorField(
           key: const Key('payee-category'),
           label: moneyIn ?? false

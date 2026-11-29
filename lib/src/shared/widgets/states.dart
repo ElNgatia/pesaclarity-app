@@ -81,6 +81,33 @@ void showNote(BuildContext context, String text, {bool problem = false}) {
     ..showSnackBar(SnackBar(content: problem ? ProblemNote(text) : Text(text)));
 }
 
+/// [showNote] on [messenger], for a note said once the screen or sheet
+/// that asked has closed. With [action], such as Undo, it offers it for a
+/// few seconds and [onAction] runs when it is tapped.
+void showNoteOn(
+  ScaffoldMessengerState messenger,
+  String text, {
+  String? action,
+  VoidCallback? onAction,
+}) {
+  if (!messenger.mounted) return;
+  final offers = action != null && onAction != null;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: offers
+            ? const Duration(seconds: 6)
+            : const Duration(seconds: 4),
+        persist: offers ? false : null,
+        action: offers
+            ? SnackBarAction(label: action, onPressed: onAction)
+            : null,
+      ),
+    );
+}
+
 /// The words of a note about something that went wrong, such as "The goal
 /// could not be added.": in the red a screen uses for the same words
 /// ("Setup could not be finished." above its button), which reads at 4.5:1

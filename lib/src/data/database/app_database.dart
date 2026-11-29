@@ -28,6 +28,9 @@ part 'app_database.g.dart';
     Tags,
     Payees,
     PayeeIdentifiers,
+    PayeeMerges,
+    PayeeMergeMoves,
+    PayeesApart,
     Debts,
     DebtInstalments,
     Goals,
@@ -94,7 +97,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 50;
+  int get schemaVersion => 51;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -448,6 +451,19 @@ class AppDatabase extends _$AppDatabase {
       // from a similar payee the person sorted
       // (`SuggestionSource.similarPayee`), a word earlier versions cannot
       // read: the new number keeps a backup with it out of them.
+      // "Same person?": two payees made one and split again, and the
+      // pairs the person said are someone else.
+      if (from < 51) {
+        for (final TableInfo<Table, Object?> table in [
+          payeeMerges,
+          payeeMergeMoves,
+          payeesApart,
+        ]) {
+          if (!await _exists('table', table.actualTableName)) {
+            await m.createTable(table);
+          }
+        }
+      }
       // Plain English names: the seeded giving category, unless renamed.
       if (from < 17) {
         await customStatement(

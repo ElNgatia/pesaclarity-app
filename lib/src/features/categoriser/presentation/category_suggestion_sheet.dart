@@ -20,7 +20,9 @@ import '../../../theme/brand_tokens.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../lending/presentation/loan_from_transaction.dart';
+import '../../payees/application/payee_merge.dart';
 import '../../payees/presentation/category_picker.dart';
+import '../../payees/presentation/same_person_sheet.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../application/categoriser_providers.dart';
 import '../application/use_for_all.dart';
@@ -55,6 +57,12 @@ String sameNameOtherNumber(String name, PayeeIdentifier? number) =>
 
 /// Sets [entry]'s category to [categoryId], for that transaction only,
 /// then offers to use it for all of the payee's transactions.
+///
+/// Accepted from a payee of the same name on another number ([suggestion]'s
+/// [CategorySuggestion.otherNumber]), it first asks whether the two are one
+/// person ([askSamePerson]), once the sheet it was taken on has closed: if
+/// they are, they become one payee and take the category; if not, "Use for
+/// all" is offered as before.
 Future<void> confirmCategory(
   BuildContext context,
   LedgerEntry entry,
@@ -63,6 +71,7 @@ Future<void> confirmCategory(
 ) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.maybeOf(context);
+  final navigator = Navigator.maybeOf(context);
   final route = ModalRoute.of(context);
   await container
       .read(categorySuggestionsRepositoryProvider)
@@ -78,17 +87,50 @@ Future<void> confirmCategory(
   final sameParty =
       entry.payeeId != null ||
       (entry.counterpartyKind != null && entry.counterpartyValue != null);
-  if (messenger == null || payee == null || category == null || !sameParty) {
+  void useForAll() {
+    if (messenger == null || payee == null || category == null || !sameParty) {
+      return;
+    }
+    offerUseForPayee(
+      messenger,
+      category: category.name,
+      payee: payee,
+      from: route,
+      onUse: () =>
+          container.read(useForAllProvider).forPayeeOf(entry, categoryId),
+    );
+  }
+
+  final samePerson =
+      suggestion == null ||
+          suggestion.categoryId != categoryId ||
+          navigator == null
+      ? null
+      : await container
+            .read(payeeMergeActionsProvider)
+            .afterSuggestion(entry, suggestion);
+  if (samePerson == null) {
+    useForAll();
     return;
   }
-  offerUseForPayee(
-    messenger,
-    category: category.name,
-    payee: payee,
-    from: route,
-    onUse: () =>
-        container.read(useForAllProvider).forPayeeOf(entry, categoryId),
-  );
+  // From the navigator, which outlives the sheet the category was taken on.
+  _whenClosed(route, () {
+    if (navigator!.mounted) {
+      unawaited(
+        askSamePerson(navigator.context, samePerson, otherwise: useForAll),
+      );
+    }
+  });
+}
+
+/// Runs [then] once [from], a sheet, has closed, or now when [from] is a
+/// screen or already closed.
+void _whenClosed(Route<Object?>? from, VoidCallback then) {
+  if (from is PopupRoute<Object?> && from.isActive) {
+    unawaited(from.popped.then((_) => then()));
+  } else {
+    then();
+  }
 }
 
 /// How long a note with a button stays before it goes on its own.
@@ -141,11 +183,7 @@ void offerUseForPayee(
     },
   );
 
-  if (from is PopupRoute<Object?> && from.isActive) {
-    unawaited(from.popped.then((_) => offer()));
-  } else {
-    offer();
-  }
+  _whenClosed(from, offer);
 }
 
 /// What "Use for all" says it did.
