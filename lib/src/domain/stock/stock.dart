@@ -141,3 +141,22 @@ int? quantityFrom(String text) {
   final part = (match[2] ?? '').padRight(3, '0');
   return whole * milli + (part.isEmpty ? 0 : int.parse(part));
 }
+
+/// A change to an item's stock, for its history.
+class StockMove {
+  const StockMove({
+    required this.at,
+    required this.kind,
+    required this.quantityMilli,
+    required this.costMinor,
+    this.reason,
+    this.saleId,
+  });
+
+  final DateTime at;
+  final StockMoveKind kind;
+  final int quantityMilli;
+  final int costMinor;
+  final CountReason? reason;
+  final int? saleId;
+}

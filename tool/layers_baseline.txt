@@ -232,12 +232,6 @@ lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/da
 lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/repositories/money_repair.dart
 lib/src/features/spaces/presentation/restore_check_card.dart -> lib/src/data/repositories/restore_check.dart
 lib/src/features/spaces/presentation/spaces_sheet.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/stock/presentation/count_stock_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/stock/presentation/count_stock_screen.dart -> lib/src/data/repositories/stock_repository.dart
-lib/src/features/stock/presentation/item_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/stock/presentation/item_screen.dart -> lib/src/data/repositories/stock_repository.dart
-lib/src/features/stock/presentation/item_sheet.dart -> lib/src/data/database/app_database.dart
-lib/src/features/stock/presentation/item_sheet.dart -> lib/src/data/repositories/stock_repository.dart
 lib/src/features/stock/presentation/stock_screen.dart -> lib/src/data/database/app_database.dart
 lib/src/features/tabs/presentation/tab_screens.dart -> lib/src/data/repositories/stock_repository.dart
 lib/src/features/tabs/presentation/tab_screens.dart -> lib/src/data/repositories/tabs_repository.dart
