@@ -26,7 +26,7 @@ import '../../../domain/spaces/space.dart';
 import '../../../domain/subscriptions/subscriptions.dart';
 import '../../../domain/tax/tax_estimate.dart';
 import '../../../domain/time/calendar.dart';
-import '../../../shared/format/date_labels.dart';
+import '../../../domain/time/date_formats.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../home/application/safe_to_spend_provider.dart';
 import '../../settings/application/week_start_provider.dart';

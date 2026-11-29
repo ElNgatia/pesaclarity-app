@@ -8,8 +8,8 @@ import '../../../core/money/money_format.dart';
 import '../../../domain/documents/receipt.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/time/calendar.dart';
+import '../../../domain/time/date_formats.dart' show formatTime;
 import '../../../domain/time/date_labels.dart';
-import '../../../shared/format/date_labels.dart' show formatTime;
 import '../../../theme/pdf_palette.dart';
 
 /// The receipt's date and time as it prints: `5 Nov 2026 · 14:41`.

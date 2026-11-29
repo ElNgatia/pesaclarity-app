@@ -3,10 +3,10 @@ import '../../../core/money/money_format.dart';
 import '../../../domain/documents/receipt.dart';
 import '../../../domain/printing/slip.dart';
 import '../../../domain/printing/slips.dart';
+import '../../../domain/sales/payment_labels.dart';
 import '../../../domain/time/calendar.dart';
+import '../../../domain/time/date_formats.dart' show formatTime;
 import '../../../domain/time/date_labels.dart';
-import '../../../shared/format/date_labels.dart' show formatTime;
-import '../../sales/presentation/pay_sheet.dart' show methodLabel;
 
 String _plain(int minor) => formatMoney(Money(minor), withCurrency: false);
 

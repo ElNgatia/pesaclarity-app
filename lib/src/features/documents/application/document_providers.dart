@@ -12,10 +12,10 @@ import '../../../data/repositories/documents_repository.dart';
 import '../../../domain/documents/document_settings.dart';
 import '../../../domain/documents/receipt.dart';
 import '../../../domain/people/reminder_text.dart';
+import '../../../domain/sales/payment_labels.dart';
 import '../../insights/application/report_sharer.dart';
 import '../../lending/data/reminder_sharer.dart';
 import '../../reminders/application/business_reminders.dart';
-import '../../sales/presentation/pay_sheet.dart';
 import '../../spaces/application/spaces_providers.dart';
 import 'receipt_pdf.dart';
 
