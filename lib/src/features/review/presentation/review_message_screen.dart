@@ -14,6 +14,7 @@ import '../../../shared/format/date_labels.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/wrapping_title.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../accounts/domain/institution.dart';
@@ -47,6 +48,9 @@ Account likelyOtherAccount(List<Account> others, String body) {
 
 /// Below this, a suggested field is marked for checking.
 const _sureEnough = 0.7;
+
+/// The screen's title.
+const _title = 'Check this message';
 
 /// The colour that marks [field] in the message and in its row, from the
 /// app's palette.
@@ -181,7 +185,10 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
     final reading = ref.watch(reviewReadingProvider(widget.itemId));
     if (item == null || reading == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Check this message')),
+        appBar: AppBar(
+          toolbarHeight: WrappingTitle.barHeight(context, _title),
+          title: const WrappingTitle(_title),
+        ),
         body: const LoadingView(),
       );
     }
@@ -191,7 +198,10 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
         .where((i) => i.id == item.institutionId)
         .firstOrNull;
     return Scaffold(
-      appBar: AppBar(title: const Text('Check this message')),
+      appBar: AppBar(
+        toolbarHeight: WrappingTitle.barHeight(context, _title),
+        title: const WrappingTitle(_title),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),

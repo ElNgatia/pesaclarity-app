@@ -18,6 +18,7 @@ import '../../../shared/format/date_labels.dart';
 import '../../../shared/format/ledger_labels.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/app_sheet.dart';
+import '../../../shared/widgets/beside_or_under.dart';
 import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/sections.dart';
@@ -239,24 +240,28 @@ class _Body extends ConsumerWidget {
                 for (final a in right)
                   ListTile(
                     leading: AccountLetter(a.account.name),
-                    title: Text(
-                      a.account.name,
-                      style: theme.textTheme.titleMedium,
+                    // The amount moves under the name at larger text, so
+                    // the line under it keeps its words whole.
+                    title: BesideOrUnder(
+                      gap: 12,
+                      lead: Text(
+                        a.account.name,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      end: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            shownMoney(context, a.heldMinor),
+                            style: AppTypography.rowAmount(
+                              theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          const Tag(BalanceText.matches, tone: Tone.success),
+                        ],
+                      ),
                     ),
                     subtitle: const Text(BalanceText.everyMessageAgrees),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          shownMoney(context, a.heldMinor),
-                          style: AppTypography.rowAmount(
-                            theme.colorScheme.onSurface,
-                          ),
-                        ),
-                        const Tag(BalanceText.matches, tone: Tone.success),
-                      ],
-                    ),
                   ),
               ],
             ),

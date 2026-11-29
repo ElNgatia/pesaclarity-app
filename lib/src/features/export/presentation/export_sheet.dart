@@ -17,14 +17,42 @@ class ExportButton extends ConsumerWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
-    padding: const EdgeInsets.only(right: 12),
-    child: OutlinedButton.icon(
-      onPressed: () => showExportSheet(context, scope()),
-      icon: const Icon(Icons.file_download_outlined, size: 20),
-      label: Text(label),
-    ),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    void open() => showExportSheet(context, scope());
+    // At larger text on a narrow phone, [label] would leave the screen's
+    // title no room: the icon alone, named for screen readers.
+    if (_width(context) > MediaQuery.sizeOf(context).width * 0.4) {
+      return IconButton(
+        tooltip: label,
+        onPressed: open,
+        icon: const Icon(Icons.file_download_outlined),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: OutlinedButton.icon(
+        onPressed: open,
+        icon: const Icon(Icons.file_download_outlined, size: 20),
+        label: Text(label),
+      ),
+    );
+  }
+
+  /// How wide the button with [label] is: the label at the phone's text
+  /// size, the icon, and the button's padding and margin.
+  double _width(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: Theme.of(context).textTheme.labelLarge,
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width + 16 + 20 + 8 + 24 + 12;
+  }
 }
 
 /// Asks which format, then builds the export for [scope] and shares it.

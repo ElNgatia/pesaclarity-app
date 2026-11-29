@@ -474,19 +474,22 @@ class _HealthCard extends ConsumerWidget {
             ),
             for (final pillar in HealthPillar.values) ...[
               const SizedBox(height: 6),
-              InkWell(
-                key: Key('pillar-${pillar.name}'),
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => showHealthPillar(context, index, pillar),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: _BarRow(
-                    label: pillar.label,
-                    value: '${pillarPoints(index, pillar)} of 25',
-                    fraction: index.pillarCentipoints(pillar) / 2500,
-                    color: pillar == index.weakestPillar
-                        ? colors.link
-                        : colors.textMuted,
+              // One button, named by its row, for screen readers.
+              MergeSemantics(
+                child: InkWell(
+                  key: Key('pillar-${pillar.name}'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => showHealthPillar(context, index, pillar),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: _BarRow(
+                      label: pillar.label,
+                      value: '${pillarPoints(index, pillar)} of 25',
+                      fraction: index.pillarCentipoints(pillar) / 2500,
+                      color: pillar == index.weakestPillar
+                          ? colors.link
+                          : colors.textMuted,
+                    ),
                   ),
                 ),
               ),
