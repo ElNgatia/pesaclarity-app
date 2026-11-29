@@ -93,6 +93,7 @@ class GroupSyncSettings {
     this.lastSyncAt,
     this.problem,
     this.readOnly = false,
+    this.missed = false,
   });
 
   /// The owner: their switch. A member: whether the owner's space was on
@@ -108,6 +109,10 @@ class GroupSyncSettings {
   /// The owner's Premium has ended: changes come in, none go out.
   final bool readOnly;
 
+  /// The server dropped updates for this member before this phone pulled
+  /// them (decision 0038). Kept until the person says they have seen it.
+  final bool missed;
+
   static const key = 'group_sync';
 
   static Future<GroupSyncSettings> read(AppSettingsRepository s) async {
@@ -118,6 +123,7 @@ class GroupSyncSettings {
       lastSyncAt: j['lastSyncAt'] is int ? j['lastSyncAt']! as int : null,
       problem: j['problem'] is String ? j['problem']! as String : null,
       readOnly: j['readOnly'] == true,
+      missed: j['missed'] == true,
     );
   }
 
@@ -126,6 +132,7 @@ class GroupSyncSettings {
     'lastSyncAt': ?lastSyncAt,
     'problem': ?problem,
     'readOnly': readOnly,
+    'missed': missed,
   });
 
   GroupSyncSettings copyWith({
@@ -134,10 +141,12 @@ class GroupSyncSettings {
     String? problem,
     bool clearProblem = false,
     bool? readOnly,
+    bool? missed,
   }) => GroupSyncSettings(
     on: on ?? this.on,
     lastSyncAt: lastSyncAt ?? this.lastSyncAt,
     problem: clearProblem ? null : (problem ?? this.problem),
     readOnly: readOnly ?? this.readOnly,
+    missed: missed ?? this.missed,
   );
 }

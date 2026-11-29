@@ -68,6 +68,7 @@ class SyncResult {
     required this.received,
     this.readOnly = false,
     this.waiting = 0,
+    this.missed = false,
     this.failure,
   });
 
@@ -76,6 +77,10 @@ class SyncResult {
 
   /// The owner's licence has run out: updates came in, none went out.
   final bool readOnly;
+
+  /// The server dropped updates for this member that this phone never
+  /// pulled ([SyncPull.missed]).
+  final bool missed;
 
   /// Files kept because they cannot be opened yet.
   final int waiting;
@@ -102,6 +107,7 @@ class _Run {
   int received = 0;
   int waiting = 0;
   bool readOnly = false;
+  bool missed = false;
   Object? failure;
 
   /// Notes [e], and says whether to stop: nothing else would get through
@@ -122,6 +128,7 @@ class _Run {
     received: received,
     readOnly: readOnly,
     waiting: waiting,
+    missed: missed,
     failure: failure,
   );
 }
@@ -273,6 +280,7 @@ class GroupSync {
     for (;;) {
       final pull = await _client.pull(cursor);
       run.readOnly = run.readOnly || pull.readOnly;
+      run.missed = run.missed || pull.missed;
       var keptMore = false;
       for (final b in pull.batches) {
         final List<int> file;
@@ -388,6 +396,12 @@ class GroupSync {
       } on GroupSyncException catch (e) {
         if (e.readOnly) {
           run.readOnly = true;
+          return;
+        }
+        // The space is full on the server: nothing more goes until the
+        // others have pulled what waits for them.
+        if (e.storageFull) {
+          run.failed(e);
           return;
         }
         // The server does not know them yet, or no longer does. Their

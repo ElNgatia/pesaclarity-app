@@ -30,6 +30,18 @@ String syncedAgo(DateTime at, DateTime now) {
 
 String _changes(int n, String tail) => '$n change${n == 1 ? '' : 's'} $tail';
 
+/// What the card says once the server dropped updates this phone never
+/// pulled (decision 0038). A member asks the owner, who can send them
+/// everything again from their row in the members.
+String syncMissedNote(GroupSyncView v) {
+  const dropped =
+      'Some updates waited on the server too long while this phone was '
+      'away, and were dropped.';
+  if (v.owner) return '$dropped Changes the others made then may be missing.';
+  return "$dropped Ask ${v.ownerName ?? 'the owner'} to send you everything "
+      'again.';
+}
+
 /// Why sync stopped, in plain words.
 String syncProblemReason(String? code) => switch (code) {
   'unauthorized' ||
@@ -41,6 +53,13 @@ String syncProblemReason(String? code) => switch (code) {
   'too_large' => 'an update was too big to send',
   'space_full' => 'the space has as many members as it can hold',
   'not_found' => 'the server no longer has this space',
+  'too_many_spaces' =>
+    'your Premium already syncs as many spaces as it can. Turn sync off in '
+        'one you no longer use',
+  'storage_full' =>
+    'the server holds as much as it can for this space until everyone has '
+        'synced',
+  'busy' => 'the server is busy',
   final c? when c.startsWith('licence') => 'Premium could not be checked',
   final c? when c.startsWith('http_5') || c == 'server_error' =>
     'the server had a problem',
@@ -119,6 +138,25 @@ class GroupSyncCard extends ConsumerWidget {
               ),
           ],
         ),
+        if (view.missed) ...[
+          const SizedBox(height: 8),
+          Text(
+            syncMissedNote(view),
+            key: const Key('sync-missed-note'),
+            style: theme.textTheme.bodyMedium!.copyWith(
+              color: colors.textMuted,
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              key: const Key('sync-missed-ok'),
+              onPressed: () =>
+                  ref.read(groupSyncProvider.notifier).dismissMissed(),
+              child: const Text('OK'),
+            ),
+          ),
+        ],
         if (view.phase == GroupSyncPhase.receivingOnly) ...[
           const SizedBox(height: 8),
           Text(
@@ -150,10 +188,10 @@ class GroupSyncCard extends ConsumerWidget {
       GroupSyncPhase.syncing => 'Syncing…',
       GroupSyncPhase.upToDate =>
         ago == null ? 'Up to date' : 'Up to date · $ago',
-      GroupSyncPhase.offline =>
-        v.toSend == 0
-            ? 'Waiting for a connection'
-            : 'Waiting for a connection · ${_changes(v.toSend, 'to send')}',
+      GroupSyncPhase.offline => [
+        v.problem == 'busy' ? 'The server is busy' : 'Waiting for a connection',
+        if (v.toSend > 0) _changes(v.toSend, 'to send'),
+      ].join(' · '),
       GroupSyncPhase.receivingOnly =>
         v.toSend == 0
             ? 'Receiving only'
@@ -180,6 +218,15 @@ class GroupSyncCard extends ConsumerWidget {
               for (final m in o?.others ?? const <ShareMember>[])
                 m.name.split(' ').first,
             ],
+          ),
+        );
+      case TurnOnResult.tooManySpaces:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Your Premium already syncs as many spaces as it can. Turn '
+              'sync off in one you no longer use.',
+            ),
           ),
         );
       case TurnOnResult.failed:

@@ -792,6 +792,14 @@ class ShareRepository {
     );
   }
 
+  /// The next file to [memberId] holds everything again, as for a new
+  /// member: for when updates to them were lost on the way (the sync
+  /// server dropped them, decision 0038). What they have already changes
+  /// nothing when they open it.
+  Future<void> sendEverythingAgain(String memberId) =>
+      (_db.update(_db.sharePeers)..where((p) => p.memberId.equals(memberId)))
+          .write(const SharePeersCompanion(sentUpTo: Value(0)));
+
   /// After [out] went: the next file to them starts after it.
   Future<void> markSent(OutgoingShare out) => _db
       .into(_db.sharePeers)

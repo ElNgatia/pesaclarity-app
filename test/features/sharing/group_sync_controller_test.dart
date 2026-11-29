@@ -38,6 +38,9 @@ class ScriptedServer {
   bool spaceExists = false;
   bool readOnly = false;
 
+  /// Whether pulls say the server dropped updates for this phone.
+  bool missed = false;
+
   /// Errors to answer pulls with, in turn, before answering normally.
   final pullErrors = <Object>[];
 
@@ -81,6 +84,7 @@ class ScriptedServer {
         'next': since + 5,
         'more': false,
         'readOnly': readOnly,
+        'missed': missed,
       });
     }
     return _err(404, 'not_found');
@@ -360,6 +364,121 @@ void main() {
     final view = await c.read(groupSyncProvider.future);
     expect(view.phase, GroupSyncPhase.offline);
     expect(server.pullErrors, isEmpty);
+  });
+
+  group('quotas on the server (decision 0038)', () {
+    test(
+      'too many spaces on turning on: still off, as without Premium',
+      () async {
+        final (me, _) = await _space();
+        final server = ScriptedServer()..refuse = (409, 'too_many_spaces');
+        final c = _container(me, server.client);
+        await c.read(groupSyncProvider.future);
+        expect(
+          await c.read(groupSyncProvider.notifier).turnOn(),
+          TurnOnResult.tooManySpaces,
+        );
+        expect(server.calls, ['POST ']);
+        expect(
+          (await c.read(groupSyncProvider.future)).phase,
+          GroupSyncPhase.off,
+        );
+        final saved = await GroupSyncSettings.read(
+          DriftAppSettingsRepository(me.db),
+        );
+        expect((saved.on, saved.problem), (false, null));
+      },
+    );
+
+    test('a busy server is waited for, not an error', () async {
+      final (me, _) = await _space();
+      final server = ScriptedServer();
+      final c = _container(me, server.client);
+      await c.read(groupSyncProvider.notifier).turnOn();
+      server
+        ..calls.clear()
+        ..refuse = (503, 'busy');
+      await c.read(groupSyncProvider.notifier).sync();
+      final view = await c.read(groupSyncProvider.future);
+      expect((view.phase, view.problem), (GroupSyncPhase.offline, 'busy'));
+      // Tried again, as for any passing problem.
+      expect(server.calls.where((c) => c == 'GET batches'), hasLength(4));
+    });
+
+    test('a full space is a problem said plainly; pulling went on', () async {
+      final (me, _) = await _space();
+      final server = ScriptedServer();
+      final c = _container(me, server.client);
+      await c.read(groupSyncProvider.notifier).turnOn();
+      await me.spend(await me.account('Cash box'), 'Rent', 25000);
+      server
+        ..calls.clear()
+        ..pushErrors.add((409, 'storage_full'));
+      await c.read(groupSyncProvider.notifier).sync();
+      final view = await c.read(groupSyncProvider.future);
+      expect(
+        (view.phase, view.problem),
+        (GroupSyncPhase.error, 'storage_full'),
+      );
+      expect(server.calls, containsAllInOrder(['GET batches', 'POST batches']));
+      expect(view.toSend, greaterThan(0));
+    });
+
+    test('dropped updates are said until the person has seen it', () async {
+      final (me, jane) = await _space();
+      final server = ScriptedServer();
+      await _container(
+        me,
+        server.client,
+      ).read(groupSyncProvider.notifier).turnOn();
+      final janes = _container(jane, server.client);
+      server.missed = true;
+      await janes.read(groupSyncProvider.notifier).sync();
+      var view = await janes.read(groupSyncProvider.future);
+      expect((view.phase, view.missed), (GroupSyncPhase.upToDate, true));
+
+      // The server says it once; the phone keeps it.
+      server.missed = false;
+      await janes.read(groupSyncProvider.notifier).sync();
+      expect((await janes.read(groupSyncProvider.future)).missed, isTrue);
+
+      await janes.read(groupSyncProvider.notifier).dismissMissed();
+      expect((await janes.read(groupSyncProvider.future)).missed, isFalse);
+      view = await _container(
+        jane,
+        server.client,
+      ).read(groupSyncProvider.future);
+      expect(view.missed, isFalse);
+    });
+
+    test(
+      'sending a member everything again sends the whole space now',
+      () async {
+        final (me, jane) = await _space();
+        final server = ScriptedServer();
+        final c = _container(me, server.client);
+        await c.read(groupSyncProvider.notifier).turnOn();
+        await me.spend(await me.account('Cash box'), 'Rent', 25000);
+        await c.read(groupSyncProvider.notifier).sync();
+        final janeId = (await me.repo.members()).values
+            .firstWhere((m) => m.name == 'Jane Wairimu')
+            .id;
+        Future<int> sentUpTo() async => (await me.repo.peers())
+            .firstWhere((p) => p.memberId == janeId)
+            .sentUpTo;
+        final sent = await sentUpTo();
+        expect(sent, greaterThan(0));
+        // Nothing new: the next sync sends nothing.
+        server.calls.clear();
+        await c.read(groupSyncProvider.notifier).sync();
+        expect(server.calls, isNot(contains('POST batches')));
+
+        await c.read(groupSyncProvider.notifier).sendEverythingAgain(janeId);
+        await c.read(groupSyncProvider.notifier).sync();
+        expect(server.calls.where((c) => c == 'POST batches'), hasLength(1));
+        expect(await sentUpTo(), sent);
+      },
+    );
   });
 
   test('a refusal is a problem with its reason, not retried', () async {

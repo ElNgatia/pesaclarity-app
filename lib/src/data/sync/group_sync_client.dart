@@ -23,6 +23,10 @@ class GroupSyncException implements Exception {
 
   /// The owner's licence has run out: pulling still works, sending does not.
   bool get readOnly => code == 'read_only';
+
+  /// The space stores as much as the server keeps for it (decision 0038):
+  /// pulling still works, and sending waits until the others catch up.
+  bool get storageFull => code == 'storage_full';
   bool get licenceProblem => status == 402 || code.startsWith('licence_');
   bool get removed => code == 'not_member';
 
@@ -83,12 +87,18 @@ class SyncPull {
     this.next, {
     this.more = false,
     this.readOnly = false,
+    this.missed = false,
   });
 
   final List<SyncedBatch> batches;
   final int next;
   final bool more;
   final bool readOnly;
+
+  /// The server dropped updates for this member before this phone pulled
+  /// them: it was away too long (decision 0038). They will not come; the
+  /// owner has to send everything again.
+  final bool missed;
 }
 
 /// Talks to the sync server for one shared space. Each request is signed
@@ -251,6 +261,7 @@ class GroupSyncClient {
       r['next'] as int? ?? since,
       more: r['more'] == true,
       readOnly: r['readOnly'] == true,
+      missed: r['missed'] == true,
     );
   }
 

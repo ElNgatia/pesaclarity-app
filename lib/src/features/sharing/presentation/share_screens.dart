@@ -494,6 +494,7 @@ class _RoleSheetState extends ConsumerState<RoleSheet> {
   Widget build(BuildContext context) {
     final space = ref.watch(activeSpaceProvider);
     final overview = ref.watch(shareOverviewProvider).value;
+    final syncOn = ref.watch(groupSyncProvider).value?.on ?? false;
     final error = Theme.of(context).colorScheme.error;
     final chama = space.kind == SpaceKind.savingsGroup;
     return SheetBody(
@@ -539,6 +540,23 @@ class _RoleSheetState extends ConsumerState<RoleSheet> {
           'opened.',
           style: _muted(context),
         ),
+        if (syncOn) ...[
+          const SizedBox(height: 12),
+          GroupedSection(
+            children: [
+              ListTile(
+                key: const Key('share-send-everything'),
+                title: const Text('Send everything again'),
+                subtitle: Text(
+                  "If ${_firstName(widget.member)}'s phone missed updates, "
+                  'sync sends the whole space again',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _sendEverything,
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         FilledButton(
           key: const Key('share-role-save'),
@@ -565,6 +583,23 @@ class _RoleSheetState extends ConsumerState<RoleSheet> {
       ],
     );
   }
+
+  Future<void> _sendEverything() async {
+    final messenger = ScaffoldMessenger.of(context);
+    await ref
+        .read(groupSyncProvider.notifier)
+        .sendEverythingAgain(widget.member.id);
+    if (mounted) Navigator.pop(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Everything goes to ${_firstName(widget.member)} at the next sync.',
+        ),
+      ),
+    );
+  }
+
+  static String _firstName(ShareMember m) => m.name.split(' ').first;
 
   Future<void> _remove() async {
     final name = widget.member.name;

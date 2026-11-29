@@ -142,6 +142,7 @@ class GroupSyncView {
     this.lastSyncAt,
     this.toSend = 0,
     this.problem,
+    this.missed = false,
   });
 
   static const hidden = GroupSyncView(phase: GroupSyncPhase.hidden);
@@ -157,6 +158,10 @@ class GroupSyncView {
   final int toSend;
   final String? problem;
 
+  /// The server dropped updates for this phone while it was away (decision
+  /// 0038), until the person says they have seen it.
+  final bool missed;
+
   bool get on => switch (phase) {
     GroupSyncPhase.hidden ||
     GroupSyncPhase.off ||
@@ -165,7 +170,16 @@ class GroupSyncView {
   };
 }
 
-enum TurnOnResult { on, needsPremium, failed }
+enum TurnOnResult {
+  on,
+  needsPremium,
+
+  /// The owner's Premium syncs as many spaces as the server allows
+  /// (`too_many_spaces`, decision 0038): sync stays off, as without
+  /// Premium.
+  tooManySpaces,
+  failed,
+}
 
 /// Problems that pass by themselves: tried again with backoff. The server
 /// out of reach is one, as everywhere in the app (a certificate the pinned
@@ -177,7 +191,7 @@ bool _passing(Object e) =>
         (e.status >= 500 || e.status == 408 || e.code == 'rate_limited'));
 
 /// The problems shown as waiting for a connection, not as an error.
-const _waitingCodes = {'offline', 'rate_limited', 'too_slow'};
+const _waitingCodes = {'offline', 'rate_limited', 'too_slow', 'busy'};
 
 String _codeOf(Object e) => switch (e) {
   GroupSyncException(:final code) => code,
@@ -245,6 +259,7 @@ class GroupSyncController extends AsyncNotifier<GroupSyncView> {
       lastSyncAt: last,
       toSend: toSend,
       problem: settings.problem,
+      missed: settings.missed,
     );
   }
 
@@ -289,6 +304,7 @@ class GroupSyncController extends AsyncNotifier<GroupSyncView> {
       await client.createSpace(licence.token!);
     } on GroupSyncException catch (e) {
       if (e.licenceProblem) return TurnOnResult.needsPremium;
+      if (e.code == 'too_many_spaces') return TurnOnResult.tooManySpaces;
       if (e.code != 'exists') {
         await settings.copyWith(on: true, problem: e.code).write(_settings);
         await _refresh();
@@ -329,6 +345,21 @@ class GroupSyncController extends AsyncNotifier<GroupSyncView> {
     await _refresh();
   }
 
+  /// The person has read that updates were dropped ([GroupSyncView.missed]).
+  Future<void> dismissMissed() async {
+    final settings = await GroupSyncSettings.read(_settings);
+    await settings.copyWith(missed: false).write(_settings);
+    await _refresh();
+  }
+
+  /// Owner: sends [memberId] everything in the space again, at once, for
+  /// when the server dropped updates their phone never pulled.
+  Future<void> sendEverythingAgain(String memberId) async {
+    await _repo!.sendEverythingAgain(memberId);
+    await _refresh();
+    unawaited(sync());
+  }
+
   /// Syncs now (on open, on resume, on pull-to-refresh), trying again with
   /// backoff when the connection or server is briefly away.
   Future<void> sync() {
@@ -367,6 +398,7 @@ class GroupSyncController extends AsyncNotifier<GroupSyncView> {
           );
           // What came in shows, whatever became of the rest.
           if (r.received > 0) ref.invalidate(shareOverviewProvider);
+          if (r.missed) settings = settings.copyWith(missed: true);
           final failed = r.failure;
           if (failed == null) {
             settings = settings.copyWith(

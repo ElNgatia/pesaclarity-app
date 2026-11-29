@@ -24,6 +24,19 @@ class FixedGroupSync extends GroupSyncController {
 
   @override
   Future<void> turnOff() async {}
+
+  /// The members sent everything again, in order.
+  final resentTo = <String>[];
+
+  /// How often the person said they had seen that updates were dropped.
+  int dismissals = 0;
+
+  @override
+  Future<void> sendEverythingAgain(String memberId) async =>
+      resentTo.add(memberId);
+
+  @override
+  Future<void> dismissMissed() async => dismissals++;
 }
 
 /// The build's sync switch on, showing [sync].
