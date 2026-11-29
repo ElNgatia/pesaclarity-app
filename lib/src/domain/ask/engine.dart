@@ -716,17 +716,24 @@ class AskEngine {
                 if (_startsWithDigit(date)) 'date',
               },
             ),
-      headline: _headline(q.context, period, q.today, flow),
+      // The figure is that one payment, not the period's total.
+      headline: _headline(
+        q.context,
+        period,
+        q.today,
+        flow,
+        lead: flow == _Flow.received ? 'Biggest money in' : 'Biggest payment',
+      ),
       figure: top.amountMinor,
       rows: [
-        for (final e in entries.skip(1).take(askRowsShown))
+        for (final e in entries.take(askRowsShown))
           AskRow(
             _payeeName(e),
             detail: _day(e.date, q.today),
             amountMinor: e.amountMinor,
           ),
       ],
-      totalRows: entries.length - 1,
+      totalRows: entries.length,
       link: AskLink.activity,
       suggestions: _followUps(q, period),
     );
@@ -1652,13 +1659,18 @@ class AskEngine {
     ];
   }
 
+  /// "Food · November 2026", or "Spending · November 2026" when nothing is
+  /// named; [lead], such as "Biggest payment", goes first in place of
+  /// "Spending".
   String _headline(
     AskContext context,
     AskPeriod period,
     CalendarDate today,
-    _Flow flow,
-  ) {
+    _Flow flow, {
+    String? lead,
+  }) {
     final parts = [
+      ?lead,
       for (final kind in [SlotKind.category, SlotKind.payee, SlotKind.account])
         ?context.entities[kind]?.name,
     ];

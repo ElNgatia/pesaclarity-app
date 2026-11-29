@@ -138,7 +138,9 @@ class _AskScreenState extends ConsumerState<AskScreen> {
       AskLink.stock => AppRoutes.stock,
       null => null,
     };
-    if (route != null) this.context.push(route);
+    // Ask sits outside the tabs, so its links go to the tab rather than
+    // open another copy of it on top.
+    if (route != null) this.context.go(route);
   }
 
   @override
