@@ -20,9 +20,14 @@ abstract interface class AuthApi {
     required String deviceName,
   });
 
-  /// `POST /v1/auth/refresh`: rotates [refreshToken]. The old one stops
-  /// working, and using it again signs the device out.
-  Future<TokenPair> refresh(String refreshToken);
+  /// `POST /v1/auth/refresh`: rotates [refreshToken] to [nextRefreshToken],
+  /// a token made on this phone (`newRefreshToken`), or to one the server
+  /// makes when it is null or the server does not take it; the answer says
+  /// which. The old one stops working, and using it again signs the device
+  /// out, except that the same two tokens sent again get the same answer
+  /// while the next one is unused, a few times within a week: that is how a
+  /// renewal whose answer was lost is asked again.
+  Future<TokenPair> refresh(String refreshToken, {String? nextRefreshToken});
 
   /// `POST /v1/auth/sign-out`: signs this device out.
   Future<void> signOut(String accessToken);
@@ -72,7 +77,10 @@ class UnconfiguredAuthApi implements AuthApi {
   }) async => _fail();
 
   @override
-  Future<TokenPair> refresh(String refreshToken) async => _fail();
+  Future<TokenPair> refresh(
+    String refreshToken, {
+    String? nextRefreshToken,
+  }) async => _fail();
 
   @override
   Future<void> signOut(String accessToken) async => _fail();

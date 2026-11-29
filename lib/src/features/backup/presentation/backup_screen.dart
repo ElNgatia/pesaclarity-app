@@ -50,6 +50,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (!await _ensureSetUp(settings)) return;
     final active = _controller.activeLocations(
       await ref.read(backupControllerProvider.future),
+      asked: true,
     );
     if (active.isEmpty) {
       _tell('Turn on a place to back up to, or use Share a copy.');
@@ -261,7 +262,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     BackupLocationId id,
     String title,
   ) async {
-    final location = _controller.locationFor(id, settings);
+    final location = _controller.locationFor(id, settings, asked: true);
     if (location == null) return;
     if (id == BackupLocationId.drive) {
       final auth = ref.read(driveAuthProvider);

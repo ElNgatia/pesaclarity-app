@@ -397,7 +397,10 @@ class SpaceManager {
     if (deleteOnline) {
       final backups = _ref.read(backupControllerProvider.notifier);
       for (final space in await _ref.read(spacesProvider.future)) {
-        if ((await backups.deleteOnlineBackups(space.id)).isNotEmpty) {
+        if ((await backups.deleteOnlineBackups(
+          space.id,
+          asked: true,
+        )).isNotEmpty) {
           onlineCopiesLeft = true;
         }
       }

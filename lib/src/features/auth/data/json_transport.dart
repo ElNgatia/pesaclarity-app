@@ -23,12 +23,15 @@ class JsonResponse {
 /// (such as [SocketException], [TimeoutException] or [TlsException]) when
 /// the server cannot be reached.
 abstract interface class JsonTransport {
+  /// Sends one request. [timeout], when given, is how long to wait for each
+  /// step of this one instead of the transport's own.
   Future<JsonResponse> send(
     String method,
     Uri url, {
     Object? body,
     String? bearer,
     Map<String, String> headers = const {},
+    Duration? timeout,
   });
 }
 
@@ -50,8 +53,10 @@ class IoJsonTransport implements JsonTransport {
     Object? body,
     String? bearer,
     Map<String, String> headers = const {},
+    Duration? timeout,
   }) async {
-    final request = await _client.openUrl(method, url).timeout(timeout);
+    final wait = timeout ?? this.timeout;
+    final request = await _client.openUrl(method, url).timeout(wait);
     request.followRedirects = false;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
     if (bearer != null) {
@@ -62,8 +67,8 @@ class IoJsonTransport implements JsonTransport {
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
     }
-    final response = await request.close().timeout(timeout);
-    final text = await response.transform(utf8.decoder).join().timeout(timeout);
+    final response = await request.close().timeout(wait);
+    final text = await response.transform(utf8.decoder).join().timeout(wait);
     Object? decoded;
     if (text.isNotEmpty) {
       try {

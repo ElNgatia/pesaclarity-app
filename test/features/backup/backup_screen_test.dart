@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/config/flavor.dart';
 import 'package:pesaclarity/src/core/backup/backup.dart';
 import 'package:pesaclarity/src/core/time/clock.dart';
+import 'package:pesaclarity/src/features/auth/application/auth_controller.dart';
+import 'package:pesaclarity/src/features/auth/data/session_store.dart';
 import 'package:pesaclarity/src/features/auth/domain/auth_models.dart';
 import 'package:pesaclarity/src/features/backup/application/backup_providers.dart';
 import 'package:pesaclarity/src/features/backup/application/backup_service.dart';
@@ -23,9 +26,13 @@ import 'package:pesaclarity/src/features/profile/presentation/profile_screen.dar
 import 'package:pesaclarity/src/routing/app_routes.dart';
 import 'package:pesaclarity/src/theme/app_theme.dart';
 
+import '../../helpers/fake_auth.dart';
 import 'backup_fakes.dart';
 
 final _now = DateTime(2026, 10, 26, 18);
+
+/// Before the vault's backup in the tests, which deleting it then covers.
+final _deleteAskedAt = DateTime(2026, 10, 26, 18, 30);
 
 Future<R> _inline<R>(FutureOr<R> Function() work) async => work();
 
@@ -39,11 +46,14 @@ class _Harness {
   final data = FakeLocalDataStore(List.generate(2000, (i) => i % 100));
   late final Directory work = Directory.systemTemp.createTempSync('ui');
 
+  /// The phone's clock.
+  DateTime now = _now;
+
   BackupSettingsRepository get repo => BackupSettingsRepository(store);
 
   List<Override> overrides(AppFlavor flavor) => [
     appFlavorProvider.overrideWithValue(flavor),
-    clockProvider.overrideWithValue(() => _now),
+    clockProvider.overrideWithValue(() => now),
     backupKeyValueStoreProvider.overrideWithValue(store),
     documentStorageProvider.overrideWithValue(documents),
     fileSharerProvider.overrideWithValue(sharer),
@@ -286,7 +296,8 @@ void main() {
       ),
       vaultTokenSourceProvider.overrideWithValue(
         SessionVaultTokenSource(
-          () => Future.error(const AuthFailure(AuthFailureKind.network)),
+          ({required asked}) =>
+              Future.error(const AuthFailure(AuthFailureKind.network)),
         ),
       ),
       vaultHttpClientProvider.overrideWithValue(
@@ -360,7 +371,7 @@ void main() {
           ),
           vaultTokenSourceProvider.overrideWithValue(
             SessionVaultTokenSource(
-              () async => online
+              ({required asked}) async => online
                   ? 'token'
                   : throw const AuthFailure(AuthFailureKind.network),
             ),
@@ -393,6 +404,178 @@ void main() {
 
       await backups.catchUp();
       expect(uploads, hasLength(1), reason: 'nothing more is owed');
+    });
+  });
+
+  // The vault takes its token from the sign-in, which on its own waits 15
+  // minutes after a renewal that got no answer, so that lost answers in a
+  // row do not use up the server's repeats. What the person starts asks
+  // the server at once all the same; what the app does by itself waits.
+  group('the vault soon after a renewal that got no answer', () {
+    late _Harness h;
+    late LossyAuthApi server;
+    late List<String> requests;
+
+    setUp(() {
+      h = _Harness();
+      server = LossyAuthApi(clock: () => h.now)
+        ..knowSession('refresh-made-up-0001', 'device-test-1');
+      requests = [];
+    });
+
+    List<Override> vault() => [
+      authApiProvider.overrideWithValue(server),
+      sessionStoreProvider.overrideWithValue(
+        InMemorySessionStore(
+          const StoredSession(
+            refreshToken: 'refresh-made-up-0001',
+            nextRefreshToken: 'next-made-up-token-0001-aaaaaaaaaaaaaaaaaaA',
+            accountId: 'account-test-1',
+            deviceId: 'device-test-1',
+          ),
+        ),
+      ),
+      deviceNameSourceProvider.overrideWithValue(const FakeDeviceNameSource()),
+      vaultBaseUrlProvider.overrideWithValue(
+        Uri.parse('https://vault.example.test/'),
+      ),
+      vaultHttpClientProvider.overrideWithValue(
+        () => MockClient((request) async {
+          if (request.headers['Authorization'] == null) {
+            return http.Response('', 401);
+          }
+          requests.add('${request.method} ${request.url.path}');
+          return switch (request.method) {
+            'GET' => http.Response(
+              jsonEncode([
+                {
+                  'id': 'v1',
+                  'space': 'personal',
+                  'created_at': _now.toUtc().toIso8601String(),
+                },
+              ]),
+              200,
+            ),
+            'POST' => http.Response('', 201),
+            _ => http.Response('', 204),
+          };
+        }),
+      ),
+    ];
+
+    /// The sign-in's renewal at this start got no answer (the server
+    /// rotated, the answer was lost); the server is reachable again.
+    Future<void> renewalLost(ProviderContainer container) async {
+      await container.read(authControllerProvider.future);
+      server.losing = LostAnswer.timedOut;
+      await container.read(authControllerProvider.notifier).revalidate();
+      server.losing = null;
+      server.calls.clear();
+      h.now = h.now.add(const Duration(minutes: 2));
+    }
+
+    Future<ProviderContainer> start(BackupSettings settings) async {
+      addTearDown(() => h.work.deleteSync(recursive: true));
+      await _setUpSecrets(h);
+      await h.repo.save(settings);
+      final container = ProviderContainer(
+        overrides: [...h.overrides(AppFlavor.play), ...vault()],
+      );
+      addTearDown(container.dispose);
+      await renewalLost(container);
+      return container;
+    }
+
+    void expectAskedAtOnce() {
+      expect(server.calls, ['refresh']);
+      expect(server.events, ['refresh_repeated']);
+      expect(server.revoked, isEmpty);
+    }
+
+    test('Back up now asks at once', () async {
+      final container = await start(
+        const BackupSettings(enabled: {BackupLocationId.vault}),
+      );
+
+      final report = await container
+          .read(backupControllerProvider.notifier)
+          .backUpNow();
+
+      expect(requests, ['POST /v1/vault/backups']);
+      expect(report.failed, isEmpty);
+      expect((await h.repo.load()).vaultPending, isFalse);
+      expectAskedAtOnce();
+    });
+
+    test('deleting a space\'s online copies asks at once', () async {
+      final container = await start(
+        const BackupSettings(enabled: {BackupLocationId.vault}),
+      );
+
+      final waits = await container
+          .read(backupControllerProvider.notifier)
+          .deleteOnlineCopies('personal');
+
+      expect(waits, isFalse);
+      expect(requests, [
+        'GET /v1/vault/backups',
+        'DELETE /v1/vault/backups/v1',
+      ]);
+      expectAskedAtOnce();
+    });
+
+    testWidgets('restoring from the vault asks at once', (tester) async {
+      await tester.runAsync(() => _setUpSecrets(h));
+      await h.pump(tester, flavor: AppFlavor.play, extra: vault());
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BackupScreen)),
+      );
+      await renewalLost(container);
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(find.text('Vault'), 200);
+      await tester.tap(find.text('Vault'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not reach the vault. Check your connection.'),
+        findsNothing,
+      );
+      expect(find.text('today, 18:00'), findsOneWidget);
+      expect(requests, ['GET /v1/vault/backups']);
+      expectAskedAtOnce();
+    });
+
+    test('the copy the app sends by itself waits until the wait is '
+        'over', () async {
+      final container = await start(
+        BackupSettings(
+          enabled: const {BackupLocationId.vault},
+          vaultPending: true,
+          pendingOnlineDeletes: {'personal': _deleteAskedAt},
+        ),
+      );
+      final backups = container.read(backupControllerProvider.notifier);
+
+      await backups.catchUp();
+      expect(server.calls, isEmpty);
+      expect(requests, isEmpty);
+      final waiting = await h.repo.load();
+      expect(waiting.vaultPending, isTrue);
+      expect(waiting.pendingOnlineDeletes.keys, ['personal']);
+
+      h.now = h.now.add(AuthController.retryAfterFailure);
+      await backups.catchUp();
+      expect(requests, [
+        'GET /v1/vault/backups',
+        'DELETE /v1/vault/backups/v1',
+        'GET /v1/vault/backups',
+        'POST /v1/vault/backups',
+      ]);
+      final done = await h.repo.load();
+      expect(done.vaultPending, isFalse);
+      expect(done.pendingOnlineDeletes, isEmpty);
+      expectAskedAtOnce();
     });
   });
 

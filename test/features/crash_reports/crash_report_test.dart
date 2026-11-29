@@ -95,6 +95,7 @@ class RecordingTransport implements JsonTransport {
     Object? body,
     String? bearer,
     Map<String, String> headers = const {},
+    Duration? timeout,
   }) async {
     requests.add((method, url, body, headers));
     return JsonResponse(status);
