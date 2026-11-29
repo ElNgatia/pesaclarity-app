@@ -28,14 +28,16 @@ class MessageReadsRepository {
   /// SQLite caps the number of values in one query.
   static const _chunk = 500;
 
-  /// Transactions already read from the messages [hashes], by hash.
+  /// Transactions already read from the messages [hashes], by hash: more
+  /// than one for a text that every payment like it prints the same (see
+  /// `isSameMessage`).
   ///
   /// One counts as touched when the person has given it anything of their
   /// own: a category, a named payee, a note, a goal or debt, an own-account
   /// link or transfer pair, a rate, tags, a sale or record, an eTIMS
   /// invoice, a category they confirmed, or when it came from a message
   /// they checked themselves.
-  Future<Map<String, StoredReading>> stored(Set<String> hashes) async {
+  Future<Map<String, List<StoredReading>>> stored(Set<String> hashes) async {
     final rows = <TransactionRecord>[];
     for (final chunk in _chunks(hashes)) {
       rows.addAll(
@@ -47,9 +49,10 @@ class MessageReadsRepository {
     if (rows.isEmpty) return const {};
     final linked = await _linked({for (final r in rows) r.id});
     final checked = await _checked({for (final r in rows) r.messageHash!});
-    return {
-      for (final r in rows)
-        r.messageHash!: StoredReading(
+    final found = <String, List<StoredReading>>{};
+    for (final r in rows) {
+      (found[r.messageHash!] ??= []).add(
+        StoredReading(
           r,
           touched:
               linked.contains(r.id) ||
@@ -64,7 +67,9 @@ class MessageReadsRepository {
               r.transferPairId != null ||
               r.fxRateMicros != null,
         ),
-    };
+      );
+    }
+    return found;
   }
 
   /// Review items for the messages [hashes], by hash: true once the person

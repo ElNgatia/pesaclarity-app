@@ -1,25 +1,32 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../domain/ledger/message_identity.dart';
 import '../../domain/ledger/message_twins.dart';
 import '../database/app_database.dart';
 import 'app_settings_repository.dart';
+import 'fuliza_split_repair.dart';
 import 'journal_repository.dart';
 import 'message_links.dart';
 import 'message_twins_store.dart';
 import 'own_moves.dart';
+import 'quiet_account_sides.dart';
 import 'savings_links.dart';
 import 'space_leak_repair.dart';
 import 'transactions_repository.dart';
 
 /// What one [repairBalances] run changed: notices merged into M-Pesa's
 /// own messages, copies removed, own transfers the rules now rule out
-/// unmatched, and own transfers paired.
+/// unmatched, own transfers paired, and sides written on accounts that get
+/// no messages; with [repairBalancesOnce], also payments and Fuliza draws
+/// put back apart.
 typedef BalancesRepair = ({
   int walletCredits,
   int copies,
   int unpaired,
   int paired,
+  int fulizaSplit,
+  int quietSides,
 });
 
 /// Where a space's settings keep the version of [repairBalances] it ran,
@@ -33,8 +40,11 @@ const balancesRepairKey = 'ledger.balancesRepaired';
 /// added it (decision 0026 item 5), is an own transfer. The accounts it
 /// made before that was asked stay, as added; version 4 gives agent
 /// withdrawals and deposits stored before they moved to and from a cash
-/// account their side there ([linkStoredAgentCash]).
-const balancesRepairVersion = 4;
+/// account their side there ([linkStoredAgentCash]); version 5 keeps
+/// payments whose messages read the same ([removeMessageCopies]), and gives
+/// money the person said moved to or from an account that gets no messages
+/// its side there ([writeStoredQuietSides]).
+const balancesRepairVersion = 5;
 
 /// The readers' versions as one text, such as `0.4.0 kcb@0.4.2,mpesa@0.5.0`:
 /// the engine's [engine] and each pack's in [packs], by pack id, in order.
@@ -58,7 +68,10 @@ String readersVersion(String engine, Map<String, String> packs) {
 ///   plain payments: once the person added that product, each becomes an
 ///   own transfer with its account ([syncSavingsAccounts]); until they
 ///   answer, each waits as one (see `FamilyHold`). Payments the person
-///   matched by hand or said went elsewhere stay as they are.
+///   matched by hand or said went elsewhere stay as they are;
+/// * money the person said moved to or from an account that gets no
+///   messages, such as cash, still waiting for its other side
+///   ([writeStoredQuietSides]).
 ///
 /// Then matches own transfers again over the whole history, with what the
 /// readers now read, and reposts the whole journal from the records, which
@@ -68,6 +81,12 @@ String readersVersion(String engine, Map<String, String> packs) {
 /// With [spaces], first, once per [spaceLeakRepairVersion], takes out of
 /// the space the copies of messages that the space reading their account
 /// holds too ([removeLeakedCopies]).
+///
+/// Before the check, once per space and never again, puts back apart a
+/// payment Fuliza paid for in full and Fuliza's notice for it, which print
+/// one code, kept as one by an earlier version ([splitFulizaNotices]): only
+/// an earlier version kept them so, and run again later it would bring back
+/// a payment the person removed since.
 Future<BalancesRepair?> repairBalancesOnce(
   AppDatabase db, {
   String? readers,
@@ -83,11 +102,16 @@ Future<BalancesRepair?> repairBalancesOnce(
       if (kDebugMode) debugPrint('Repairing copies across spaces: $error');
     }
   }
+  final fulizaSplit = await _onceOnly(db, fulizaSplitKey, splitFulizaNotices);
   final done = await settings.readJson(balancesRepairKey);
   final version = done?['version'];
   if (version is int &&
       version >= balancesRepairVersion &&
       (readers == null || done?['readers'] == readers)) {
+    if (fulizaSplit > 0) {
+      await JournalRepository.markForRebuild(db);
+      await JournalRepository(db).sync();
+    }
     return null;
   }
   final repaired = await repairBalances(db);
@@ -95,7 +119,33 @@ Future<BalancesRepair?> repairBalancesOnce(
     'version': balancesRepairVersion,
     'readers': ?readers ?? done?['readers'],
   });
-  return repaired;
+  return (
+    copies: repaired.copies,
+    walletCredits: repaired.walletCredits,
+    unpaired: repaired.unpaired,
+    paired: repaired.paired,
+    fulizaSplit: fulizaSplit,
+    quietSides: repaired.quietSides,
+  );
+}
+
+/// Where a space's settings note that [splitFulizaNotices] ran.
+const fulizaSplitKey = 'ledger.fulizaNoticesSplit';
+
+/// Runs [step] in [db] unless its [key] says it ran: a step that puts right
+/// what only an earlier version left, run once per space. A step returns
+/// null when it could not finish, and runs again next time. Returns what it
+/// changed.
+Future<int> _onceOnly(
+  AppDatabase db,
+  String key,
+  Future<int?> Function(AppDatabase db) step,
+) async {
+  final settings = DriftAppSettingsRepository(db);
+  if (await settings.readJson(key) != null) return 0;
+  final changed = await db.transaction(() => step(db));
+  if (changed != null) await settings.writeJson(key, {'done': true});
+  return changed ?? 0;
 }
 
 /// Where a space's settings keep the version of [removeLeakedCopies] it
@@ -128,6 +178,7 @@ Future<BalancesRepair> repairBalances(AppDatabase db) async {
       copies: await removeMessageCopies(db),
       walletCredits: await mergeStoredWalletCredits(db),
       unpaired: await unpairRuledOutMoves(db),
+      quietSides: await writeStoredQuietSides(db),
     ),
   );
   // Turns the money moved to and from the M-Pesa family's accounts the
@@ -142,6 +193,8 @@ Future<BalancesRepair> repairBalances(AppDatabase db) async {
     walletCredits: fixed.walletCredits,
     unpaired: fixed.unpaired,
     paired: paired,
+    fulizaSplit: 0,
+    quietSides: fixed.quietSides,
   );
 }
 
@@ -220,38 +273,56 @@ Future<int> mergeStoredWalletCredits(AppDatabase db) async {
 
 /// Removes rows made twice from one message: a second row with the same
 /// message as another, or one whose message another row already holds as
-/// its twin. The oldest row stays. Returns how many were removed.
+/// its twin. The oldest row stays. Two rows from one text that prints
+/// neither its time nor a code are two messages unless they arrived
+/// together (see [isSameMessage]). Returns how many were removed.
 Future<int> removeMessageCopies(AppDatabase db) async {
   final rows = await (db.select(
     db.transactions,
   )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
-  final byHash = <String, TransactionRecord>{};
-  for (final r in rows) {
-    if (r.messageHash case final h?) byHash.putIfAbsent(h, () => r);
-  }
+  bool same(TransactionRecord a, TransactionRecord b) => isSameMessage(
+    storedAt: a.occurredAt,
+    at: b.occurredAt,
+    namesItself: printsCode(a.receiptNo) || printsCode(b.receiptNo),
+  );
+  // The rows kept for each message text, oldest first.
+  final byHash = <String, List<TransactionRecord>>{};
   var removed = 0;
   final gone = <int>{};
   for (final r in rows) {
     final hash = r.messageHash;
     if (hash == null) continue;
-    final kept = byHash[hash]!;
-    if (kept.id != r.id) {
-      await _removeInto(db, r, kept);
-      gone.add(r.id);
-      removed++;
+    final kept = byHash[hash] ??= [];
+    final first = kept.where((k) => same(k, r)).firstOrNull;
+    if (first == null) {
+      kept.add(r);
+      continue;
     }
+    await _removeInto(db, r, first);
+    gone.add(r.id);
+    removed++;
   }
   for (final r in rows) {
     final twin = r.twinMessageHash;
     if (twin == null || gone.contains(r.id)) continue;
-    final copy = byHash[twin];
-    if (copy == null || copy.id == r.id || gone.contains(copy.id)) continue;
-    if (copy.accountId != r.accountId || copy.amountMinor != r.amountMinor) {
-      continue;
+    for (final copy in byHash[twin] ?? const <TransactionRecord>[]) {
+      if (copy.id == r.id || gone.contains(copy.id)) continue;
+      if (copy.accountId != r.accountId || copy.amountMinor != r.amountMinor) {
+        continue;
+      }
+      // A twin is merged only within a day of its row (see twinMatch); a
+      // text with no code of its own within minutes.
+      final gap = copy.occurredAt.difference(r.occurredAt).abs();
+      if (gap >
+          (printsCode(copy.receiptNo) ? sameReceiptWindow : twinWindow) +
+              sameArrivalWindow) {
+        continue;
+      }
+      await _removeInto(db, copy, r);
+      gone.add(copy.id);
+      removed++;
+      break;
     }
-    await _removeInto(db, copy, r);
-    gone.add(copy.id);
-    removed++;
   }
   return removed;
 }

@@ -245,8 +245,10 @@ class ReviewController {
   /// Adds [item] as money moved between the person's own accounts: out of
   /// the message's account into [otherAccountId] when [messageIsFrom], else
   /// the other way. It pairs at once with [partnerId] when the other side is
-  /// already here, else it waits up to three days for it. Returns the new
-  /// transaction's id, or null when the accounts are the same.
+  /// already here. Else, as naming the account on a transaction does, an
+  /// account that gets no messages, such as cash, gets its side at once, and
+  /// another waits up to three days for it. Returns the new transaction's
+  /// id, or null when the accounts are the same.
   Future<int?> confirmOwnTransfer(
     ReviewItem item, {
     required bool messageIsFrom,
@@ -282,7 +284,7 @@ class ReviewController {
         messageIsFrom ? partnerId : id,
       );
     } else {
-      await transactions.pairOwnTransfers(from: at, to: at);
+      await transactions.setTransferAccount(id, otherAccountId);
     }
     await _ref.read(reviewInboxRepositoryProvider).resolve(item.id);
     return id;
