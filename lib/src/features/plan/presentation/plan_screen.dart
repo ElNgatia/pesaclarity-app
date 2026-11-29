@@ -93,6 +93,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     if (ref.read(monthCloseProvider).hasError) {
                       ref.invalidate(monthCloseProvider);
                     }
+                    if (ref.read(carriedArrearsProvider).hasError) {
+                      ref.invalidate(carriedArrearsProvider);
+                    }
                     refreshPlan(ref);
                   },
                 ),
