@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ujumbe/ujumbe.dart';
 
+import '../../../core/money/exchange_rates.dart';
 import '../../../core/time/clock.dart';
 import '../../../data/database/app_database.dart';
 import '../../../data/database/database_providers.dart';
@@ -25,6 +26,7 @@ import '../../../domain/statements/statement_dedupe.dart';
 import '../../../domain/statements/statement_type.dart';
 import '../../../domain/time/calendar.dart';
 import '../../accounts/domain/institution.dart';
+import '../../currency/application/currency_controller.dart';
 import '../../sms/application/transaction_mapping.dart';
 import '../data/pdf_text_extractor.dart';
 
@@ -229,6 +231,7 @@ class StatementImporter {
     required this._imports,
     required this._institutions,
     required this._now,
+    this._converter,
     Future<Map<String, String>> Function()? linePhones,
   }) : _linePhones = linePhones ?? (() async => const {});
 
@@ -242,6 +245,11 @@ class StatementImporter {
 
   /// The numbers the person typed for their M-Pesa lines, by line id.
   final Future<Map<String, String>> Function() _linePhones;
+
+  /// Reads a payment its message gave in another currency than the
+  /// statement's, such as a card payment abroad, in the statement's, to
+  /// find its line. Without it such a payment matches no line.
+  final CurrencyConverter? _converter;
 
   /// SHA-256 of [bytes], which identifies a statement file.
   static String hashOf(Uint8List bytes) => sha256.convert(bytes).toString();
@@ -342,14 +350,20 @@ class StatementImporter {
       from: from.subtract(margin),
       to: to.add(margin),
     );
+    final currency = parsed.first.currency;
+    final foreign = _inCurrencyOf(nearby, currency, _converter);
     final matches = matchStatementLines(
       [
         for (final p in parsed)
           _fieldsOfParsed(p, dayOnly: statement.datesOnly),
       ],
-      [for (final t in nearby) LedgerCandidate(t.id, _fieldsOfRecord(t))],
+      [
+        for (final t in nearby)
+          LedgerCandidate(t.id, _fieldsOfRecord(t, foreign[t.id])),
+      ],
       dayOffset: statement.utcOffset,
     );
+    final took = await _keepWhatLinesTook(parsed, matches, nearby, foreign);
     await _fillMissingFees(parsed, matches, nearby, dayOf);
     await _keepBalances(parsed, matches, nearby);
     final byId = {for (final t in nearby) t.id: t};
@@ -400,10 +414,26 @@ class StatementImporter {
     // closing balance, and the lines add up to it from its opening one: a
     // line the text lost shows as a gap even when the balances around it
     // came through.
+    // A payment in another currency, such as a card payment abroad, moves
+    // the account by what its line says it took, else by what it is at the
+    // rate the person got or the rates of its day.
+    final inAccount = {
+      ..._inCurrencyOf(
+        await _imports.transactionsBetween(
+          accountId,
+          from: DateTime.utc(1970),
+          to: to,
+        ),
+        currency,
+        _converter,
+      ),
+      ...took,
+    };
     final (:shown, :moved) = await _whatBalancesShow(
       accountId,
       from: from,
       to: to,
+      inAccount: inAccount,
     );
     final reconciliation = Reconciliation(
       openingBalanceMinor: opening,
@@ -577,11 +607,14 @@ class StatementImporter {
   /// What Balances shows [accountId] holds just before [to], and what its
   /// transactions from [from] moved it by: its own transactions walked from
   /// its opening balance, with Fuliza and reported balances as the journal
-  /// counts them (a Fuliza access fee is owed, not taken from M-Pesa).
+  /// counts them (a Fuliza access fee is owed, not taken from M-Pesa). One
+  /// that moved in another currency, such as a card payment abroad, moves
+  /// it by [inAccount], what it is in the account's currency, by id.
   Future<({int shown, int moved})> _whatBalancesShow(
     int accountId, {
     required DateTime from,
     required DateTime to,
+    Map<int, int> inAccount = const {},
   }) async {
     final opening = (await _accounts.openings()).firstWhere(
       (a) => a.id == accountId,
@@ -591,7 +624,10 @@ class StatementImporter {
       from: opening.openingDate,
       to: to,
     );
-    final entries = [for (final r in records) _walkEntryOf(r)];
+    final entries = [
+      for (final r in records)
+        _walkEntryOf(r, inAccount[r.id], opening.currency),
+    ];
     final walk = WalletWalk.of(opening, entries);
     var moved = 0;
     for (final e in walk.entries) {
@@ -612,6 +648,44 @@ class StatementImporter {
       ),
       moved: moved,
     );
+  }
+
+  /// What each line [matches] gives a payment in another currency
+  /// ([foreign], such as a card payment abroad) says it took from the
+  /// account, by the payment's id. A payment with no rate the person got
+  /// takes the line's as one ([rateGotFrom]), as the account's own debit
+  /// message would give it, so it moves the account by what the bank took.
+  Future<Map<int, int>> _keepWhatLinesTook(
+    List<ParsedTransaction> parsed,
+    List<int?> matches,
+    List<TransactionRecord> nearby,
+    Map<int, int> foreign,
+  ) async {
+    final byId = {for (final t in nearby) t.id: t};
+    final took = <int, int>{};
+    for (final (i, id) in matches.indexed) {
+      final record = byId[id];
+      if (record == null || !foreign.containsKey(record.id)) continue;
+      final line = parsed[i];
+      final minor = took[record.id] = inCurrencyMinor(
+        line.amountMinor,
+        line.currency,
+      );
+      if (record.fxRateMicros != null) continue;
+      final rate = rateGotFrom(
+        record,
+        minor,
+        line.currency,
+        atDayRates: foreign[record.id],
+      );
+      if (rate == null) continue;
+      await _transactions.setRateGot(
+        record.id,
+        currency: line.currency,
+        rate: rate,
+      );
+    }
+    return took;
   }
 
   StatementImportSummary _summaryOf(Import record) {
@@ -673,15 +747,21 @@ String? _phoneDigits(String? number) {
       : digits;
 }
 
-/// [r] as the balance walk reads it, in its own currency.
-LedgerEntry _walkEntryOf(TransactionRecord r) => LedgerEntry(
+/// [r] as the balance walk reads it: in its own currency, or as
+/// [inAccountMinor] of [accountCurrency], what it moved its account by when
+/// it moved in another currency.
+LedgerEntry _walkEntryOf(
+  TransactionRecord r, [
+  int? inAccountMinor,
+  String? accountCurrency,
+]) => LedgerEntry(
   id: r.id,
   accountId: r.accountId,
   occurredAt: r.occurredAt,
-  amountMinor: r.amountMinor,
+  amountMinor: inAccountMinor ?? r.amountMinor,
   direction: r.direction,
   kind: r.kind ?? TransactionKind.bank,
-  currency: r.currency,
+  currency: inAccountMinor != null ? accountCurrency! : r.currency,
   feeMinor: r.feeMinor,
   transferPairId: r.transferPairId,
   transferAccountId: r.transferAccountId,
@@ -692,15 +772,30 @@ LedgerEntry _walkEntryOf(TransactionRecord r) => LedgerEntry(
   owedDueAt: r.owedDueAt,
 );
 
-DedupeFields _fieldsOfRecord(TransactionRecord t) => DedupeFields(
-  amountMinor: t.amountMinor,
-  direction: t.direction,
-  occurredAt: t.occurredAt,
-  receipt: t.receiptNo,
-  counterparty: t.counterpartyName,
-  dedupeKey: t.dedupeKey,
-  kind: t.kind,
-);
+DedupeFields _fieldsOfRecord(TransactionRecord t, int? inLineCurrency) =>
+    DedupeFields(
+      amountMinor: t.amountMinor,
+      direction: t.direction,
+      occurredAt: t.occurredAt,
+      receipt: t.receiptNo,
+      counterparty: t.counterpartyName,
+      dedupeKey: t.dedupeKey,
+      kind: t.kind,
+      inLineCurrencyMinor: inLineCurrency,
+    );
+
+/// What each of [records] in another currency than [currency], a
+/// statement's, moved in it, by id ([recordIn]): those without a rate, or
+/// without [converter], are left out.
+Map<int, int> _inCurrencyOf(
+  Iterable<TransactionRecord> records,
+  String currency,
+  CurrencyConverter? converter,
+) => {
+  if (converter != null)
+    for (final t in records)
+      if (t.currency != currency) t.id: ?recordIn(t, currency, converter),
+};
 
 final statementImporterProvider = Provider<StatementImporter>(
   (ref) => StatementImporter(
@@ -715,6 +810,7 @@ final statementImporterProvider = Provider<StatementImporter>(
     institutions: ref.watch(institutionCatalogueProvider),
     now: ref.watch(clockProvider),
     linePhones: () => readLinePhones(ref.read(appDatabaseProvider)),
+    converter: ref.watch(currencyConverterProvider),
   ),
 );
 

@@ -68,9 +68,11 @@ class _Body extends ConsumerWidget {
     final base = ref.watch(baseCurrencyProvider);
     final fund = ref.watch(rainyDayFundProvider).value?.balanceMinor ?? 0;
     final dayToDay = overview.dayToDay;
-    final dayToDayMinor = dayToDay
-        .where((a) => a.opening.currency == base)
-        .fold(0, (sum, a) => sum + a.heldMinor);
+    final dayToDayMinor = dayToDay.fold(
+      0,
+      (sum, a) =>
+          sum + (a.opening.currency == base ? a.heldMinor : a.inBaseMinor ?? 0),
+    );
     String plain(int minor) => shownMoney(context, minor);
 
     return ListView(
@@ -190,7 +192,11 @@ class BalanceBadge extends StatelessWidget {
       ),
       BalanceStatus.off => Tag(
         BalanceText.gap(
-          shownMoney(context, check.latestGap!.gapMinor.abs()),
+          shownMoney(
+            context,
+            check.latestGap!.gapMinor.abs(),
+            currency: balance.opening.currency,
+          ),
           short: check.latestGap!.gapMinor >= 0,
         ),
         tone: Tone.warning,

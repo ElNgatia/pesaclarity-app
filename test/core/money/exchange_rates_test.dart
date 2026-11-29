@@ -72,6 +72,30 @@ void main() {
       expect(kes.toBase(100, 'XYZ'), isNull);
       expect(const CurrencyConverter(base: 'KES').toBase(100, 'USD'), isNull);
     });
+
+    test('converts into another currency than the base: at the rate got '
+        'against it, else through the base', () {
+      final usd = CurrencyConverter(base: 'USD', rates: rates);
+      // A card payment of UGX 3,700 on a shilling account, for someone who
+      // counts in dollars: KES 129.20 at the day's rates.
+      expect(usd.convertTo(3700, 'UGX', 'KES', at)?.minor, 12920);
+      // The bank took KES 125.00 for it: one shilling bought UGX 29.6.
+      final got = usd.convertTo(
+        3700,
+        'UGX',
+        'KES',
+        at,
+        gotCurrency: 'KES',
+        gotRate: 29.6,
+      );
+      expect((got?.minor, got?.buys), (12500, 29.6));
+      // Into the base, as [CurrencyConverter.convert] reads it.
+      expect(
+        usd.convertTo(12920, 'KES', 'USD', at)?.minor,
+        usd.convert(12920, 'KES', at)?.baseMinor,
+      );
+      expect(usd.convertTo(100, 'XYZ', 'KES', at), isNull);
+    });
   });
 
   test('suggests the currency of the phone region', () {

@@ -16,6 +16,7 @@ import '../../../data/repositories/ledger_history.dart';
 import '../../../data/repositories/own_moves.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
+import '../../../domain/books/book_account.dart';
 import '../../../domain/ledger/balance_check.dart';
 import '../../../domain/ledger/balances.dart';
 import '../../../domain/ledger/cross_currency_transfers.dart';
@@ -33,7 +34,8 @@ import '../../income/application/income_providers.dart';
 /// How far back the balance check looks for gaps.
 const balanceCheckDays = 90;
 
-/// One account on the Balances screen.
+/// One account on the Balances screen, in its own currency: its opening,
+/// balances and check, as its messages and statements state them.
 class AccountBalance {
   const AccountBalance({
     required this.account,
@@ -41,6 +43,7 @@ class AccountBalance {
     required this.heldMinor,
     required this.walletMinor,
     required this.fulizaOwedMinor,
+    required this.inBaseMinor,
     required this.check,
     this.lastCorrection,
   });
@@ -52,6 +55,12 @@ class AccountBalance {
   final int heldMinor;
   final int walletMinor;
   final int fulizaOwedMinor;
+
+  /// [heldMinor] in the base currency, as On hand counts it: what the
+  /// account holds, each amount at the rates of the day it came in (see
+  /// `JournalRepository.entries`). Null when its currency has no rate, so
+  /// base totals leave it out.
+  final int? inBaseMinor;
 
   /// Its balance check over the last [balanceCheckDays].
   final AccountCheck check;
@@ -128,10 +137,16 @@ class BalancesOverview {
   ];
 
   /// What the day-to-day accounts are worth, in the base currency: savings
-  /// are left out, as On hand leaves them out.
+  /// are left out, as On hand leaves them out, and so is an account whose
+  /// currency has no rate.
   int totalMinor(String base) => accounts
-      .where((a) => a.opening.currency == base && !a.isSavings)
-      .fold(0, (sum, a) => sum + a.heldMinor);
+      .where((a) => !a.isSavings)
+      .fold(
+        0,
+        (sum, a) =>
+            sum +
+            (a.opening.currency == base ? a.heldMinor : a.inBaseMinor ?? 0),
+      );
 
   AccountBalance? byId(int id) =>
       accounts.where((a) => a.account.id == id).firstOrNull;
@@ -162,6 +177,13 @@ Set<int> untrackedAccountIds(MpesaLines lines, Iterable<Account> accounts) => {
 
 /// Every account with its balance, Fuliza owed and balance check. A line
 /// no longer tracked is left out (see [untrackedAccountIdsProvider]).
+///
+/// Each account is walked, checked and shown in its own currency. One in
+/// another currency than the base, read in the base with each amount at
+/// the rate of its own day, fails checks that add up: USD 1,000 in at 130
+/// and USD 10 out at 140 is KES 128,600, but the bank's USD 990 at 140 is
+/// KES 138,600, a gap that is not there. Its worth in the base
+/// ([AccountBalance.inBaseMinor]) is what totals add.
 final balancesOverviewProvider = FutureProvider<BalancesOverview>((ref) async {
   ref.watch(ledgerChangesProvider);
   final now = ref.watch(clockProvider)();
@@ -176,22 +198,54 @@ final balancesOverviewProvider = FutureProvider<BalancesOverview>((ref) async {
   for (final o in openings.values) {
     if (o.openingDate.isBefore(from)) from = o.openingDate;
   }
-  final entries = await readLedgerHistory(
+  var entries = await readLedgerHistory(
     ref,
     from: from,
     to: now.add(const Duration(seconds: 1)),
   );
   final records = await BalanceRecordsReader(ref.watch(appDatabaseProvider))
       .ledgerEntries();
-  final walked = records.isEmpty ? entries : [...entries, ...records];
   final checkFrom = now.subtract(const Duration(days: balanceCheckDays));
   final journal = await readJournal(ref);
   final at = now.add(const Duration(seconds: 1));
 
+  // Accounts in another currency than the base, read in their own. The
+  // converter is the one the journal was just read with.
+  final converter = ref.watch(currencyConverterProvider);
+  final db = ref.watch(appDatabaseProvider);
+  final apart = {
+    for (final row in rows)
+      if (row.currency != converter.base) row.id,
+  };
+  final own = <int, AccountOpening>{};
+  var ownBalances = const <(BookAccount, String), int>{};
+  if (apart.isNotEmpty) {
+    for (final o in await DriftAccountsRepository(db).openings()) {
+      if (apart.contains(o.id)) own[o.id] = o;
+    }
+    entries =
+        [
+          for (final e in entries)
+            if (!apart.contains(e.accountId)) e,
+          ...await DriftTransactionsRepository(
+            db,
+            converter: converter,
+            inAccountCurrency: true,
+          ).ledgerEntries(from: from, to: at, accountIds: apart),
+        ]..sort((a, b) {
+          final byTime = a.occurredAt.compareTo(b.occurredAt);
+          return byTime != 0 ? byTime : a.id.compareTo(b.id);
+        });
+    // As stored, in each account's currency: synced by the read above.
+    ownBalances = await ref.watch(journalRepositoryProvider).balances(at: at);
+  }
+  final walked = records.isEmpty ? entries : [...entries, ...records];
+
   final list = <AccountBalance>[];
   for (final row in rows) {
-    final opening = openings[row.id];
-    if (opening == null) continue;
+    final baseOpening = openings[row.id];
+    if (baseOpening == null) continue;
+    final opening = own[row.id] ?? baseOpening;
     final check = checkAccount(opening, walked);
     final gaps = [
       for (final g in check.gaps)
@@ -210,8 +264,18 @@ final balancesOverviewProvider = FutureProvider<BalancesOverview>((ref) async {
       lastReported: check.lastReported,
       lastCounted: check.lastCounted,
     );
-    final wallet = journal.walletAt(opening, at: at);
-    final owed = journal.fulizaOwedAt(opening, at: at);
+    final int wallet;
+    final int owed;
+    if (own.containsKey(row.id)) {
+      int ownBalance(BookAccount a) => ownBalances[(a, opening.currency)] ?? 0;
+      wallet = ownBalance(BookAccount.money(row.id));
+      owed = opening.canOweFuliza && journal.fulizaShown
+          ? ownBalance(BookAccount.fulizaOwed(row.id))
+          : 0;
+    } else {
+      wallet = journal.walletAt(opening, at: at);
+      owed = journal.fulizaOwedAt(opening, at: at);
+    }
     list.add(
       AccountBalance(
         account: row,
@@ -219,6 +283,9 @@ final balancesOverviewProvider = FutureProvider<BalancesOverview>((ref) async {
         heldMinor: wallet - owed,
         walletMinor: wallet,
         fulizaOwedMinor: owed,
+        inBaseMinor: baseOpening.currency == converter.base
+            ? journal.heldAt(baseOpening, at: at)
+            : null,
         check: recent,
         lastCorrection: entries
             .where(

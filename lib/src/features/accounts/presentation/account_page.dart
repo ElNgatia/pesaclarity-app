@@ -337,7 +337,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
                 shownMoney(
                   context,
                   balance.heldMinor,
-                  currency: balance.account.currency,
+                  currency: balance.opening.currency,
                   withCurrency: true,
                 ),
               ),

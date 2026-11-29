@@ -10,6 +10,8 @@ import '../../../data/database/app_database.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/currency_rebase_repository.dart';
 import '../../../data/repositories/rate_history_repository.dart';
+import '../../../data/repositories/stored_currency.dart';
+import '../../../data/repositories/stored_currency.dart' as stored;
 import '../../../domain/time/calendar.dart';
 import '../data/rates_client.dart';
 
@@ -117,8 +119,8 @@ class CurrencySettings {
 
 /// The base currency, the person's own rates and the latest fetched rates.
 class CurrencyController extends AsyncNotifier<CurrencySettings> {
-  static const settingsKey = 'currency.settings';
-  static const ratesKey = 'currency.rates';
+  static const settingsKey = currencySettingsKey;
+  static const ratesKey = currencyRatesKey;
 
   AppSettingsRepository get _settings =>
       ref.read(appSettingsRepositoryProvider);
@@ -146,14 +148,9 @@ class CurrencyController extends AsyncNotifier<CurrencySettings> {
     ExchangeRates? rates,
     RateHistory? history,
   }) {
-    final base = json?['base'];
     final secondary = json?['secondary'];
-    final own = json?['ownRates'];
-    // Amounts saved before a currency was chosen are in KES, so that stays
-    // the base until the person picks one; setup suggests their region's.
-    final code = base is String && isKnownCurrency(base)
-        ? base
-        : BaseCurrency.code;
+    // Setup suggests the person's region's currency.
+    final code = savedBaseCurrency(json);
     return CurrencySettings(
       base: code,
       chosen: json?['chosen'] == true,
@@ -161,75 +158,21 @@ class CurrencyController extends AsyncNotifier<CurrencySettings> {
           secondary is String && isKnownCurrency(secondary) && secondary != code
           ? secondary
           : null,
-      ownRates: {
-        if (own is Map)
-          for (final MapEntry(:key, :value) in own.entries)
-            if (key is String && value is num && value > 0)
-              key: value.toDouble(),
-      },
+      ownRates: savedOwnRates(json),
       rates: rates,
       history: history,
     );
   }
 
-  /// The converter [db]'s saved settings and kept rates make, read straight
-  /// from the space's database rather than from this controller, so work
-  /// that runs without the app's providers (pairing own transfers, posting
-  /// the journal) converts as the app does. Read again only when
-  /// [storedRatesSignature] changes. Changes nothing.
-  static Future<CurrencyConverter> storedConverter(AppDatabase db) async {
-    final signature = await storedRatesSignature(db);
-    final cached = _stored[db];
-    if (cached != null && cached.$1 == signature) return cached.$2;
-    final converter = await _readStoredConverter(db);
-    _stored[db] = (signature, converter);
-    return converter;
-  }
+  /// The converter [db]'s saved settings and kept rates make (see
+  /// [storedCurrencyConverter]).
+  static Future<CurrencyConverter> storedConverter(AppDatabase db) =>
+      storedCurrencyConverter(db);
 
-  static final _stored = Expando<(String, CurrencyConverter)>();
-
-  /// What changes when [storedConverter] would convert differently: how
-  /// many days of rates are kept and the latest day, the saved settings
-  /// (base currency and the person's own rates), and the latest rates
-  /// while no day's are kept. Rates are only ever added to a day that had
-  /// none, so these change whenever they do.
-  static Future<String> storedRatesSignature(AppDatabase db) async {
-    final kept = await db
-        .customSelect(
-          'SELECT COUNT(*) AS n, MAX(day) AS last FROM rate_snapshots',
-          readsFrom: {db.rateSnapshots},
-        )
-        .getSingle();
-    final n = kept.read<int>('n');
-    Future<String> setting(String key) async =>
-        (await (db.select(
-          db.appSettings,
-        )..where((s) => s.key.equals(key))).getSingleOrNull())?.value ??
-        '';
-    final saved = await setting(settingsKey);
-    return '$n|${kept.readNullable<String>('last') ?? ''}|'
-        // With nothing saved, the base is the app's default.
-        '${saved.isEmpty ? BaseCurrency.code : saved}|'
-        '${n == 0 ? await setting(ratesKey) : ''}';
-  }
-
-  static Future<CurrencyConverter> _readStoredConverter(AppDatabase db) async {
-    final settings = DriftAppSettingsRepository(db);
-    final saved = await settings.readJson(ratesKey);
-    final rates = saved == null ? null : ExchangeRates.fromSaved(saved);
-    var history = await DriftRateHistoryRepository(db).read();
-    // Rates fetched before rates were kept by day count as their day's.
-    if (history.isEmpty && rates != null) {
-      history = RateHistory([
-        DayRates(CalendarDate.local(rates.fetchedAt), rates),
-      ]);
-    }
-    return settingsFrom(
-      await settings.readJson(settingsKey),
-      rates: rates,
-      history: history,
-    ).converter;
-  }
+  /// What changes when [storedConverter] would convert differently (see
+  /// `storedRatesSignature` in `stored_currency.dart`).
+  static Future<String> storedRatesSignature(AppDatabase db) =>
+      stored.storedRatesSignature(db);
 
   Future<CurrencySettings> _current() async => state.value ?? await future;
 

@@ -1,5 +1,12 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pesaclarity/src/core/money/exchange_rates.dart';
+import 'package:pesaclarity/src/data/database/app_database.dart';
+import 'package:pesaclarity/src/data/repositories/rate_history_repository.dart';
 import 'package:pesaclarity/src/domain/firefly/firefly_mapping.dart';
+import 'package:pesaclarity/src/domain/spaces/space.dart';
+import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/firefly/data/firefly_space_reader.dart';
 
 import 'firefly_month.dart';
@@ -119,5 +126,61 @@ void main() {
     );
     expect(unnamed.tags, contains(fireflyToNameTag));
     expect(unnamed.tags, containsAll([fireflyTag, month.personal.name]));
+  });
+
+  test('a card payment in dollars on a shilling account ends at the '
+      "journal's balance", () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await DriftRateHistoryRepository(db).keep(
+      CalendarDate(2026, 1, 10),
+      ExchangeRates(
+        base: 'KES',
+        rates: const {'KES': 1, 'USD': 1 / 130},
+        fetchedAt: eat(2026, 1, 10, 7),
+      ),
+    );
+    final kcb = await db
+        .into(db.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            name: 'KCB',
+            type: AccountType.bank,
+            openingDate: eat(2026, 1, 1, 0),
+            openingBalanceMinor: const Value(2000000),
+          ),
+        );
+    var n = 0;
+    TransactionsCompanion tx(
+      DateTime at,
+      int amount,
+      String currency,
+      int? balance,
+    ) => TransactionsCompanion.insert(
+      accountId: kcb,
+      occurredAt: at,
+      amountMinor: amount,
+      currency: Value(currency),
+      direction: TransactionDirection.outflow,
+      kind: const Value(TransactionKind.bank),
+      source: TransactionSource.sms,
+      dedupeKey: Value('k${n++}'),
+      balanceAfterMinor: Value(balance),
+    );
+    await db.batch(
+      (b) => b.insertAll(db.transactions, [
+        tx(eat(2026, 1, 9), 50000, 'KES', 1950000),
+        // USD 10.00, KES 1,300 at the day's rate.
+        tx(eat(2026, 1, 10), 1000, 'USD', null),
+        tx(eat(2026, 1, 11), 20000, 'KES', 1800000),
+      ]),
+    );
+    final snapshot = await readFireflySpace(
+      db,
+      space: const Space(id: 'cards', name: 'Cards', kind: SpaceKind.household),
+      from: fireflyFrom,
+    );
+    expect(_mismatches(snapshot), isEmpty);
+    expect(snapshot.balances['money:$kcb'], 1800000);
   });
 }

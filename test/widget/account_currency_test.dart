@@ -142,6 +142,22 @@ void main() {
     expect(find.text('Cash'), findsWidgets);
   });
 
+  testAppWidgets('its page says what the account holds, in its currency', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byKey(Key('account-row-$cash')));
+    await tester.pumpAndSettle();
+    // SSP 25,000 went out of Cash: USD 25 in the base, but the page names
+    // what Cash holds.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('account-set-balance')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('The app shows -SSP 25,000'), findsOneWidget);
+  });
+
   testAppWidgets('keeps the currency', (tester) async {
     await pump(tester);
     await pickUsd(tester);

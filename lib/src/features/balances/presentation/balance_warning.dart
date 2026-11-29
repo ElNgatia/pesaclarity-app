@@ -119,6 +119,7 @@ class BalanceWarningCards extends ConsumerWidget {
                               shownMoney(
                                 context,
                                 account.check.latestGap!.gapMinor.abs(),
+                                currency: account.opening.currency,
                                 withCurrency: true,
                               ),
                               dayHeading(

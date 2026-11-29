@@ -145,7 +145,8 @@ class AppAskDataSource implements AskDataSource {
   ];
 
   /// Each account as the Balances screen shows it, from the same provider:
-  /// read from the journal, with Fuliza owed taken off M-Pesa.
+  /// read from the journal, with Fuliza owed taken off M-Pesa. An account
+  /// in another currency counts at its worth in the base.
   @override
   Future<List<AskLine>> balances() async => [
     for (final a in (await _ref.read(balancesOverviewProvider.future)).accounts)
@@ -155,7 +156,9 @@ class AppAskDataSource implements AskDataSource {
           a.heldMinor,
           savings: a.isSavings,
           fulizaOwedMinor: a.fulizaOwedMinor,
-        ),
+        )
+      else if (a.inBaseMinor case final worth?)
+        AskLine(a.account.name, worth, savings: a.isSavings),
   ];
 
   @override

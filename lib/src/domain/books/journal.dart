@@ -49,8 +49,19 @@ import 'books.dart';
 ///   approximate one, the cost is not known: the whole money out goes to
 ///   Currency exchange.
 ///
+/// * A transaction that moved in another currency than its account, such
+///   as a card payment abroad, is in [history] as what it moved the
+///   account by, in the account's currency, and in [moved] as it moved.
+///   The account walks it like any other, so the next reported balance
+///   adds up. It posts by its own meaning in the currency it moved in,
+///   with Currency exchange in the account's place, and an exchange entry
+///   ([JournalSource.exchange]) moves the account against Currency
+///   exchange in the account's currency. Fuliza draws, repayments and
+///   corrections post in the account's currency alone.
+///
 /// Transactions on no known account, in another currency than their account
-/// or before its opening date still post, as they read alone.
+/// with no rate to read them in its currency, or before its opening date
+/// still post, as they read alone.
 ///
 /// [partners] holds the other sides of the own transfers in [history] that
 /// [history] leaves out, by id, for posting only some accounts: a money
@@ -60,6 +71,7 @@ List<JournalEntry> postJournal({
   required Iterable<LedgerEntry> history,
   required Map<int, BookCategory> categories,
   Map<int, LedgerEntry> partners = const {},
+  Map<int, LedgerEntry> moved = const {},
   DayRate? rateOn,
 }) {
   final all = history.toList();
@@ -72,11 +84,12 @@ List<JournalEntry> postJournal({
   final walked = <int>{};
   for (final account in accounts) {
     final walk = WalletWalk.of(account, all);
-    out.addAll(_postAccount(account, walk, all, categories, partnerOf));
+    out.addAll(_postAccount(account, walk, all, categories, partnerOf, moved));
     walked.addAll(walk.entries.map((e) => e.id));
   }
   for (final e in all) {
     if (walked.contains(e.id)) continue;
+    final asMoved = _asMoved(moved[e.id]);
     out.add(
       _postOne(
         e,
@@ -84,8 +97,10 @@ List<JournalEntry> postJournal({
         moneyChange: _plainChange(e),
         owedDelta: _plainOwed(e),
         partner: partnerOf(e),
+        accountSide: asMoved == null ? null : _accountSide(e),
       ),
     );
+    if (asMoved != null) out.add(_postAsMoved(asMoved, categories));
   }
   for (final e in all) {
     if (_exchange(e, partnerOf(e), categories, rateOn) case final entry?) {
@@ -210,6 +225,7 @@ List<JournalEntry> _postAccount(
   List<LedgerEntry> all,
   Map<int, BookCategory> categories,
   LedgerEntry? Function(LedgerEntry e) partnerOf,
+  Map<int, LedgerEntry> abroad,
 ) {
   final money = BookAccount.money(account.id);
   final own = walk.entries;
@@ -265,6 +281,7 @@ List<JournalEntry> _postAccount(
       gap = reported - running;
       running = reported;
     }
+    final asMoved = _asMoved(abroad[e.id]);
     out.add(
       _postOne(
         e,
@@ -279,8 +296,10 @@ List<JournalEntry> _postAccount(
         fundedBy: fundedBy,
         funded: walk.isFunded(e),
         partner: partnerOf(e),
+        accountSide: asMoved == null ? null : _accountSide(e),
       ),
     );
+    if (asMoved != null) out.add(_postAsMoved(asMoved, categories));
     owed = owedNow;
     if (gap != 0 && !e.isCorrection) {
       out.add(
@@ -311,6 +330,11 @@ List<JournalEntry> _postAccount(
 /// account by and [owedDelta] what it moves Fuliza owed by; [fundedBy] is
 /// a Fuliza draw that funded it, and [funded] says it is such a draw.
 /// [partner] is the other side of the own transfer it is half of.
+///
+/// With [accountSide] (see [_accountSide]), [e] moved in another currency
+/// than its account: the entry is its exchange entry, which moves the
+/// account in the account's currency, and its own meaning posts apart
+/// ([_postAsMoved]).
 JournalEntry _postOne(
   LedgerEntry e, {
   required Map<int, BookCategory> categories,
@@ -320,16 +344,19 @@ JournalEntry _postOne(
   int fundedBy = 0,
   bool funded = false,
   LedgerEntry? partner,
+  List<JournalLine>? accountSide,
 }) {
   final money = BookAccount.money(e.accountId);
   final owedAccount = fuliza ?? BookAccount.fulizaOwed(e.accountId);
-  final lines = <JournalLine>[..._ownLines(e, categories)];
+  final lines = <JournalLine>[...accountSide ?? _ownLines(e, categories)];
   int moneyIn(Iterable<JournalLine> ls) => ls
       .where((l) => l.account == money)
       .fold(0, (sum, l) => sum + l.amountMinor);
 
   // Both sides are here: what the transfer lost on the way leaves transit.
-  final lost = _lostOnTheWay(e, partner, lines, categories);
+  final lost = accountSide != null
+      ? 0
+      : _lostOnTheWay(e, partner, lines, categories);
   if (lost != 0) {
     lines
       ..add(JournalLine(BookAccount.moneyInTransit, -lost))
@@ -366,7 +393,9 @@ JournalEntry _postOne(
     );
   }
   return JournalEntry(
-    source: e.isBalanceRecord
+    source: accountSide != null
+        ? JournalSource.exchange
+        : e.isBalanceRecord
         ? JournalSource.balanceRecord
         : JournalSource.transaction,
     sourceId: e.balanceRecordId ?? e.id,
@@ -374,6 +403,52 @@ JournalEntry _postOne(
     currency: e.currency,
     accountId: e.accountId,
     lines: _merged(lines),
+  );
+}
+
+/// [native], a transaction that moved in another currency than its account
+/// (as it moved), when it posts by its own meaning in that currency (see
+/// [_postAsMoved]); null otherwise. Fuliza draws, repayments and
+/// corrections take their other side from what they change on the account,
+/// so they post in the account's currency alone.
+LedgerEntry? _asMoved(LedgerEntry? native) => switch (native?.kind) {
+  null ||
+  TransactionKind.fulizaDraw ||
+  TransactionKind.fulizaRepayment ||
+  TransactionKind.correction => null,
+  _ => native,
+};
+
+/// What [e], a transaction in its account's currency that moved in
+/// another, moves the account by, against Currency exchange: the account's
+/// side of the exchange the bank made for it.
+List<JournalLine> _accountSide(LedgerEntry e) {
+  final change = _plainChange(e);
+  return [
+    JournalLine(BookAccount.money(e.accountId), change),
+    JournalLine(BookAccount.currencyExchange, -change),
+  ];
+}
+
+/// [e], a transaction that moved in another currency than its account, by
+/// its own meaning in the currency it moved in, with Currency exchange in
+/// its account's place: spending and income count it as it moved, at the
+/// rates of its day (decision 0014), and the account's side posts in the
+/// account's currency ([_accountSide]).
+JournalEntry _postAsMoved(LedgerEntry e, Map<int, BookCategory> categories) {
+  final money = BookAccount.money(e.accountId);
+  return JournalEntry(
+    source: JournalSource.transaction,
+    sourceId: e.id,
+    at: e.occurredAt,
+    currency: e.currency,
+    accountId: e.accountId,
+    lines: _merged([
+      for (final l in _ownLines(e, categories))
+        l.account == money
+            ? JournalLine(BookAccount.currencyExchange, l.amountMinor)
+            : l,
+    ]),
   );
 }
 

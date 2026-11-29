@@ -152,11 +152,19 @@ Future<FireflySpaceSnapshot> readFireflySpace(
           e.currency,
         )] ??
         0;
+    // A payment in another currency than its account, once a rate reads it
+    // in the account's, moves the account in its exchange entry.
+    final abroad = e.currency == account.currency
+        ? null
+        : lines[('exchange', e.id)];
+    final money = abroad == null
+        ? line(account.bookKey)
+        : abroad[(account.bookKey, account.currency)] ?? 0;
     return fireflyParts(
       FireflyTransactionFacts(
         entry: e,
         account: account,
-        journalMoneyMinor: line(account.bookKey) + transit,
+        journalMoneyMinor: money + transit,
         journalFulizaMinor: -line('fulizaOwed:${e.accountId}'),
         journalBorrowedMinor: -line('borrowed'),
         partner: paired ? partner : null,
