@@ -81,6 +81,7 @@ import 'app_page.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
 import 'launch_screen.dart';
+import 'tab_back.dart';
 
 /// Whether onboarding is complete, read only once app lock has released the
 /// database key; loading until then.
@@ -131,6 +132,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           month: _yearMonth(state.uri.queryParameters['month']),
           from: parseCalendarDate(state.uri.queryParameters['from']),
           to: parseCalendarDate(state.uri.queryParameters['to']),
+          reopened: state.extra is ReopenedByBack,
         ),
         routes: [
           AppRoute(
@@ -141,6 +143,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: ':id',
                 builder: (context, state) => AskScreen(
                   conversationId: int.tryParse(state.pathParameters['id']!),
+                  reopened: state.extra is ReopenedByBack,
                 ),
               ),
             ],

@@ -32,6 +32,7 @@ class AskScreen extends ConsumerStatefulWidget {
     this.month,
     this.from,
     this.to,
+    this.reopened = false,
     super.key,
   });
 
@@ -45,6 +46,10 @@ class AskScreen extends ConsumerStatefulWidget {
   /// "Ask about Food, 1 to 27 Oct": the days to start on, both included.
   final CalendarDate? from;
   final CalendarDate? to;
+
+  /// Opened again by the back button, after a link under an answer opened
+  /// its tab: the conversation shows as it was left.
+  final bool reopened;
 
   @override
   ConsumerState<AskScreen> createState() => _AskScreenState();
@@ -60,6 +65,10 @@ class _AskScreenState extends ConsumerState<AskScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.reopened && !ref.read(askControllerProvider).isEmpty) {
+      _toEnd();
+      return;
+    }
     Future.microtask(() {
       if (widget.conversationId != null) {
         return _controller.open(widget.conversationId!);

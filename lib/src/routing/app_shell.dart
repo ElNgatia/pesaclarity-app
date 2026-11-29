@@ -24,6 +24,7 @@ import '../features/spaces/presentation/money_repair_sheets.dart';
 import '../shared/accessibility.dart';
 import '../shared/semantic_ids.dart';
 import '../theme/pesa_colors.dart';
+import 'tab_back.dart';
 
 /// The shell's branches, in the order the router lists them.
 enum ShellBranch { home, activity, plan, goals, insights, money, people, stock }
@@ -156,14 +157,35 @@ int selectedTabOf(List<PillDestination> tabs, ShellBranch branch) {
 /// iPhone alike. A business gets its own tabs in the same bar. While it is
 /// shown, new account messages flow into the ledger, reminders stay
 /// scheduled, a business's sales meet their payment messages, and a newer
-/// privacy policy is put up for review.
-class AppShell extends ConsumerWidget {
+/// privacy policy is put up for review. The phone's back button follows
+/// [TabBack].
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  late final TabBack _back;
+
+  @override
+  void initState() {
+    super.initState();
+    _back = TabBack(GoRouter.of(context));
+  }
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final navigationShell = widget.navigationShell;
     ref.listen(liveSmsCaptureProvider, (_, _) {});
     ref.listen(pairHistoryOnceProvider, (_, _) {});
     ref.listen(reminderSyncProvider, (_, _) {});
@@ -192,9 +214,15 @@ class AppShell extends ConsumerWidget {
           ref.watch(businessSetupProvider).value?.sells ==
               BusinessSells.services,
     );
+    // Another space starts back afresh; its tabs rebuild the shell.
+    ref.listen(
+      activeSpaceProvider.select((s) => s.id),
+      (_, _) => _back.forget(),
+    );
     final current = navigationShell.currentIndex;
     void select(int index) {
       final branch = tabs[index].branch.index;
+      setState(() => _back.tabTapped(branch, current: current));
       navigationShell.goBranch(branch, initialLocation: branch == current);
     }
 
@@ -221,7 +249,7 @@ class AppShell extends ConsumerWidget {
         ),
       ],
     );
-    return Scaffold(
+    final scaffold = Scaffold(
       // On iPhone the bar is glass with the content passing under it.
       extendBody: iPhone,
       body: iPhone
@@ -256,6 +284,15 @@ class AppShell extends ConsumerWidget {
           ],
         ),
       ),
+    );
+    return PopScope<Object?>(
+      // Asked only once the open tab has nothing left to close. iPhone has
+      // no back button, and its edge swipe stays as it was.
+      canPop: iPhone || !_back.handles(current),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back.back(navigationShell);
+      },
+      child: scaffold,
     );
   }
 }
