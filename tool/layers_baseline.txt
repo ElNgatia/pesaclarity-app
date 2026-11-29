@@ -69,9 +69,6 @@ lib/src/features/backup/data/backup_sharing.dart -> lib/src/theme/pdf_palette.da
 lib/src/features/accounts/domain/institution.dart -> package:flutter/foundation.dart
 lib/src/features/accounts/domain/institution.dart -> package:flutter_riverpod/flutter_riverpod.dart
 lib/src/features/auth/domain/auth_models.dart -> package:flutter/foundation.dart
-lib/src/features/crash_reports/domain/crash_report.dart -> dart:io
-lib/src/features/crash_reports/domain/crash_report.dart -> package:flutter/services.dart
-lib/src/features/crash_reports/domain/crash_report.dart -> package:sqlite3/sqlite3.dart
 
 [not-in-a-layer]
 lib/src/features/ask/model/ask_model_capability.dart
@@ -153,10 +150,6 @@ lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/reposi
 lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/day_closes_repository.dart
 lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/journal_repository.dart
 lib/src/features/close/presentation/close_day_screen.dart -> lib/src/data/repositories/transactions_repository.dart
-lib/src/features/crash_reports/presentation/crash_report_sheet.dart -> lib/src/features/crash_reports/data/crash_report_sender.dart
-lib/src/features/crash_reports/presentation/crash_report_sheet.dart -> lib/src/features/crash_reports/data/pending_crash_store.dart
-lib/src/features/crash_reports/presentation/crash_reports_on_start.dart -> lib/src/features/crash_reports/data/crash_report_sender.dart
-lib/src/features/crash_reports/presentation/crash_reports_on_start.dart -> lib/src/features/crash_reports/data/pending_crash_store.dart
 lib/src/features/currency/presentation/base_currency_screen.dart -> lib/src/features/currency/data/rates_client.dart
 lib/src/features/currency/presentation/converter_screen.dart -> lib/src/features/currency/data/rates_client.dart
 lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/database/app_database.dart

@@ -1,9 +1,4 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-
-import 'package:flutter/services.dart';
-import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 /// A crash report, exactly as it would be sent (ADR 0024).
 ///
@@ -148,21 +143,6 @@ class CrashReport {
   String get preview => const JsonEncoder.withIndent('  ').convert(toJson());
 }
 
-/// The kind of error, from the fixed list. [RangeError] is checked before
-/// [ArgumentError], which it extends.
-String errorTypeOf(Object error) => switch (error) {
-  TypeError() => 'TypeError',
-  StateError() => 'StateError',
-  RangeError() => 'RangeError',
-  ArgumentError() => 'ArgumentError',
-  FormatException() => 'FormatException',
-  SqliteException() => 'SqliteException',
-  TimeoutException() => 'TimeoutException',
-  FileSystemException() => 'FileSystemException',
-  PlatformException() => 'PlatformException',
-  _ => 'Other',
-};
-
 /// What a report says about the running build and phone.
 class CrashContext {
   const CrashContext({
@@ -217,32 +197,4 @@ final _symbolic = RegExp(r'^#(\d{1,3}) +(.+?) \(([^()]+)\)$');
     }
   }
   return (buildId: buildId, frames: frames);
-}
-
-/// Builds the report for [error] and [stack], or null when the phone or
-/// build cannot be named within the schema.
-CrashReport? buildCrashReport(
-  Object error,
-  StackTrace stack,
-  CrashContext context,
-) {
-  final reduced = reduceStack(stack);
-  var frames = reduced.frames;
-  CrashReport make() => CrashReport(
-    app: context.app,
-    buildNumber: context.buildNumber,
-    build: context.build,
-    os: context.os,
-    cpu: context.cpu,
-    error: errorTypeOf(error),
-    buildId: reduced.buildId,
-    stack: frames,
-  );
-  var report = make();
-  while (!report.isValid && frames.isNotEmpty) {
-    // Over the size cap: keep the frames nearest the fault.
-    frames = frames.sublist(0, frames.length - 1);
-    report = make();
-  }
-  return report.isValid ? report : null;
 }

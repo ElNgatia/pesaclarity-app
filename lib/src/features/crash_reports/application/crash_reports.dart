@@ -14,6 +14,7 @@ import '../../app_status/application/update_links.dart';
 import '../../counting/application/counting.dart';
 import '../../privacy/application/consent_controller.dart';
 import '../../privacy/data/policy_source.dart';
+import '../data/crash_error_type.dart';
 import '../data/crash_report_sender.dart';
 import '../data/pending_crash_store.dart';
 import '../domain/crash_report.dart';
@@ -125,6 +126,34 @@ final crashContextProvider = FutureProvider<CrashContext?>((ref) async {
     cpu: cpu,
   );
 });
+
+/// Builds the report for [error] and [stack], or null when the phone or
+/// build cannot be named within the schema.
+CrashReport? buildCrashReport(
+  Object error,
+  StackTrace stack,
+  CrashContext context,
+) {
+  final reduced = reduceStack(stack);
+  var frames = reduced.frames;
+  CrashReport make() => CrashReport(
+    app: context.app,
+    buildNumber: context.buildNumber,
+    build: context.build,
+    os: context.os,
+    cpu: context.cpu,
+    error: errorTypeOf(error),
+    buildId: reduced.buildId,
+    stack: frames,
+  );
+  var report = make();
+  while (!report.isValid && frames.isNotEmpty) {
+    // Over the size cap: keep the frames nearest the fault.
+    frames = frames.sublist(0, frames.length - 1);
+    report = make();
+  }
+  return report.isValid ? report : null;
+}
 
 /// Catches uncaught Dart errors, turns each into a report at once (so the
 /// error itself is never kept) and saves at most three for the next start.
@@ -258,4 +287,39 @@ Future<List<CrashReport>> _send(
 /// Runs [handlePendingCrashReports] once per start.
 final pendingCrashReportsProvider = FutureProvider<PendingOutcome>(
   handlePendingCrashReports,
+);
+
+/// What the crash report sheet and the app's start do with the reports kept
+/// on the phone. Each is the step the screens took with the store and the
+/// sender themselves.
+class CrashReportActions {
+  CrashReportActions(this._ref);
+
+  final Ref _ref;
+
+  PendingCrashStore get _store => _ref.read(pendingCrashStoreProvider);
+
+  CrashReportSender? get _sender => _ref.read(crashReportSenderProvider);
+
+  /// The reports waiting from the last run.
+  Future<List<CrashReport>> waiting() => _store.read();
+
+  /// Send report: [reports] now, or without asking again once online.
+  Future<PendingOutcome> send(List<CrashReport> reports) =>
+      sendCrashReportsAsChosen(_store, _sender, reports);
+
+  /// Don't send: the waiting reports go.
+  Future<void> discard() => _store.clear();
+
+  /// Sends the reports the person chose to send that waited to go online.
+  Future<PendingOutcome> sendChosen() =>
+      sendChosenCrashReports(_store, _sender);
+
+  /// Keeps a report of each crash from now on, about [context].
+  void installCapture(CrashContext context) =>
+      CrashCapture(store: _store, context: context).install();
+}
+
+final crashReportActionsProvider = Provider<CrashReportActions>(
+  CrashReportActions.new,
 );
