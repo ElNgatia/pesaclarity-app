@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,6 +32,7 @@ import '../../settings/application/week_start_provider.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../../tax/application/tax_providers.dart';
 import '../data/reminder_notifications.dart';
+import '../data/reminder_sources.dart';
 import 'business_reminders.dart';
 
 /// Whether reminder notifications may show amounts. False keeps amounts off
@@ -354,21 +354,7 @@ class ReminderSync {
 /// the database for changes; the app shell keeps it alive.
 final reminderSyncProvider = Provider<ReminderSync>((ref) {
   final sync = ReminderSync(ref);
-  final db = ref.watch(appDatabaseProvider);
-  final changes = db
-      .tableUpdates(
-        TableUpdateQuery.onAllTables([
-          db.recurring,
-          db.budgetItems,
-          db.categories,
-          db.transactions,
-          db.payees,
-          db.subscriptions,
-          db.lentLoans,
-          db.loanPayments,
-          db.appSettings,
-        ]),
-      )
+  final changes = reminderSourcesChanged(ref.watch(appDatabaseProvider))
       .listen((_) => sync.dataChanged());
   ref.listen(notificationAmountsVisibleProvider, (_, _) => sync.sync());
   ref.onDispose(() {

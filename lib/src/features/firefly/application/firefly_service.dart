@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -232,17 +231,8 @@ class FireflyService {
     for (final (:space, sending: _) in await spaces()) {
       if (!spaceIds.contains(space.id)) continue;
       await _inSpace(space, (db) async {
-        final n = db.transactions.id.count();
-        final row =
-            await (db.selectOnly(db.transactions)
-                  ..addColumns([n])
-                  ..where(
-                    db.transactions.occurredAt.isBiggerOrEqualValue(
-                      from.startInstant,
-                    ),
-                  ))
-                .getSingle();
-        count += row.read(n) ?? 0;
+        count += await FireflySpaceStore(db)
+            .transactionsFrom(from.startInstant);
       });
     }
     return count;

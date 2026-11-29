@@ -13,8 +13,6 @@ lib/src/features/accounts/application/mpesa_lines_providers.dart -> package:drif
 lib/src/features/accounts/application/pochi_ask.dart -> package:drift/drift.dart
 lib/src/features/balances/application/balances_providers.dart -> package:drift/drift.dart
 lib/src/features/categoriser/application/auto_categoriser.dart -> package:drift/drift.dart
-lib/src/features/firefly/application/firefly_service.dart -> package:drift/drift.dart
-lib/src/features/reminders/application/reminders_controller.dart -> package:drift/drift.dart
 lib/src/features/review/application/review_draft.dart -> package:drift/drift.dart
 lib/src/features/review/application/review_providers.dart -> package:drift/drift.dart
 lib/src/features/sales/application/pay_yourself.dart -> package:drift/drift.dart
@@ -28,7 +26,6 @@ lib/src/features/sms/application/transaction_mapping.dart -> package:drift/drift
 lib/src/features/spaces/application/routing_providers.dart -> package:drift/drift.dart
 lib/src/features/spaces/application/space_manager.dart -> package:drift/drift.dart
 lib/src/features/statements/application/statement_importer.dart -> package:drift/drift.dart
-lib/src/features/support/application/support_providers.dart -> package:drift/drift.dart
 
 [application-imports-presentation]
 lib/src/features/backup/application/backup_labels.dart -> lib/src/shared/offline_messages.dart
