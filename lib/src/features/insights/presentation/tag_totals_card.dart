@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/tags_repository.dart';
 import '../../../domain/tags/tag_totals.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
@@ -24,10 +23,8 @@ class TagTotalsSection extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = PesaColors.of(context);
     final totals = ref.watch(tagTotalsThisMonthProvider).value;
-    final names = {
-      for (final u in ref.watch(tagUsageProvider).value ?? const <TagUse>[])
-        u.tag.id: u.tag.name,
-    };
+    final usage = ref.watch(tagUsageProvider).value ?? const [];
+    final names = {for (final u in usage) u.tag.id: u.tag.name};
     final month = YearMonth.local(ref.watch(clockProvider)());
     final monthName = _monthNames[month.month - 1];
 

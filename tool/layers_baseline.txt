@@ -152,12 +152,7 @@ lib/src/features/currency/presentation/converter_screen.dart -> lib/src/features
 lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/database/app_database.dart
 lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/repositories/transactions_repository.dart
 lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/features/currency/data/rates_client.dart
-lib/src/features/debts/presentation/debts_screen.dart -> lib/src/data/repositories/sacco_links.dart
-lib/src/features/documents/presentation/receipt_sheet.dart -> lib/src/data/repositories/contacts_repository.dart
 lib/src/features/home/presentation/add_menu.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
-lib/src/features/income/presentation/what_was_this_sheet.dart -> lib/src/data/repositories/purpose_repository.dart
-lib/src/features/insights/presentation/tag_totals_card.dart -> lib/src/data/repositories/tags_repository.dart
-lib/src/features/lending/presentation/lending_screen.dart -> lib/src/data/repositories/debts_repository.dart
 lib/src/features/lending/presentation/loan_from_transaction.dart -> lib/src/data/repositories/categories_repository.dart
 lib/src/features/onboarding/presentation/about_you_cards.dart -> lib/src/data/database/database_providers.dart
 lib/src/features/payees/presentation/categories_screen.dart -> lib/src/data/database/app_database.dart
@@ -176,8 +171,6 @@ lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repo
 lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/tax_repository.dart
 lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/transactions_repository.dart
 lib/src/features/people/presentation/remind_sheet.dart -> lib/src/features/lending/data/reminder_sharer.dart
-lib/src/features/people/presentation/statement_screen.dart -> lib/src/data/repositories/quick_records_repository.dart
-lib/src/features/people/presentation/statement_screen.dart -> lib/src/data/repositories/transactions_repository.dart
 lib/src/features/printing/presentation/receipt_printer_screen.dart -> lib/src/features/printing/data/counter_printer.dart
 lib/src/features/privacy/presentation/policy_review_screen.dart -> lib/src/features/privacy/data/policy_source.dart
 lib/src/features/privacy/presentation/policy_screen.dart -> lib/src/features/privacy/data/policy_source.dart
@@ -219,7 +212,6 @@ lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/da
 lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/repositories/money_repair.dart
 lib/src/features/spaces/presentation/restore_check_card.dart -> lib/src/data/repositories/restore_check.dart
 lib/src/features/spaces/presentation/spaces_sheet.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/stock/presentation/stock_screen.dart -> lib/src/data/database/app_database.dart
 lib/src/features/tabs/presentation/tab_screens.dart -> lib/src/data/repositories/stock_repository.dart
 lib/src/features/tabs/presentation/tab_screens.dart -> lib/src/data/repositories/tabs_repository.dart
 lib/src/routing/app_router.dart -> lib/src/data/database/database_providers.dart

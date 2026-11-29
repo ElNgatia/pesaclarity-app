@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/app_database.dart' hide Tag;
+import '../../../domain/enums.dart';
 import '../../../domain/spaces/business_setup.dart';
 import '../../../domain/stock/measure.dart';
 import '../../../domain/stock/stock.dart';

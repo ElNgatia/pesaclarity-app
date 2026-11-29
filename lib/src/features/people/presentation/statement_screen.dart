@@ -2,8 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/quick_records_repository.dart';
-import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/people/people.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_labels.dart';
@@ -20,19 +18,6 @@ import '../../sales/presentation/records_sheets.dart';
 import '../application/people_providers.dart';
 import '../application/statement_pdf.dart';
 import 'people_screen.dart';
-
-/// What the business owes one supplier, from Bought and Paid.
-final supplierHistoryProvider = FutureProvider.family<List<StatementLine>, int>(
-  (ref, debtId) async {
-    ref.watch(ledgerChangesProvider);
-    return ref
-        .watch(quickRecordsRepositoryProvider)
-        .supplierHistory(
-          debtId,
-          today: CalendarDate.local(ref.watch(clockProvider)()),
-        );
-  },
-);
 
 /// A customer's statement: what they owe, how to collect it, and every
 /// credit sale and payment.

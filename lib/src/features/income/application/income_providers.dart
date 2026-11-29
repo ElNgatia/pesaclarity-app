@@ -5,12 +5,14 @@ import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/journal_repository.dart';
 import '../../../data/repositories/plan_repository.dart';
+import '../../../data/repositories/purpose_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/budget/until_next_money.dart';
 import '../../../domain/forecast/cash_flow_forecast.dart';
 import '../../../domain/income/income_pattern.dart';
 import '../../../domain/income/income_sources.dart';
 import '../../../domain/income/make_it_last.dart';
+import '../../../domain/income/money_purpose.dart';
 import '../../../domain/income/payday.dart';
 import '../../../domain/income/week_by_week.dart';
 import '../../../domain/ledger/ledger_entry.dart';
@@ -309,3 +311,14 @@ final purposeQueueProvider = FutureProvider<List<LedgerEntry>>((ref) async {
       if (e.needsPurpose) e,
   ]..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 });
+
+/// "What was this?": [purpose] for money in [transactionId], and for the
+/// payee's next money in too with [alwaysUse].
+Future<void> answerPurpose(
+  WidgetRef ref,
+  int transactionId,
+  MoneyPurpose purpose, {
+  bool alwaysUse = false,
+}) => ref
+    .read(purposeRepositoryProvider)
+    .answer(transactionId, purpose, alwaysUse: alwaysUse);

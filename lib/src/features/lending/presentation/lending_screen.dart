@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/debts_repository.dart';
 import '../../../domain/lending/lent_loan.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_labels.dart';
@@ -17,6 +16,7 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../debts/application/debt_actions.dart';
 import '../../goals/application/goals_overview_provider.dart';
 import '../application/lending_providers.dart';
 import 'loan_sheet.dart';
@@ -272,7 +272,7 @@ class _LoanActions extends StatelessWidget {
             .recordPayment(lent.id, paidAt, amountMinor);
       } else {
         await container
-            .read(debtsRepositoryProvider)
+            .read(debtActionsProvider)
             .recordPayment(borrowed!.debt.id, paidAt, amountMinor);
       }
       refreshGoals(container);
@@ -290,7 +290,7 @@ class _LoanActions extends StatelessWidget {
       if (lent != null) {
         await container.read(lendingActionsProvider).remove(lent.id);
       } else {
-        await container.read(debtsRepositoryProvider).remove(borrowed!.debt.id);
+        await container.read(debtActionsProvider).remove(borrowed!.debt.id);
       }
       refreshGoals(container);
       if (context.mounted) Navigator.of(context).pop();

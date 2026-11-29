@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/repositories/purpose_repository.dart';
 import '../../../domain/income/money_purpose.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/app_sheet.dart';
+import '../application/income_providers.dart';
 
 /// Asks what money in from [payeeName] was for.
 Future<void> showWhatWasThis(
@@ -48,9 +48,12 @@ class _WhatWasThisSheetState extends ConsumerState<WhatWasThisSheet> {
 
   Future<void> _save(MoneyPurpose purpose) async {
     setState(() => _saving = true);
-    await ref
-        .read(purposeRepositoryProvider)
-        .answer(widget.transactionId, purpose, alwaysUse: _alwaysUse);
+    await answerPurpose(
+      ref,
+      widget.transactionId,
+      purpose,
+      alwaysUse: _alwaysUse,
+    );
     if (mounted) Navigator.of(context).pop();
   }
 

@@ -9,6 +9,7 @@ import 'package:pesaclarity/src/data/repositories/sacco_links.dart';
 import 'package:pesaclarity/src/data/repositories/sacco_repository.dart';
 import 'package:pesaclarity/src/data/repositories/transactions_repository.dart';
 import 'package:pesaclarity/src/domain/books/book_account.dart';
+import 'package:pesaclarity/src/domain/debts/check_off.dart';
 import 'package:pesaclarity/src/domain/payees/payee_identifier.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 
