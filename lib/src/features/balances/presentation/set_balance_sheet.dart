@@ -55,8 +55,10 @@ class _SetBalanceSheetState extends ConsumerState<SetBalanceSheet> {
       _balance.opening.canOweFuliza &&
       (ref.read(fulizaTrackingProvider).value?.shown ?? false);
 
-  /// What the person says it holds, below zero when they owe Fuliza.
+  /// What the person says it holds, below zero when they owe Fuliza. Null
+  /// until they type it: an empty field is not 0.
   int? get _stated {
+    if (_amount.text.trim().isEmpty) return null;
     final typed = AmountField.amountFrom(_amount.text, currency: _currency);
     if (typed == null) return null;
     return _owes && _canOweFuliza ? -typed : typed;
@@ -154,6 +156,7 @@ class _SetBalanceSheetState extends ConsumerState<SetBalanceSheet> {
             label: BalanceText.accountSays(name),
             currency: _currency,
             allowZero: true,
+            requireAmount: true,
             autofocus: true,
             onChanged: (_) => setState(() {}),
           ),

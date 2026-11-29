@@ -42,6 +42,7 @@ class AmountField extends StatelessWidget {
     required this.controller,
     required this.label,
     this.allowZero = false,
+    this.requireAmount = false,
     this.maxMinor,
     this.currency,
     this.hint,
@@ -69,6 +70,11 @@ class AmountField extends StatelessWidget {
   /// Accepts an empty field or 0 as nothing.
   final bool allowZero;
 
+  /// With [allowZero], still asks for an amount when the field is empty:
+  /// for a figure the person states, such as what an account holds, where
+  /// nothing typed is not 0. A 0 typed is accepted.
+  final bool requireAmount;
+
   /// The most it accepts, such as what is left on a loan.
   final int? maxMinor;
 
@@ -89,7 +95,9 @@ class AmountField extends StatelessWidget {
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       validator: (text) {
         final value = amountFrom(text ?? '', currency: currency);
-        if (value == null) return 'Enter an amount, such as 5,000.';
+        if (value == null || (requireAmount && (text ?? '').trim().isEmpty)) {
+          return 'Enter an amount, such as 5,000.';
+        }
         if (!allowZero && value == 0) return 'Enter an amount above 0.';
         final max = maxMinor;
         if (max != null && value > max) {
