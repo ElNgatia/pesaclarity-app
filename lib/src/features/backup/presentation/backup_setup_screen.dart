@@ -261,13 +261,14 @@ class _BackupSetupScreenState extends ConsumerState<BackupSetupScreen> {
     try {
       await action();
     } on BackupLocationException catch (e) {
-      _tell(e.message);
+      // Being offline is no fault: trying again online works.
+      _tell(e.message, problem: !e.offline);
     } on Exception {
-      _tell(failed);
+      _tell(failed, problem: true);
     }
   }
 
-  void _tell(String message) {
-    if (mounted) showNote(context, message);
+  void _tell(String message, {bool problem = false}) {
+    if (mounted) showNote(context, message, problem: problem);
   }
 }

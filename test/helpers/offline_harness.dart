@@ -36,6 +36,7 @@ import 'package:pesaclarity/src/features/crash_reports/data/pending_crash_store.
 import 'package:pesaclarity/src/features/crash_reports/domain/crash_report.dart';
 import 'package:pesaclarity/src/features/currency/application/currency_controller.dart';
 import 'package:pesaclarity/src/features/currency/data/rates_client.dart';
+import 'package:pesaclarity/src/features/privacy/application/policy_providers.dart';
 import 'package:pesaclarity/src/features/privacy/data/policy_source.dart';
 import 'package:pesaclarity/src/features/reminders/data/reminder_notifications.dart';
 import 'package:pesaclarity/src/features/security/data/secure_store.dart';

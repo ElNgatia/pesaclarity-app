@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/hours_repository.dart';
 import '../../../domain/hours/hours.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/adaptive/adaptive.dart';
@@ -87,7 +86,7 @@ class _LogHoursState extends ConsumerState<_LogHours> {
       return;
     }
     final rate = await ref
-        .read(hoursRepositoryProvider)
+        .read(hoursActionsProvider)
         .lastRate(client, project: _project.text);
     if (mounted && client == _client.text.trim()) {
       setState(() => _savedRate = rate);
@@ -111,10 +110,10 @@ class _LogHoursState extends ConsumerState<_LogHours> {
     final navigator = Navigator.of(context);
     setState(() => _saving = true);
     try {
-      final repo = ref.read(hoursRepositoryProvider);
+      final hours = ref.read(hoursActionsProvider);
       final entry = widget.entry;
       if (entry == null) {
-        await repo.log(
+        await hours.log(
           client: client,
           project: _project.text,
           what: what,
@@ -125,7 +124,7 @@ class _LogHoursState extends ConsumerState<_LogHours> {
           at: ref.read(clockProvider)(),
         );
       } else {
-        await repo.update(
+        await hours.update(
           HourEntry(
             id: entry.id,
             client: client,
@@ -171,7 +170,7 @@ class _LogHoursState extends ConsumerState<_LogHours> {
           '${weekdayName(entry.day)} ${shortDate(entry.day)}.',
     );
     if (!yes) return;
-    await ref.read(hoursRepositoryProvider).remove(entry.id);
+    await ref.read(hoursActionsProvider).remove(entry.id);
     navigator.pop();
   }
 

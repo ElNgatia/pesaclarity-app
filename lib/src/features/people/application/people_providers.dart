@@ -43,3 +43,16 @@ final suppliersPaidThisMonthProvider = FutureProvider<List<PaidRecord>>((
         to: today.addDays(1).startInstant,
       );
 });
+
+/// What the business owes one supplier, from Bought and Paid.
+final supplierHistoryProvider = FutureProvider.family<List<StatementLine>, int>(
+  (ref, debtId) async {
+    ref.watch(ledgerChangesProvider);
+    return ref
+        .watch(quickRecordsRepositoryProvider)
+        .supplierHistory(
+          debtId,
+          today: CalendarDate.local(ref.watch(clockProvider)()),
+        );
+  },
+);

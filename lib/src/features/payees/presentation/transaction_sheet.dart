@@ -1,10 +1,9 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/time/clock.dart';
 import '../../../data/repositories/categories_repository.dart';
 import '../../../data/repositories/documents_repository.dart';
-import '../../../data/repositories/payees_repository.dart';
 import '../../../data/repositories/purpose_repository.dart';
 import '../../../data/repositories/space_move_repository.dart';
 import '../../../data/repositories/tax_repository.dart';
@@ -12,17 +11,23 @@ import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/categories/default_categories.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/export/export_tables.dart';
+import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/lending/loan_link.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/calendar.dart';
+import '../../../shared/format/date_labels.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../activity/application/transaction_edit.dart';
+import '../../activity/presentation/add_transaction_sheet.dart';
+import '../../activity/presentation/transaction_actions.dart';
 import '../../balances/presentation/own_transfer_sheets.dart';
 import '../../categoriser/application/categoriser_providers.dart';
+import '../../categoriser/application/use_for_all.dart';
 import '../../categoriser/presentation/category_suggestion_sheet.dart';
 import '../../currency/presentation/payment_rate_card.dart';
 import '../../documents/presentation/receipt_sheet.dart';
@@ -111,6 +116,37 @@ class _Body extends ConsumerWidget {
     );
   }
 
+  /// Where an automatic category came from: "Like NAIVAS KILIMANI" when a
+  /// similar payee the person sorted gave it and still would, and that it
+  /// may be someone else when that payee has the same name on another
+  /// number (given before such a payee was asked about instead).
+  String _autoNote(WidgetRef ref) {
+    const predicted = 'Predicted automatically';
+    final r = detail.record;
+    if (r.autoCategorySource != SuggestionSource.similarPayee) return predicted;
+    final like = ref
+        .watch(categorySuggesterProvider)
+        ?.likeSortedPayee(
+          LedgerEntry(
+            id: r.id,
+            accountId: r.accountId,
+            occurredAt: r.occurredAt,
+            amountMinor: r.amountMinor,
+            direction: r.direction,
+            kind: r.kind ?? TransactionKind.bank,
+            currency: r.currency,
+            payeeId: r.payeeId,
+            payeeName: detail.payee?.displayName,
+            counterpartyName: r.counterpartyName,
+            counterpartyKind: r.counterpartyKind,
+            counterpartyValue: r.counterpartyValue,
+          ),
+        );
+    return like != null && like.categoryId == r.autoCategoryId
+        ? suggestionReason(like)
+        : predicted;
+  }
+
   Future<void> _pickCategory(BuildContext context, WidgetRef ref) async {
     final payee = detail.payee;
     final subject = _loanSubject;
@@ -152,7 +188,8 @@ class _Body extends ConsumerWidget {
             id == payee.defaultCategoryId &&
             !detail.needsPurpose;
         final messenger = ScaffoldMessenger.maybeOf(context);
-        final payees = ref.read(payeesRepositoryProvider);
+        final route = ModalRoute.of(context);
+        final useForAll = ref.read(useForAllProvider);
         final categories = ref.read(categoryListProvider).value ?? const [];
         await repo.setOverride(detail.record.id, followsPayee ? null : id);
         if (id != null) {
@@ -172,10 +209,12 @@ class _Body extends ConsumerWidget {
             messenger,
             category: name,
             payee: payee.displayName,
-            onUse: () async {
-              await payees.update(payee.id, defaultCategoryId: Value(id));
-              await repo.setOverride(detail.record.id, null);
-            },
+            from: route,
+            onUse: () => useForAll.asPayeeCategory(
+              payee.id,
+              id,
+              chosenOn: detail.record.id,
+            ),
           );
         }
     }
@@ -200,12 +239,14 @@ class _Body extends ConsumerWidget {
         counterparty?.label ??
         kindLabel(r.kind ?? TransactionKind.bank);
     final loan = ref.watch(loanLinksProvider).value?[r.id];
+    final byHand =
+        ref.watch(rowOriginProvider(r.id)).value?.origin.isByHand ?? false;
     final categoryNote = loan != null
         ? loanLinkLabel(loan.link, loan.person)
         : detail.isCategoryOverridden
         ? 'Set for this transaction'
         : detail.isCategoryAuto
-        ? 'Predicted automatically'
+        ? _autoNote(ref)
         : payee != null && payee.defaultCategoryId != null
         ? 'From ${payee.displayName}'
         : null;
@@ -218,9 +259,15 @@ class _Body extends ConsumerWidget {
         const SizedBox(height: 4),
         Text(
           [
-            formatTimestamp(r.occurredAt),
+            _when(r.occurredAt, CalendarDate.local(ref.watch(clockProvider)())),
             detail.account.name,
-            kindLabel(r.kind ?? TransactionKind.bank),
+            if (byHand)
+              TransactionEditText.addedByHand
+            // Another with no kind of its own reads as its account's.
+            else if (r.kind case final kind?)
+              kindLabel(kind)
+            else
+              accountTypeLabel(detail.account.type),
           ].join(' · '),
           style: theme.textTheme.bodyMedium!.copyWith(color: colors.textMuted),
         ),
@@ -239,6 +286,16 @@ class _Body extends ConsumerWidget {
           ),
         if (r.transferPairId != null)
           Text('Own transfer, not spending', style: theme.textTheme.bodySmall),
+        TransactionActions(
+          id: r.id,
+          name: title,
+          accountName: detail.account.name,
+          amountMinor: r.amountMinor,
+          currency: r.currency,
+          occurredAt: r.occurredAt,
+          outflow: !isIn,
+          onEdit: () => showEditTransactionSheet(context, r),
+        ),
         const SizedBox(height: 16),
         PaymentRateCard(r),
         Card(
@@ -325,6 +382,12 @@ class _Body extends ConsumerWidget {
     );
   }
 }
+
+/// When [at] was, as the app says it elsewhere: `Today 09:30`, `Sat 14 Nov
+/// 17:00`, or `Sat 14 Nov 2025 17:00` in another year.
+String _when(DateTime at, CalendarDate today) =>
+    '${dayHeadingWithYear(CalendarDate.local(at), today: today)} '
+    '${formatTime(at)}';
 
 /// Switches the transaction to another space, when there is one (decision
 /// 0027, section 2): from then on it shows only in the space chosen. On a

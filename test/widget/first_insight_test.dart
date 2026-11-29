@@ -37,7 +37,7 @@ void main() {
 
     await tapText(tester, 'Continue');
     expect(find.text('Everything so far'), findsOneWidget);
-    expect(find.text('From 2 transactions in your messages.'), findsOneWidget);
+    expect(find.text('From the 2 transactions found.'), findsOneWidget);
     expect(find.text('Money in'), findsOneWidget);
     // 1,500 sent and 350 paid, plus the 15 transaction cost.
     expect(find.text('1,865'), findsOneWidget);
@@ -52,6 +52,28 @@ void main() {
     await tester.scrollUntilVisible(find.text('Go to Home'), 200);
     await tapText(tester, 'Go to Home');
     expect(find.text(_home), findsOneWidget);
+  });
+
+  testAppWidgets('the first insight counts what the scan found: not the '
+      'cash side of a withdrawal', (tester) async {
+    final sms = FakeSmsSource(
+      inbox: [
+        mpesaTill(),
+        mpesaSms(
+          'TJQ0000001 Confirmed.on 26/10/26 at 11:00 AMWithdraw Ksh2,000.00 '
+          'from 123456 - EXAMPLE AGENT SHOP NAIROBI New M-PESA balance is '
+          'Ksh5,000.00. Transaction cost, Ksh29.00.',
+          DateTime.utc(2026, 10, 26, 8, 0, 5),
+        ),
+      ],
+      current: SmsAccess.granted,
+    );
+    addTearDown(sms.close);
+    await scan(tester, sms);
+    expect(find.text('Found 2 transactions'), findsOneWidget);
+
+    await tapText(tester, 'Continue');
+    expect(find.text('From the 2 transactions found.'), findsOneWidget);
   });
 
   testAppWidgets('a scan that finds nothing goes straight to Home', (

@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/savings_repository.dart';
 import '../../../domain/savings/savings_prompt.dart';
 import '../../../theme/brand_tokens.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../debts/presentation/due_line.dart' show IconLine;
+import '../application/savings_providers.dart';
 import 'add_savings_sheet.dart';
 import 'savings_text.dart';
 
@@ -56,7 +56,7 @@ class SavingsPromptCard extends ConsumerWidget {
     final family = product.keptOnItsOwn;
     Future<void> decline() async {
       final messenger = ScaffoldMessenger.maybeOf(context);
-      await ref.read(savingsRepositoryProvider).decline(product.id);
+      await ref.read(savingsActionsProvider).decline(product.id);
       messenger
         ?..hideCurrentSnackBar()
         ..showSnackBar(
@@ -82,7 +82,7 @@ class SavingsPromptCard extends ConsumerWidget {
         key: const Key('savings-prompt-add'),
         onPressed: family
             ? () => ref
-                  .read(savingsRepositoryProvider)
+                  .read(savingsActionsProvider)
                   .add(
                     product,
                     at: ref.read(clockProvider)(),
@@ -218,7 +218,7 @@ class _SavingsAddedLineState extends ConsumerState<SavingsAddedLine> {
   @override
   void initState() {
     super.initState();
-    unawaited(ref.read(savingsRepositoryProvider).markAddedNoticeSeen());
+    unawaited(ref.read(savingsActionsProvider).markAddedNoticeSeen());
   }
 
   @override

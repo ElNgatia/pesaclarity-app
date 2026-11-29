@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart' hide Tag;
-import '../../../data/repositories/savings_repository.dart';
 import '../../../domain/savings/savings_account.dart';
 import '../../../domain/savings/savings_pockets.dart';
 import '../../../domain/time/calendar.dart';
@@ -125,7 +123,7 @@ class _BodyState extends ConsumerState<_Body> {
     final name = _account.name;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final repository = ref.read(savingsRepositoryProvider);
+    final savings = ref.read(savingsActionsProvider);
     final yes = await confirmDelete(
       context,
       title: SavingsText.removeTitle(name),
@@ -133,7 +131,7 @@ class _BodyState extends ConsumerState<_Body> {
       action: SavingsText.removeAction,
     );
     if (!yes) return;
-    await repository.remove(_account.accountId);
+    await savings.remove(_account.accountId);
     navigator.pop();
     messenger
       ?..hideCurrentSnackBar()
@@ -188,7 +186,7 @@ class _BodyState extends ConsumerState<_Body> {
                     final SavingsEntry e => _EntryRow(
                       entry: e,
                       account: account,
-                      accounts: others,
+                      otherName: others[e.otherAccountId]?.name,
                       today: today,
                     ),
                     final UpdateOutcome u => _UpdateRow(
@@ -834,13 +832,15 @@ class _EntryRow extends ConsumerWidget {
   const _EntryRow({
     required this.entry,
     required this.account,
-    required this.accounts,
+    required this.otherName,
     required this.today,
   });
 
   final SavingsEntry entry;
   final SavingsAccountSummary account;
-  final Map<int, Account> accounts;
+
+  /// The name of the account the money came from or went to.
+  final String? otherName;
   final CalendarDate today;
 
   Future<void> _chooseGoal(BuildContext context, WidgetRef ref) async {
@@ -852,13 +852,13 @@ class _EntryRow extends ConsumerWidget {
     );
     if (picked == null) return;
     await ref
-        .read(savingsRepositoryProvider)
+        .read(savingsActionsProvider)
         .assignEntry(entry.transactionId, picked);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final other = accounts[entry.otherAccountId]?.name ?? 'M-Pesa';
+    final other = otherName ?? 'M-Pesa';
     final pocket = account.pocket(entry.pocketId);
     final day = SavingsText.day(CalendarDate.local(entry.at), today.year);
     final paidIn = entry.isPaidIn;
@@ -903,7 +903,7 @@ class _UpdateRow extends ConsumerWidget {
 
   Future<void> _undo(BuildContext context, WidgetRef ref, String day) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final repository = ref.read(savingsRepositoryProvider);
+    final savings = ref.read(savingsActionsProvider);
     final yes = await confirmDelete(
       context,
       title: '${SavingsText.undoUpdate}?',
@@ -911,7 +911,7 @@ class _UpdateRow extends ConsumerWidget {
       action: 'Undo',
     );
     if (!yes) return;
-    await repository.undoUpdate(account.accountId, update.at);
+    await savings.undoUpdate(account.accountId, update.at);
     messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text(SavingsText.updateUndone)));
@@ -1002,7 +1002,7 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
     if (!_form.currentState!.validate()) return;
     final navigator = Navigator.of(context);
     await ref
-        .read(savingsRepositoryProvider)
+        .read(savingsActionsProvider)
         .rename(widget.account.accountId, _name.text.trim());
     navigator.pop();
   }

@@ -74,7 +74,7 @@ class SpendingPace {
 
 /// What [entry] adds to the spending pace; see [SpendingPace].
 int paceSpendOf(LedgerEntry entry, Set<int> scheduledCategoryIds) {
-  var amount = entry.feeMinor;
+  var amount = feeOf(entry);
   final role = roleOf(entry);
   if (role == LedgerRole.fee) return amount + entry.amountMinor;
   if (scheduledCategoryIds.contains(entry.categoryId)) return amount;

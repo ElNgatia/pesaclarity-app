@@ -15,6 +15,7 @@ import 'package:pesaclarity/src/domain/spaces/space.dart';
 import 'package:pesaclarity/src/domain/spaces/space_categories.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/books/presentation/money_screen.dart';
+import 'package:pesaclarity/src/features/close/application/close_day_providers.dart';
 import 'package:pesaclarity/src/features/close/presentation/close_day_screen.dart';
 import 'package:pesaclarity/src/features/currency/application/currency_controller.dart';
 import 'package:pesaclarity/src/features/documents/presentation/receipt_sheet.dart';

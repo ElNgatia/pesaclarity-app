@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +12,7 @@ import '../../../shared/format/date_labels.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/hero_figure_card.dart';
+import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/layout.dart';
@@ -29,8 +32,12 @@ import 'cash_below_zero_card.dart';
 import 'home_cards.dart';
 
 /// Text sizes from which Home's three figures stack, label then amount,
-/// so none is cut.
+/// so none is cut. They stack at any size when one is too wide for its
+/// third of the card, as on a narrow phone.
 const _stackFromScale = 1.3;
+
+/// The space between Home's three figures side by side.
+const _figureGap = 8.0;
 
 /// Home for a personal space, top to bottom: the period's tabs, money in
 /// and out with the fees in it, safe to spend today, the way to the rest
@@ -120,7 +127,8 @@ class _InOutCard extends StatelessWidget {
     final onSurface = theme.colorScheme.onSurface;
     final sums = view?.sums ?? const InOut();
     final label = theme.textTheme.bodySmall!.copyWith(color: colors.textMuted);
-    final stack = MediaQuery.textScalerOf(context).scale(1) >= _stackFromScale;
+    final largeText =
+        MediaQuery.textScalerOf(context).scale(1) >= _stackFromScale;
     final figures = [
       ('Money in', sums.inMinor, colors.successText, ActivityType.moneyIn),
       ('Money out', sums.outMinor, onSurface, ActivityType.spending),
@@ -151,58 +159,86 @@ class _InOutCard extends StatelessWidget {
       key: const Key('home-in-out'),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (stack)
-              for (final (name, minor, color, type) in figures)
-                open(
-                  name,
-                  type,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final third = (constraints.maxWidth - 2 * _figureGap) / 3;
+            final stack =
+                largeText ||
+                figures.any(
+                  (f) =>
+                      FigureText.numberWidth(
+                        context,
+                        shownMoney(context, f.$2),
+                        AppTypography.tileFigure(f.$3),
+                      ) >
+                      third,
+                );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (stack)
+                  for (final (name, minor, color, type) in figures)
+                    open(
+                      name,
+                      type,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Expanded(child: Text(name, style: label)),
+                          const SizedBox(width: 12),
+                          // As wide as it needs, leaving the label its
+                          // longest word.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: math.max(
+                                0,
+                                constraints.maxWidth -
+                                    12 -
+                                    RowName.widestWord(context, name, label),
+                              ),
+                            ),
+                            child: figure(minor, color),
+                          ),
+                        ],
+                      ),
+                    )
+                else
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: Text(name, style: label)),
-                      const SizedBox(width: 12),
-                      Flexible(child: figure(minor, color)),
+                      for (final (i, (name, minor, color, type))
+                          in figures.indexed) ...[
+                        if (i > 0) const SizedBox(width: _figureGap),
+                        Expanded(
+                          child: open(
+                            name,
+                            type,
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(name, style: label),
+                                figure(minor, color),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
-                )
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (i, (name, minor, color, type))
-                      in figures.indexed) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: open(
-                        name,
-                        type,
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(name, style: label),
-                            figure(minor, color),
-                          ],
-                        ),
-                      ),
+                if (sums.feesMinor != 0) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'of which fees ${shownMoney(context, sums.feesMinor, withCurrency: true)}',
+                    key: const Key('home-fees'),
+                    style: theme.textTheme.bodyMedium!.copyWith(
+                      color: colors.textMuted,
                     ),
-                  ],
+                  ),
                 ],
-              ),
-            if (sums.feesMinor != 0) ...[
-              const SizedBox(height: 10),
-              Text(
-                'of which fees ${shownMoney(context, sums.feesMinor, withCurrency: true)}',
-                key: const Key('home-fees'),
-                style: theme.textTheme.bodyMedium!.copyWith(
-                  color: colors.textMuted,
-                ),
-              ),
-            ],
-          ],
+              ],
+            );
+          },
         ),
       ),
     );

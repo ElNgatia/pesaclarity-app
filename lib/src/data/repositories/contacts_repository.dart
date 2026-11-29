@@ -1,19 +1,9 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/people/contact.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
-
-/// A person's phone and how to remind them.
-class Contact {
-  const Contact({required this.name, this.phone, this.sendWith});
-
-  final String name;
-
-  /// In full international form, such as +254712345678.
-  final String? phone;
-  final SendWith? sendWith;
-}
 
 /// Phones and reminder choices for customers and suppliers, by name.
 abstract interface class ContactsRepository {

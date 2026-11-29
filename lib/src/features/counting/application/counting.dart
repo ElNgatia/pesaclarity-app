@@ -7,7 +7,7 @@ import '../../../data/repositories/app_settings_repository.dart';
 import '../../../domain/privacy/privacy_policy.dart';
 import '../../app_status/application/update_links.dart';
 import '../../privacy/application/consent_controller.dart';
-import '../../privacy/data/policy_source.dart';
+import '../../privacy/application/policy_providers.dart';
 import '../data/count_token_store.dart';
 import '../domain/count_token.dart';
 

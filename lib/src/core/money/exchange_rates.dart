@@ -255,6 +255,48 @@ class CurrencyConverter {
     );
   }
 
+  /// [minor] units of [from], paid at [when], in [to], with how much of
+  /// [from] one unit of [to] bought: at the rate the person got when it is
+  /// against [to] ([gotCurrency] and [gotRate] as for [convert]), else
+  /// through the base, as [convert] reads it, at [when]'s rates. Into the
+  /// base it is [convert]. Null with no rate.
+  ({int minor, double buys})? convertTo(
+    int minor,
+    String from,
+    String to,
+    DateTime when, {
+    String? gotCurrency,
+    double? gotRate,
+  }) {
+    if (from == to) return (minor: minor, buys: 1);
+    if (gotCurrency == to && gotRate != null && gotRate > 0) {
+      return (
+        minor: convertMinor(minor, from: from, to: to, rate: 1 / gotRate),
+        buys: gotRate,
+      );
+    }
+    final inBase = convert(
+      minor,
+      from,
+      when,
+      gotCurrency: gotCurrency,
+      gotRate: gotRate,
+    );
+    if (inBase == null) return null;
+    if (to == base) return (minor: inBase.baseMinor, buys: inBase.baseBuys);
+    final step = rateOn(to, when);
+    if (step == null || step.rate <= 0) return null;
+    return (
+      minor: convertMinor(
+        inBase.baseMinor,
+        from: base,
+        to: to,
+        rate: step.rate,
+      ),
+      buys: inBase.baseBuys / step.rate,
+    );
+  }
+
   /// [minor] units of [from] in base minor units, or null with no rate.
   int? toBase(int minor, String from) {
     if (from == base) return minor;

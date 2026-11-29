@@ -66,7 +66,9 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
           .read(reportSharerProvider)
           .sharePdf(bytes, fileName: report.fileName, subject: report.title);
     } on Object {
-      if (mounted) showNote(context, 'The report was not made. Try again.');
+      if (mounted) {
+        showNote(context, 'The report was not made. Try again.', problem: true);
+      }
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
@@ -474,19 +476,22 @@ class _HealthCard extends ConsumerWidget {
             ),
             for (final pillar in HealthPillar.values) ...[
               const SizedBox(height: 6),
-              InkWell(
-                key: Key('pillar-${pillar.name}'),
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => showHealthPillar(context, index, pillar),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: _BarRow(
-                    label: pillar.label,
-                    value: '${pillarPoints(index, pillar)} of 25',
-                    fraction: index.pillarCentipoints(pillar) / 2500,
-                    color: pillar == index.weakestPillar
-                        ? colors.link
-                        : colors.textMuted,
+              // One button, named by its row, for screen readers.
+              MergeSemantics(
+                child: InkWell(
+                  key: Key('pillar-${pillar.name}'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => showHealthPillar(context, index, pillar),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: _BarRow(
+                      label: pillar.label,
+                      value: '${pillarPoints(index, pillar)} of 25',
+                      fraction: index.pillarCentipoints(pillar) / 2500,
+                      color: pillar == index.weakestPillar
+                          ? colors.link
+                          : colors.textMuted,
+                    ),
                   ),
                 ),
               ),

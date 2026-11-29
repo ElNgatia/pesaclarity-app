@@ -1,12 +1,11 @@
-import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../config/flavor.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
 import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/app_settings_repository.dart';
+import '../data/gifts_query.dart';
 import '../domain/support.dart';
 
 /// The build's giving settings, as set with `--dart-define`.
@@ -85,27 +84,7 @@ final supportStateProvider =
 final giftsProvider = StreamProvider<List<Gift>>((ref) {
   final config = ref.watch(supportConfigProvider);
   if (config == null || !config.knowsGifts) return Stream.value(const []);
-  final db = ref.watch(mainDatabaseProvider);
-  final payees = config.payees.toList();
-  final query = db.select(db.transactions)
-    ..where(
-      (t) =>
-          t.direction.equalsValue(TransactionDirection.outflow) &
-          (t.counterpartyName.lower().isIn(payees) |
-              t.counterpartyValue.lower().isIn(payees)),
-    )
-    ..orderBy([(t) => OrderingTerm.desc(t.occurredAt)]);
-  return query.watch().map(
-    (rows) => [
-      for (final r in rows)
-        Gift(
-          id: r.id,
-          at: r.occurredAt,
-          amountMinor: r.amountMinor,
-          code: r.receiptNo,
-        ),
-    ],
-  );
+  return watchGifts(ref.watch(mainDatabaseProvider), config.payees.toList());
 });
 
 /// The newest gift to say thank you for, or null.

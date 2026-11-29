@@ -50,6 +50,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     if (!await _ensureSetUp(settings)) return;
     final active = _controller.activeLocations(
       await ref.read(backupControllerProvider.future),
+      asked: true,
     );
     if (active.isEmpty) {
       _tell('Turn on a place to back up to, or use Share a copy.');
@@ -83,21 +84,22 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     } on BackupNotSetUpException {
       _tell('Set up backups first.');
     } on BackupLocationException catch (e) {
-      _tell(e.message);
+      // Being offline is no fault: trying again online works.
+      _tell(e.message, problem: !e.offline);
     } on Exception {
-      _tell('The backup stopped before it finished. Try again.');
+      _tell('The backup stopped before it finished. Try again.', problem: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _tell(String message) {
-    if (mounted) showNote(context, message);
+  void _tell(String message, {bool problem = false}) {
+    if (mounted) showNote(context, message, problem: problem);
   }
 
   @override
   Widget build(BuildContext context) {
-    final settings = ref.watch(backupControllerProvider).value;
+    final settings = ref.watch(backupControllerProvider);
     return Scaffold(
       appBar: AppBar(
         title: Semantics(
@@ -105,7 +107,15 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           child: const Text('Backup and restore'),
         ),
       ),
-      body: settings == null ? const LoadingView() : _body(context, settings),
+      body: switch (settings) {
+        AsyncValue(value: final settings?) => _body(context, settings),
+        // Failed, and perhaps trying again by itself meanwhile.
+        AsyncValue(hasError: true) => ErrorView(
+          'Backup settings could not load.',
+          onRetry: () => ref.invalidate(backupControllerProvider),
+        ),
+        _ => const LoadingView(),
+      },
     );
   }
 
@@ -261,7 +271,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     BackupLocationId id,
     String title,
   ) async {
-    final location = _controller.locationFor(id, settings);
+    final location = _controller.locationFor(id, settings, asked: true);
     if (location == null) return;
     if (id == BackupLocationId.drive) {
       final auth = ref.read(driveAuthProvider);

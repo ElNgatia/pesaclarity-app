@@ -32,13 +32,17 @@ class FirstInsight {
     currency ??= BaseCurrency.code;
     final all = entries.where((e) => e.currency == currency).toList();
     final fuliza = FulizaLedger.of(all);
-    var count = 0;
-    final drawDays = <CalendarDate>{};
-    for (final e in all) {
-      if (e.occurredAt.isBefore(from) || !e.occurredAt.isBefore(to)) continue;
-      count++;
-      if (e.kind == TransactionKind.fulizaDraw) drawDays.add(e.date);
-    }
+    bool inPeriod(LedgerEntry e) =>
+        !e.occurredAt.isBefore(from) && e.occurredAt.isBefore(to);
+    final drawDays = <CalendarDate>{
+      for (final e in all)
+        if (inPeriod(e) && e.kind == TransactionKind.fulizaDraw) e.date,
+    };
+    // Read from messages, as the scan counts them: not the cash side the
+    // app adds for a withdrawal, nor one typed in.
+    final count = entries
+        .where((e) => inPeriod(e) && e.source == TransactionSource.sms)
+        .length;
     return FirstInsight(
       from: from,
       to: to,
@@ -64,6 +68,9 @@ class FirstInsight {
 
   final DateTime from;
   final DateTime to;
+
+  /// Transactions read from messages in the period, in any currency: the
+  /// count the scan gave.
   final int transactionCount;
   final LedgerTotals totals;
   final LeakageBreakdown leakage;

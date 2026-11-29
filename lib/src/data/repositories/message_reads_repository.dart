@@ -28,14 +28,16 @@ class MessageReadsRepository {
   /// SQLite caps the number of values in one query.
   static const _chunk = 500;
 
-  /// Transactions already read from the messages [hashes], by hash.
+  /// Transactions already read from the messages [hashes], by hash: more
+  /// than one for a text that every payment like it prints the same (see
+  /// `isSameMessage`).
   ///
   /// One counts as touched when the person has given it anything of their
   /// own: a category, a named payee, a note, a goal or debt, an own-account
   /// link or transfer pair, a rate, tags, a sale or record, an eTIMS
-  /// invoice, a category they confirmed, or when it came from a message
-  /// they checked themselves.
-  Future<Map<String, StoredReading>> stored(Set<String> hashes) async {
+  /// invoice, a category they confirmed, hiding it from totals, or when it
+  /// came from a message they checked themselves.
+  Future<Map<String, List<StoredReading>>> stored(Set<String> hashes) async {
     final rows = <TransactionRecord>[];
     for (final chunk in _chunks(hashes)) {
       rows.addAll(
@@ -47,9 +49,10 @@ class MessageReadsRepository {
     if (rows.isEmpty) return const {};
     final linked = await _linked({for (final r in rows) r.id});
     final checked = await _checked({for (final r in rows) r.messageHash!});
-    return {
-      for (final r in rows)
-        r.messageHash!: StoredReading(
+    final found = <String, List<StoredReading>>{};
+    for (final r in rows) {
+      (found[r.messageHash!] ??= []).add(
+        StoredReading(
           r,
           touched:
               linked.contains(r.id) ||
@@ -62,9 +65,12 @@ class MessageReadsRepository {
               r.debtId != null ||
               r.transferAccountId != null ||
               r.transferPairId != null ||
-              r.fxRateMicros != null,
+              r.fxRateMicros != null ||
+              r.hiddenFromTotals,
         ),
-    };
+      );
+    }
+    return found;
   }
 
   /// Review items for the messages [hashes], by hash: true once the person
@@ -95,13 +101,44 @@ class MessageReadsRepository {
     return found;
   }
 
+  /// Whether a statement imported for [row]'s account covers its time, so
+  /// its import gave [row], a message's, the fee and balance its line
+  /// prints (see `StatementImporter`): a bank prints its balance before a
+  /// charge it takes later, and some messages print neither. Reading the
+  /// message again keeps them. The import matches a line to a message up to
+  /// a day from the line's date, and the period's days are where the
+  /// statement prints them.
+  Future<bool> confirmedByStatement(TransactionRecord row) async {
+    if (row.source != TransactionSource.sms) return false;
+    final i = _db.imports;
+    final at = row.occurredAt;
+    final found =
+        await (_db.selectOnly(i)
+              ..addColumns([i.id])
+              ..where(
+                i.accountId.equals(row.accountId) &
+                    i.periodStart.isSmallerOrEqualValue(
+                      at.add(const Duration(days: 1)),
+                    ) &
+                    i.periodEnd.isBiggerThanValue(
+                      at.subtract(const Duration(days: 2)),
+                    ),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return found != null;
+  }
+
   /// Writes [fresh]'s reader fields over [row], read by [readBy]. Returns
   /// false, changing nothing, when [fresh]'s dedupe key belongs to another
-  /// transaction in the account: it would then be a copy of that one.
+  /// transaction in the account: it would then be a copy of that one. With
+  /// [statementSays] ([confirmedByStatement]), [row] keeps its fee and
+  /// balance.
   Future<bool> update(
     TransactionRecord row,
     TransactionsCompanion fresh, {
     required String readBy,
+    bool statementSays = false,
   }) => _db.transaction(() async {
     final key = fresh.dedupeKey.value;
     if (key != null && key != row.dedupeKey) {
@@ -124,14 +161,16 @@ class MessageReadsRepository {
         amountMinor: fresh.amountMinor,
         direction: fresh.direction,
         kind: fresh.kind,
-        feeMinor: fresh.feeMinor,
+        feeMinor: statementSays ? const Value.absent() : fresh.feeMinor,
         counterpartyKind: fresh.counterpartyKind,
         counterpartyValue: fresh.counterpartyValue,
         counterpartyName: fresh.counterpartyName,
         receiptNo: fresh.receiptNo,
         linkedReceiptNo: fresh.linkedReceiptNo,
         dedupeKey: fresh.dedupeKey,
-        balanceAfterMinor: fresh.balanceAfterMinor,
+        balanceAfterMinor: statementSays
+            ? const Value.absent()
+            : fresh.balanceAfterMinor,
         owedAfterMinor: fresh.owedAfterMinor,
         owedDueAt: fresh.owedDueAt,
         otherBalanceMinor:

@@ -19,7 +19,7 @@ class _Token implements VaultTokenSource {
   final String? token;
 
   @override
-  Future<String?> accessToken() async => token;
+  Future<String?> accessToken({bool asked = false}) async => token;
 }
 
 class _DriveAuth implements DriveAuth {
@@ -188,7 +188,9 @@ void main() {
       String? auth;
       final vault = VaultBackupLocation(
         baseUrl: base,
-        tokens: SessionVaultTokenSource(() async => 'session-token'),
+        tokens: SessionVaultTokenSource(
+          ({required asked}) async => 'session-token',
+        ),
         client: MockClient((request) async {
           auth = request.headers['Authorization'];
           return http.Response('[]', 200);
@@ -250,7 +252,8 @@ void main() {
         final vault = VaultBackupLocation(
           baseUrl: base,
           tokens: SessionVaultTokenSource(
-            () => Future.error(const AuthFailure(AuthFailureKind.network)),
+            ({required asked}) =>
+                Future.error(const AuthFailure(AuthFailureKind.network)),
           ),
           client: MockClient((_) async => http.Response('[]', 200)),
         );
@@ -299,7 +302,8 @@ void main() {
         final vault = VaultBackupLocation(
           baseUrl: base,
           tokens: SessionVaultTokenSource(
-            () => Future.error(const AuthFailure(AuthFailureKind.sessionEnded)),
+            ({required asked}) =>
+                Future.error(const AuthFailure(AuthFailureKind.sessionEnded)),
           ),
           client: MockClient((_) async => http.Response('[]', 200)),
         );

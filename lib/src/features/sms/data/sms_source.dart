@@ -17,24 +17,39 @@ enum SmsAccess {
   unavailable,
 }
 
-/// A message with the SIM it arrived on, on a phone that says: an opaque
-/// key of the SIM subscription, never the phone number. It tells two M-Pesa
-/// lines on one phone apart (see `MpesaLines`).
+/// A message with what the phone says of it besides its text and when it
+/// got it ([SmsMessage.receivedAt]): the SIM it arrived on, as an opaque key
+/// of the SIM subscription, never the phone number, which tells two M-Pesa
+/// lines on one phone apart (see `MpesaLines`); and when the network
+/// stamped it, when that is another time.
 class LineSmsMessage extends SmsMessage {
   const LineSmsMessage({
     required super.sender,
     required super.body,
     required super.receivedAt,
-    required this.line,
+    this.line,
+    this.sentAt,
   });
 
-  /// `sim:` and the subscription id the phone gave.
-  final String line;
+  /// `sim:` and the subscription id the phone gave, when it said.
+  final String? line;
+
+  /// When the network stamped the message, as the live stream gives it and
+  /// most phones keep it in the inbox: before [receivedAt] when the message
+  /// was delayed on its way. Earlier versions placed a message read live at
+  /// it, so a transaction stored at it is the same message too (see
+  /// `isSameMessage`).
+  final DateTime? sentAt;
 }
 
 /// The SIM [message] arrived on, when the phone said.
 String? lineOf(SmsMessage message) =>
     message is LineSmsMessage ? message.line : null;
+
+/// When the network stamped [message], when the phone said and it is not
+/// when the phone got it.
+DateTime? sentAtOf(SmsMessage message) =>
+    message is LineSmsMessage ? message.sentAt : null;
 
 /// The phone's SMS inbox and incoming messages, limited to given senders.
 abstract interface class SmsSource {
@@ -128,21 +143,30 @@ class PlatformSmsSource implements SmsSource {
   static SmsMessage _fromMap(Map<Object?, Object?> map) {
     final sender = map['sender']! as String;
     final body = map['body']! as String;
-    final receivedAt = DateTime.fromMillisecondsSinceEpoch(
-      map['receivedAtMillis']! as int,
-      isUtc: true,
-    );
+    DateTime at(int millis) =>
+        DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
+    // The network's stamp when the phone keeps it, else when the phone got
+    // it; and always when the phone got it, which the live stream and the
+    // inbox agree on (the iPhone's queue sends only the first, its own).
+    final stamped = at(map['receivedAtMillis']! as int);
+    final arrived = map['arrivedAtMillis'];
+    final receivedAt = arrived is int ? at(arrived) : stamped;
+    final sentAt = receivedAt.isAtSameMomentAs(stamped) ? null : stamped;
     // Phones that keep no SIM with a message leave it out, or report a
     // negative id.
     final subscription = map['subscriptionId'];
-    return subscription is int && subscription >= 0
-        ? LineSmsMessage(
+    final line = subscription is int && subscription >= 0
+        ? 'sim:$subscription'
+        : null;
+    return line == null && sentAt == null
+        ? SmsMessage(sender: sender, body: body, receivedAt: receivedAt)
+        : LineSmsMessage(
             sender: sender,
             body: body,
             receivedAt: receivedAt,
-            line: 'sim:$subscription',
-          )
-        : SmsMessage(sender: sender, body: body, receivedAt: receivedAt);
+            line: line,
+            sentAt: sentAt,
+          );
   }
 
   /// [map] as the platform channel sends it, for tests.

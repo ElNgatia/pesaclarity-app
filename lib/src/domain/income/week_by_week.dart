@@ -7,6 +7,9 @@ import '../time/week_start.dart';
 /// Complete weeks before this one that set what a usual week is.
 const usualWeeksCount = 8;
 
+/// The fewest complete weeks of records that can say what a usual week is.
+const usualWeeksMin = 3;
+
 /// Weeks the chart shows, this one included.
 const weeksShown = 5;
 
@@ -109,11 +112,17 @@ class WeekByWeek {
     required this.usualOutMinor,
     required this.fund,
     required this.today,
+    this.usualWeeks = usualWeeksCount,
   });
 
   /// Weeks from [history], oldest first; the last is this week so far.
   /// With the space's [journal], what went out is read from its postings
   /// (see [LedgerTotals.of]).
+  ///
+  /// A usual week is the middle one of the complete weeks before this one,
+  /// counted from the first record in [history]: a week from before the
+  /// records began is not a week when nothing came in. With fewer than
+  /// [usualWeeksMin] of them there is no usual week yet.
   factory WeekByWeek.of(
     Iterable<LedgerEntry> history, {
     required CalendarDate today,
@@ -143,21 +152,41 @@ class WeekByWeek {
         ),
       );
     }
-    final past = weeks.sublist(0, weeks.length - 1);
+    DateTime? first;
+    for (final e in history) {
+      if (first == null || e.occurredAt.isBefore(first)) first = e.occurredAt;
+    }
+    final began = first == null ? null : CalendarDate.of(first);
+    final past = [
+      for (final w in weeks.sublist(0, weeks.length - 1))
+        if (began != null && !w.start.isBefore(began)) w,
+    ];
+    final known = past.length >= usualWeeksMin;
     return WeekByWeek(
       weeks: weeks,
-      usualInMinor: _median([for (final w in past) w.inMinor]),
-      usualOutMinor: _median([for (final w in past) w.outMinor]),
+      usualInMinor: known ? _median([for (final w in past) w.inMinor]) : 0,
+      usualOutMinor: known ? _median([for (final w in past) w.outMinor]) : 0,
       fund: fund,
       today: today,
+      usualWeeks: past.length,
     );
   }
 
   final List<WeekFlow> weeks;
+
+  /// A usual week's money in and out; zero while [knowsUsualWeek] is false.
   final int usualInMinor;
   final int usualOutMinor;
   final RainyDayFund fund;
   final CalendarDate today;
+
+  /// The complete weeks of records the usual week comes from.
+  final int usualWeeks;
+
+  /// Whether there are enough weeks of records to say what a usual week is.
+  /// Until then no week is a good or a lean one, and nothing is suggested
+  /// for the rainy day fund.
+  bool get knowsUsualWeek => usualWeeks >= usualWeeksMin;
 
   WeekFlow get thisWeek => weeks.last;
 
@@ -170,6 +199,7 @@ class WeekByWeek {
 
   /// This week's money in above a usual week.
   int get extraMinor {
+    if (!knowsUsualWeek) return 0;
     final extra = thisWeek.inMinor - usualInMinor;
     return extra < 0 ? 0 : extra;
   }

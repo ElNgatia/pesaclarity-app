@@ -403,6 +403,40 @@ void main() {
         syncShot(tester, const GroupSyncView(phase: GroupSyncPhase.off)),
   );
 
+  // The server dropped updates for a member's phone (decision 0038).
+  screenshot(
+    'group-sync-missed',
+    (tester) => syncShot(
+      tester,
+      GroupSyncView(
+        phase: GroupSyncPhase.upToDate,
+        ownerName: 'Achieng',
+        lastSyncAt: eat(2026, 11, 22, 9, 39),
+        missed: true,
+      ),
+    ),
+  );
+
+  // A member's sheet with sync on: the owner can send them everything again.
+  screenshot('share-role-sync', (tester) async {
+    late Phone p;
+    late ShareMember m;
+    await tester.runAsync(() async => (p, m) = await _umojaPhone());
+    await _pump(
+      tester,
+      p,
+      _opener((context, _) => showRoleSheet(context, m)),
+      space: _umoja,
+      overrides: groupSyncOverrides(
+        FixedGroupSync(
+          const GroupSyncView(phase: GroupSyncPhase.upToDate, owner: true),
+        ),
+      ),
+    );
+    await _open(tester);
+    await snap(tester);
+  });
+
   screenshot('group-sync-turn-on', (tester) async {
     late Phone me;
     await tester.runAsync(() async => (me, _) = await kilimani());

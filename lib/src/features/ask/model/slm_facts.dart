@@ -146,7 +146,7 @@ class SlmFacts {
     final byPayee = <String, int>{};
     var feesMinor = 0;
     for (final e in thisMonth) {
-      feesMinor += e.feeMinor;
+      feesMinor += feeOf(e);
       final spent = spendingOf(e);
       if (spent == 0) continue;
       final name = e.categoryId == null

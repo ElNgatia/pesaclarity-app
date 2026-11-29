@@ -3,13 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../data/repositories/categories_repository.dart';
-import '../../../data/repositories/loan_links_repository.dart';
 import '../../../domain/categories/default_categories.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/lending/loan_link.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/calendar.dart';
 import '../../goals/application/goals_overview_provider.dart';
+import '../application/lending_providers.dart';
 import 'loan_sheet.dart';
 
 /// A transaction as "I lent this" and the other Lent and borrowed answers
@@ -97,7 +97,7 @@ Future<void> linkToLoan(
 ) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final links = container.read(loanLinksRepositoryProvider);
+  final links = container.read(lendingActionsProvider);
   final id = subject.transactionId;
   final person = subject.person;
   void say(String text) => messenger

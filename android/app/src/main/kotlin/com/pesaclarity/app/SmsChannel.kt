@@ -140,11 +140,13 @@ class SmsChannel(
                 val sim = if (withSim) cursor.getColumnIndex(Telephony.Sms.SUBSCRIPTION_ID) else -1
                 while (cursor.moveToNext()) {
                     val sent = cursor.getLong(dateSent)
+                    val got = cursor.getLong(date)
                     messages +=
                         message(
                             cursor.getString(address) ?: continue,
                             cursor.getString(body) ?: continue,
-                            if (sent > 0) sent else cursor.getLong(date),
+                            if (sent > 0) sent else got,
+                            got,
                             if (sim >= 0 && !cursor.isNull(sim)) cursor.getInt(sim) else NO_SIM,
                         )
                 }
@@ -159,6 +161,8 @@ class SmsChannel(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+                    // When the phone got it, as the inbox keeps it in "date".
+                    val got = System.currentTimeMillis()
                     val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
                     // The SIM it arrived on; phones name the extra one of two ways.
                     val sim = intent.getIntExtra(SUBSCRIPTION_INDEX, intent.getIntExtra(SUBSCRIPTION, NO_SIM))
@@ -169,7 +173,7 @@ class SmsChannel(
                         .filterKeys { normalise(it) in watched }
                         .forEach { (address, group) ->
                             val body = group.joinToString("") { it.messageBody.orEmpty() }
-                            sink.success(message(address, body, group.first().timestampMillis, sim))
+                            sink.success(message(address, body, group.first().timestampMillis, got, sim))
                         }
                 }
             }
@@ -196,9 +200,22 @@ class SmsChannel(
         receiver = null
     }
 
-    private fun message(sender: String, body: String, receivedAtMillis: Long, subscriptionId: Int) =
-        mapOf<String, Any>("sender" to sender, "body" to body, "receivedAtMillis" to receivedAtMillis) +
-            if (subscriptionId >= 0) mapOf("subscriptionId" to subscriptionId) else emptyMap()
+    // receivedAtMillis is the network's time stamp when the phone keeps it, else when the phone
+    // got the message; arrivedAtMillis is always when the phone got it. The live stream and the
+    // inbox agree on the second whatever the phone keeps.
+    private fun message(
+        sender: String,
+        body: String,
+        receivedAtMillis: Long,
+        arrivedAtMillis: Long,
+        subscriptionId: Int,
+    ) =
+        mapOf<String, Any>(
+            "sender" to sender,
+            "body" to body,
+            "receivedAtMillis" to receivedAtMillis,
+            "arrivedAtMillis" to arrivedAtMillis,
+        ) + if (subscriptionId >= 0) mapOf("subscriptionId" to subscriptionId) else emptyMap()
 
     private companion object {
         const val REQUEST_CODE = 4701

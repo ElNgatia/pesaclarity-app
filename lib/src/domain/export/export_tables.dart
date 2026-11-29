@@ -24,6 +24,7 @@ class ExportTransaction {
     this.tags = const [],
     this.receiptNo,
     this.isOwnTransfer = false,
+    this.isHidden = false,
   }) : currency = currency ?? BaseCurrency.code;
 
   final int id;
@@ -54,6 +55,9 @@ class ExportTransaction {
   final String? receiptNo;
   final bool isOwnTransfer;
 
+  /// Hidden from totals (decision 0036): still exported, and marked.
+  final bool isHidden;
+
   /// The name to show for the other party.
   String get party =>
       payeeName ?? counterpartyName ?? counterpartyValue ?? kindLabel(kind);
@@ -78,6 +82,7 @@ ExportTable transactionsTable(
     'Type',
     'Leak type',
     'Own transfer',
+    'Hidden from totals',
     'Receipt',
     'Source',
   ],
@@ -101,6 +106,7 @@ ExportTable transactionsTable(
         kindLabel(t.kind),
         t.leakType == LeakType.none ? null : leakTypeLabel(t.leakType),
         t.isOwnTransfer ? 'Yes' : null,
+        t.isHidden ? 'Yes' : null,
         t.receiptNo,
         sourceLabel(t.source),
       ],

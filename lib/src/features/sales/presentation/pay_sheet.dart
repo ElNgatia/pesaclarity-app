@@ -10,6 +10,7 @@ import '../../../data/database/app_database.dart';
 import '../../../data/repositories/sales_repository.dart';
 import '../../../data/repositories/stock_repository.dart';
 import '../../../domain/people/people.dart';
+import '../../../domain/sales/payment_labels.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/stock/stock.dart';
 import '../../../domain/time/calendar.dart';
@@ -32,6 +33,8 @@ import '../../spaces/application/spaces_providers.dart';
 import '../application/sales_providers.dart';
 import 'choose_payments_sheet.dart';
 
+export '../../../domain/sales/payment_labels.dart';
+
 /// How a sale is paid, as Pay offers it.
 enum PayWay {
   cash('Cash'),
@@ -52,22 +55,6 @@ enum PayWay {
     PayWay.split => null,
   };
 }
-
-/// How [method] is labelled on its own: `Cash`, `On credit`.
-String methodLabel(SalePaymentMethod method) => switch (method) {
-  SalePaymentMethod.cash => 'Cash',
-  SalePaymentMethod.mpesa => 'M-Pesa',
-  SalePaymentMethod.bank => 'Bank',
-  SalePaymentMethod.credit => 'On credit',
-};
-
-/// The name of [method] in a sentence: `M-Pesa`, `bank`.
-String methodName(SalePaymentMethod method) => switch (method) {
-  SalePaymentMethod.cash => 'cash',
-  SalePaymentMethod.mpesa => 'M-Pesa',
-  SalePaymentMethod.bank => 'bank',
-  SalePaymentMethod.credit => 'credit',
-};
 
 /// Pay for a sale of [totalMinor]: how they are paying, then Done. Returns
 /// true once the sale is saved.

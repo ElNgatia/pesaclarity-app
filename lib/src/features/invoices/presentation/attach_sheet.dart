@@ -80,6 +80,7 @@ class _AttachSheetState extends ConsumerState<_AttachSheet> {
         showNote(
           context,
           'The camera did not open. Choose a file on this phone instead.',
+          problem: true,
         );
       }
     }

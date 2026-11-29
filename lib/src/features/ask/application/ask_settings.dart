@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/app_settings_repository.dart';
+import '../../../data/repositories/ask_repository.dart';
 
 /// How long saved conversations stay.
 enum AskKeepFor {
@@ -88,3 +89,23 @@ final askSettingsProvider =
     AsyncNotifierProvider<AskSettingsController, AskSettings>(
       AskSettingsController.new,
     );
+
+/// What the person does with the conversations kept, from Ask's settings.
+/// Each is the repository's own step (see [AskRepository]).
+class AskHistoryActions {
+  AskHistoryActions(this._ref);
+
+  final Ref _ref;
+
+  AskRepository get _repo => _ref.read(askRepositoryProvider);
+
+  /// Deletes what was said before [before]; how many messages went.
+  Future<int> purgeBefore(DateTime before) => _repo.purgeBefore(before);
+
+  /// Deletes every conversation in the open space.
+  Future<void> deleteAll() => _repo.deleteAll();
+}
+
+final askHistoryActionsProvider = Provider<AskHistoryActions>(
+  AskHistoryActions.new,
+);

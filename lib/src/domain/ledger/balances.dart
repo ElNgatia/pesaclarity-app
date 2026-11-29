@@ -70,6 +70,28 @@ int checkpointWallet(AccountOpening account, LedgerEntry checkpoint) {
   return stated;
 }
 
+/// Whether the person confirmed [e]'s balance with a correction at the same
+/// instant, just after it, among its account's entries [own]: "It's just a
+/// correction" for a gap between two balances printed in the same minute,
+/// which leave no time between them for the correction. The gap at [e] is
+/// then their own figure: the balance check finds none, and the journal
+/// posts it to Balance corrections.
+bool confirmedByCorrection(
+  LedgerEntry e,
+  Iterable<LedgerEntry> own,
+  AccountOpening account,
+) =>
+    !e.isCorrection &&
+    e.balanceAfterMinor != null &&
+    own.any(
+      (c) =>
+          c.isCorrection &&
+          c.balanceAfterMinor != null &&
+          c.occurredAt.isAtSameMomentAs(e.occurredAt) &&
+          c.order > e.order &&
+          checkpointWallet(account, c) == checkpointWallet(account, e),
+    );
+
 /// One account's entries as balances read them: what each changes the
 /// wallet by, the wallet balance at each checkpoint and, for M-Pesa, the
 /// Fuliza debt.

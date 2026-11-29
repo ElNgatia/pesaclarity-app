@@ -19,7 +19,8 @@ import '../application/review_draft.dart';
 import '../application/review_providers.dart';
 
 /// Messages from the person's accounts that no parser rule read, each with
-/// what the reader suggests. Opened from the Home card.
+/// what the reader suggests, then those set aside in the same words as one
+/// the person said is not money. Opened from the Home card.
 class ReviewInboxScreen extends ConsumerWidget {
   const ReviewInboxScreen({super.key});
 
@@ -29,6 +30,7 @@ class ReviewInboxScreen extends ConsumerWidget {
     final colors = PesaColors.of(context);
     final pending = ref.watch(pendingReviewProvider);
     final items = pending.value ?? const [];
+    final setAside = ref.watch(setAsideReviewProvider).value ?? const [];
 
     return Scaffold(
       appBar: AppBar(
@@ -63,6 +65,16 @@ class ReviewInboxScreen extends ConsumerWidget {
                     'The message text stays encrypted on this phone and is '
                     'deleted once you check it.',
                 children: [for (final item in items) _ItemTile(item)],
+              ),
+            if (setAside.isNotEmpty)
+              GroupedSection(
+                key: const Key('review-set-aside'),
+                header: 'Set aside as not money',
+                footer:
+                    'In the same words as a message you said is not money. '
+                    'If one is money, open it and add it: the rest like it '
+                    'come back to check.',
+                children: [for (final item in setAside) _ItemTile(item)],
               ),
           ],
         ),

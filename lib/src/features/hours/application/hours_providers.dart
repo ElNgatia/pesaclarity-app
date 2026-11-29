@@ -39,3 +39,50 @@ final hourClientsProvider = FutureProvider<Map<String, List<String>>>((
         c.name: const <String>[],
   };
 });
+
+/// What the person does with hours. Each is the repository's own step (see
+/// [HoursRepository]); the screens ask for it here.
+class HoursActions {
+  HoursActions(this._ref);
+
+  final Ref _ref;
+
+  HoursRepository get _repo => _ref.read(hoursRepositoryProvider);
+
+  /// Logs [minutes] for [client] on [day]; the new entry's id.
+  Future<int> log({
+    required String client,
+    required String what,
+    required CalendarDate day,
+    required int minutes,
+    required DateTime at,
+    String? project,
+    bool billable = true,
+    int? rateMinor,
+  }) => _repo.log(
+    client: client,
+    what: what,
+    day: day,
+    minutes: minutes,
+    at: at,
+    project: project,
+    billable: billable,
+    rateMinor: rateMinor,
+  );
+
+  /// Saves the changes to [entry].
+  Future<void> update(HourEntry entry) => _repo.update(entry);
+
+  /// Deletes entry [id].
+  Future<void> remove(int id) => _repo.remove(id);
+
+  /// The rate last used for [client] and [project], or for [client].
+  Future<int?> lastRate(String client, {String? project}) =>
+      _repo.lastRate(client, project: project);
+
+  /// [client]'s billable hours not on an invoice yet, oldest first.
+  Future<List<HourEntry>> unbilled({String? client}) =>
+      _repo.unbilled(client: client);
+}
+
+final hoursActionsProvider = Provider<HoursActions>(HoursActions.new);

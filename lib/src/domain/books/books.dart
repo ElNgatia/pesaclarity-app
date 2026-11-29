@@ -521,9 +521,18 @@ JournalEntry postEntry(
   final toSupplier = category?.key == supplierPaymentsKey;
   switch (roleOf(e)) {
     case LedgerRole.income when fromCustomer:
-      e.isInflow
-          ? inFrom(BookAccount.owedToYou, amount)
-          : outTo(BookAccount.owedToYou, amount);
+      // Only what the customer owed comes off Owed to you: paid beyond it
+      // is income, so it never takes off another customer's debt.
+      final owed = switch (e.customerPaidMinor) {
+        final paid? when e.isInflow && paid < amount => paid,
+        _ => amount,
+      };
+      if (!e.isInflow) {
+        outTo(BookAccount.owedToYou, amount);
+      } else if (owed > 0) {
+        inFrom(BookAccount.owedToYou, owed);
+      }
+      if (owed < amount) inFrom(incomeAccount(), amount - owed);
     case LedgerRole.income:
       e.isInflow
           ? inFrom(incomeAccount(), amount)
@@ -583,6 +592,19 @@ JournalEntry postEntry(
       e.isInflow
           ? inFrom(spendingAccount(), amount)
           : outTo(incomeAccount(), amount);
+    case LedgerRole.leftOut:
+      // Hidden from totals: the account moves as the message says, against
+      // Left out of totals, its fee with it.
+      e.isInflow
+          ? inFrom(BookAccount.leftOutOfTotals, amount)
+          : outTo(BookAccount.leftOutOfTotals, amount + e.feeMinor);
+      return JournalEntry(
+        source: JournalSource.transaction,
+        sourceId: e.id,
+        at: e.occurredAt,
+        currency: e.currency,
+        lines: lines,
+      );
   }
   if (e.feeMinor > 0 && e.kind == TransactionKind.fulizaDraw) {
     // Fuliza's access fee is added to what is owed, not taken from M-Pesa.

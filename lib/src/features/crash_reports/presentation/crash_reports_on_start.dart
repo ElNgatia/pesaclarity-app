@@ -8,8 +8,6 @@ import '../../../routing/app_router.dart';
 import '../../../routing/app_routes.dart';
 import '../../app_status/application/update_check_choice.dart';
 import '../application/crash_reports.dart';
-import '../data/crash_report_sender.dart';
-import '../data/pending_crash_store.dart';
 import 'crash_report_sheet.dart';
 
 /// Starts crash capture, and once the app is unlocked and onboarded deals
@@ -57,7 +55,7 @@ class _CrashReportsOnStartState extends ConsumerState<CrashReportsOnStart> {
     final outcome = await ref.read(pendingCrashReportsProvider.future);
     if (outcome != PendingOutcome.waitingForAnswer || !mounted) return;
     if (!await ref.read(agreedToReportingPolicyProvider.future)) return;
-    final reports = await ref.read(pendingCrashStoreProvider).read();
+    final reports = await ref.read(crashReportActionsProvider).waiting();
     if (reports.isEmpty || !mounted) return;
     final router = ref.read(appRouterProvider);
     await _settledOn(router);
@@ -70,10 +68,10 @@ class _CrashReportsOnStartState extends ConsumerState<CrashReportsOnStart> {
   void _sendChosen() {
     if (!_handled || !mounted) return;
     unawaited(
-      sendChosenCrashReports(
-        ref.read(pendingCrashStoreProvider),
-        ref.read(crashReportSenderProvider),
-      ).then<void>((_) {}, onError: (Object _) {}),
+      ref
+          .read(crashReportActionsProvider)
+          .sendChosen()
+          .then<void>((_) {}, onError: (Object _) {}),
     );
   }
 
@@ -112,10 +110,7 @@ class _CrashReportsOnStartState extends ConsumerState<CrashReportsOnStart> {
     try {
       final context = await ref.read(crashContextProvider.future);
       if (context == null || !mounted) return;
-      CrashCapture(
-        store: ref.read(pendingCrashStoreProvider),
-        context: context,
-      ).install();
+      ref.read(crashReportActionsProvider).installCapture(context);
     } on Object {
       // No capture on a phone or build the report cannot name.
     }

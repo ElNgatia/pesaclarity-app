@@ -133,13 +133,15 @@ final businessReportProvider =
             !e.at.isBefore(to)) {
           continue;
         }
-        // Moves between the business's own accounts are neither.
-        if (e.lines.every(
-          (l) =>
-              l.account.kind == BookAccountKind.money ||
-              l.account == BookAccount.ownTransfers ||
-              l.account == BookAccount.fees,
-        )) {
+        // Moves between the business's own accounts are neither, nor is
+        // money hidden from totals (decision 0036).
+        if (e.lines.any((l) => l.account == BookAccount.leftOutOfTotals) ||
+            e.lines.every(
+              (l) =>
+                  l.account.kind == BookAccountKind.money ||
+                  l.account == BookAccount.ownTransfers ||
+                  l.account == BookAccount.fees,
+            )) {
           continue;
         }
         for (final l in e.lines) {

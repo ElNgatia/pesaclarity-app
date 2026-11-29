@@ -18,6 +18,7 @@ import '../../../shared/format/date_labels.dart';
 import '../../../shared/format/ledger_labels.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/app_sheet.dart';
+import '../../../shared/widgets/beside_or_under.dart';
 import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/sections.dart';
@@ -136,18 +137,36 @@ Future<void> applyGapFix(WidgetRef ref, GapFix fix) {
 }
 
 /// Records a correction that closes [gap], just before its later balance.
-Future<void> correctGap(WidgetRef ref, BalanceGap gap, String currency) {
+Future<void> correctGap(WidgetRef ref, BalanceGap gap, String currency) =>
+    recordGapCorrection(ref.read(balancesRepositoryProvider), gap, currency);
+
+/// [correctGap] in [repository]. Two balances printed in the same minute
+/// leave no time between them: the correction then goes with the later one
+/// and states its balance, so the balances that follow count from it.
+Future<void> recordGapCorrection(
+  BalancesRepository repository,
+  BalanceGap gap,
+  String currency,
+) {
   final at = gap.to.occurredAt.subtract(const Duration(seconds: 1));
-  return ref
-      .read(balancesRepositoryProvider)
-      .addGapCorrection(
-        gap.accountId,
-        differenceMinor: gap.gapMinor,
-        at: at.isAfter(gap.from.occurredAt) || identical(gap.from, gap.to)
-            ? at
-            : gap.from.occurredAt,
-        currency: currency,
-      );
+  if (!identical(gap.from, gap.to) &&
+      !gap.to.occurredAt.isAfter(gap.from.occurredAt)) {
+    return repository.setBalance(
+      gap.accountId,
+      statedMinor: gap.reportedMinor,
+      differenceMinor: gap.gapMinor,
+      at: gap.to.occurredAt,
+      currency: currency,
+    );
+  }
+  return repository.addGapCorrection(
+    gap.accountId,
+    differenceMinor: gap.gapMinor,
+    at: at.isAfter(gap.from.occurredAt) || identical(gap.from, gap.to)
+        ? at
+        : gap.from.occurredAt,
+    currency: currency,
+  );
 }
 
 class _Body extends ConsumerWidget {
@@ -239,24 +258,28 @@ class _Body extends ConsumerWidget {
                 for (final a in right)
                   ListTile(
                     leading: AccountLetter(a.account.name),
-                    title: Text(
-                      a.account.name,
-                      style: theme.textTheme.titleMedium,
+                    // The amount moves under the name at larger text, so
+                    // the line under it keeps its words whole.
+                    title: BesideOrUnder(
+                      gap: 12,
+                      lead: Text(
+                        a.account.name,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      end: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            shownMoney(context, a.heldMinor),
+                            style: AppTypography.rowAmount(
+                              theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          const Tag(BalanceText.matches, tone: Tone.success),
+                        ],
+                      ),
                     ),
                     subtitle: const Text(BalanceText.everyMessageAgrees),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          shownMoney(context, a.heldMinor),
-                          style: AppTypography.rowAmount(
-                            theme.colorScheme.onSurface,
-                          ),
-                        ),
-                        const Tag(BalanceText.matches, tone: Tone.success),
-                      ],
-                    ),
                   ),
               ],
             ),

@@ -53,7 +53,7 @@ class LeakageBreakdown {
       }
       // A draw's access fee is a Fuliza charge, as the journal posts it.
       if (entry.kind != TransactionKind.fulizaDraw) {
-        fees += entry.feeMinor;
+        fees += feeOf(entry);
       } else if (journal == null) {
         fulizaFees += entry.feeMinor;
       }
@@ -86,7 +86,8 @@ class LeakageBreakdown {
             LedgerRole.correction ||
             LedgerRole.betweenSpaces ||
             LedgerRole.lending ||
-            LedgerRole.reversal:
+            LedgerRole.reversal ||
+            LedgerRole.leftOut:
           break;
       }
     }

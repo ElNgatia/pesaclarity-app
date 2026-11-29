@@ -67,7 +67,7 @@ class _Vault {
     ),
     vaultTokenSourceProvider.overrideWithValue(
       SessionVaultTokenSource(
-        () async =>
+        ({required asked}) async =>
             online ? 'token' : throw const AuthFailure(AuthFailureKind.network),
       ),
     ),
@@ -151,8 +151,11 @@ void main() {
     sessionStoreProvider.overrideWithValue(
       InMemorySessionStore(
         signedIn
+            // As this version saves it, with the next refresh token named:
+            // one it named at this start would be sent only 2 seconds on.
             ? const StoredSession(
                 refreshToken: 'refresh-made-up-0001',
+                nextRefreshToken: 'next-made-up-token-0001-aaaaaaaaaaaaaaaaaaA',
                 accountId: 'account-test-1',
                 deviceId: 'device-test-1',
               )

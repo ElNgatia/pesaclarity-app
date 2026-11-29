@@ -35,6 +35,10 @@ abstract interface class StatementImportsRepository {
   /// that left out the charge its statement shows. Returns whether it
   /// changed.
   Future<bool> fillMissingFee(int id, int feeMinor);
+
+  /// Sets transaction [id]'s balance after it to [balanceMinor], what the
+  /// statement line it matched prints.
+  Future<void> keepBalance(int id, int balanceMinor);
 }
 
 class DriftStatementImportsRepository implements StatementImportsRepository {
@@ -101,6 +105,12 @@ class DriftStatementImportsRepository implements StatementImportsRepository {
             .write(TransactionsCompanion(feeMinor: Value(feeMinor)));
     return updated > 0;
   }
+
+  @override
+  Future<void> keepBalance(int id, int balanceMinor) =>
+      (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(balanceAfterMinor: Value(balanceMinor)),
+      );
 }
 
 final statementImportsRepositoryProvider = Provider<StatementImportsRepository>(

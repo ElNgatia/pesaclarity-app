@@ -108,6 +108,7 @@ List<StatementPage> mpesaStatementPages({
   int opening = octoberOpening,
   String period = '01 Oct 2026 - 31 Oct 2026',
   Set<String> omit = const {},
+  String? mobileNumber,
 }) {
   var balance = opening;
   final lines = <List<String>>[];
@@ -141,6 +142,7 @@ List<StatementPage> mpesaStatementPages({
     typesetPage([
       'M-PESA STATEMENT',
       'Customer Name: JOHN DOE',
+      if (mobileNumber != null) 'Mobile Number: $mobileNumber',
       'Statement Period: $period',
       'DETAILED STATEMENT',
       [

@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/savings_repository.dart';
 import '../../../domain/savings/savings_account.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
@@ -11,6 +10,7 @@ import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/selector_field.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/savings_providers.dart';
 import 'savings_text.dart';
 
 /// Opens "Update balance" for [account]: what the savings app shows now,
@@ -72,13 +72,13 @@ class _UpdateSavingsBalanceSheetState
     setState(() => _busy = true);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final repository = ref.read(savingsRepositoryProvider);
+    final savings = ref.read(savingsActionsProvider);
     for (final e in loose) {
-      await repository.assignEntry(e.transactionId, _chosen[e.transactionId]);
+      await savings.assignEntry(e.transactionId, _chosen[e.transactionId]);
     }
     final typed = _typed;
     if (typed.isNotEmpty) {
-      await repository.updateBalances(
+      await savings.updateBalances(
         _account.accountId,
         balanceByPocket: typed,
         at: ref.read(clockProvider)(),

@@ -10,8 +10,10 @@ DedupeFields _fields({
   String? counterparty,
   String? key,
   bool dayOnly = false,
+  TransactionKind? kind,
 }) => DedupeFields(
   dayOnly: dayOnly,
+  kind: kind,
   amountMinor: amount,
   direction: direction,
   occurredAt: at ?? DateTime.utc(2026, 10, 26, 6, 15),
@@ -33,6 +35,68 @@ void main() {
         ],
       ),
       [7],
+    );
+  });
+
+  test('the same dedupe key the other way, or of another kind, is other '
+      'money', () {
+    // A payment Fuliza paid in full and Fuliza's line for it print one
+    // code, amount and minute.
+    const key = 'TJC0000003|100000|2026-10-26T10:45Z';
+    final payment = LedgerCandidate(
+      1,
+      _fields(
+        amount: 100000,
+        receipt: 'TJC0000003',
+        key: key,
+        kind: TransactionKind.till,
+      ),
+    );
+    final draw = LedgerCandidate(
+      2,
+      _fields(
+        amount: 100000,
+        direction: TransactionDirection.inflow,
+        receipt: 'TJC0000003',
+        key: '$key|inflow|fulizaDraw',
+        kind: TransactionKind.fulizaDraw,
+      ),
+    );
+    expect(
+      matchStatementLines(
+        [
+          _fields(
+            amount: 100000,
+            direction: TransactionDirection.inflow,
+            receipt: 'TJC0000003',
+            key: key,
+            kind: TransactionKind.fulizaDraw,
+          ),
+          _fields(
+            amount: 100000,
+            receipt: 'TJC0000003',
+            key: key,
+            kind: TransactionKind.till,
+          ),
+        ],
+        [payment, draw],
+      ),
+      [2, 1],
+    );
+    expect(
+      matchStatementLines(
+        [_fields(key: 'K', kind: TransactionKind.fulizaRepayment)],
+        [LedgerCandidate(5, _fields(key: 'K', kind: TransactionKind.till))],
+      ),
+      [null],
+    );
+    expect(
+      matchStatementLines(
+        [_fields(key: 'K', kind: TransactionKind.sent)],
+        [LedgerCandidate(5, _fields(key: 'K', kind: TransactionKind.bank))],
+      ),
+      [5],
+      reason: 'a bank alert can be any kind',
     );
   });
 
@@ -176,6 +240,101 @@ void main() {
         ),
         [null],
       );
+    });
+
+    group('a card payment its message gave in dollars', () {
+      // USD 10.00, about KES 1,300 at the day's rate.
+      DedupeFields card({int inShillings = 130000}) => DedupeFields(
+        amountMinor: 1000,
+        direction: TransactionDirection.outflow,
+        occurredAt: DateTime.utc(2026, 9, 2, 18, 6),
+        inLineCurrencyMinor: inShillings,
+      );
+
+      test("matches the line for it in the account's currency", () {
+        expect(
+          matchStatementLines(
+            [
+              _fields(
+                at: day,
+                amount: 129000,
+                receipt: 'FT26245AAA02',
+                dayOnly: true,
+              ),
+            ],
+            [LedgerCandidate(3, card())],
+            dayOffset: eat,
+          ),
+          [3],
+        );
+      });
+
+      test('matches none when two lines could be it', () {
+        // The bank's debit for it and a purchase in shillings that day: the
+        // purchase is closer to the day's rate, and either could be it.
+        expect(
+          matchStatementLines(
+            [
+              _fields(
+                at: day,
+                amount: 125000,
+                receipt: 'FT26245AAA01',
+                dayOnly: true,
+              ),
+              _fields(
+                at: day,
+                amount: 136000,
+                receipt: 'FT26245AAA02',
+                dayOnly: true,
+              ),
+            ],
+            [LedgerCandidate(3, card())],
+            dayOffset: eat,
+          ),
+          [null, null],
+        );
+        // Two lines of one amount: either is the same money.
+        expect(
+          matchStatementLines(
+            [
+              _fields(at: day, amount: 129000, dayOnly: true),
+              _fields(at: day, amount: 129000, dayOnly: true),
+            ],
+            [LedgerCandidate(3, card())],
+            dayOffset: eat,
+          ),
+          [3, null],
+        );
+        // One line two payments of different amounts could be.
+        expect(
+          matchStatementLines(
+            [_fields(at: day, amount: 129000, dayOnly: true)],
+            [
+              LedgerCandidate(3, card()),
+              LedgerCandidate(4, card(inShillings: 124000)),
+            ],
+            dayOffset: eat,
+          ),
+          [null],
+        );
+      });
+
+      test('never by its amount, another day or beyond the card rule', () {
+        // KES 10.00 on its day is not USD 10.00.
+        expect(match(_fields(at: day, amount: 1000, dayOnly: true), card()), [
+          null,
+        ]);
+        expect(
+          match(
+            _fields(at: DateTime.utc(2026, 9, 2, 21), dayOnly: true),
+            card(inShillings: 150000),
+          ),
+          [null],
+          reason: 'the next day in Nairobi',
+        );
+        // KES 1,500 for about 1,300: more than the 10% a card allows.
+        expect(match(_fields(at: day, dayOnly: true), card()), [null]);
+      });
     });
   });
 }

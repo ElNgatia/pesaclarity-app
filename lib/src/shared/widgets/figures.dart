@@ -9,18 +9,19 @@ import '../../theme/pesa_colors.dart';
 import 'amounts_hidden.dart';
 
 /// An amount, such as `24,330.50` or `KES 102,865`, laid out as one piece
-/// that never breaks: not at its commas or decimal point, and not between
-/// its currency code and the number either. When the line before it has
-/// no room, the whole amount goes onto a line of its own.
+/// that never breaks at its commas or decimal point. Its currency code
+/// stays on the number's line too, unless the line is too narrow for both:
+/// then the code goes above the number. When the line before it has no
+/// room, the whole amount goes onto a line of its own.
 ///
 /// It is never shrunk or cut to fit. With larger text it grows as Android
 /// grows large text (see [figureTextScaler]): small amounts as much as body
 /// text, large ones such as a lead card's figure less, but never below
 /// their usual size. The layouts around it ([FigureRow], [LabelValueRow]
 /// and the lead card) give it a line wide enough. Only where no line on the
-/// screen is that wide, as with a seven-figure amount at twice the text
-/// size on a narrow phone, does it scroll sideways, still whole, rather
-/// than split.
+/// screen is as wide as the number alone, as with a ten-figure amount at
+/// twice the text size on a narrow phone, does it scroll sideways, still
+/// whole, rather than split.
 class FigureText extends StatelessWidget {
   const FigureText(this.value, {required this.style, super.key});
 
@@ -39,15 +40,22 @@ class FigureText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final fits = numberWidth(context, value, style) <= constraints.maxWidth;
-      // Never wrapped, so the code and the number stay on one line.
+      final scaler = figureTextScaler(context, style);
+      final size = _measure(context, value, style, scaler);
+      final fits = size.width <= constraints.maxWidth;
+      // The code and the number part only where both do not fit on one
+      // line; the number, with no space in it, never breaks.
+      final wraps = !fits && size.minIntrinsicWidth <= constraints.maxWidth;
       final text = Text(
         value,
         style: style,
-        textScaler: figureTextScaler(context, style),
-        softWrap: false,
+        textScaler: scaler,
+        softWrap: wraps,
       );
-      return readAsAmount(value, fits ? text : _FadingScroll(child: text));
+      return readAsAmount(
+        value,
+        fits || wraps ? text : _FadingScroll(child: text),
+      );
     },
   );
 }

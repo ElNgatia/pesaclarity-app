@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../data/database/app_database.dart';
+import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/categories_repository.dart';
 import '../../../data/repositories/debts_repository.dart';
 import '../../../data/repositories/journal_repository.dart';
@@ -12,6 +13,7 @@ import '../../../domain/plan/month_plan.dart';
 import '../../../domain/plan/month_snapshot.dart';
 import '../../../domain/plan/payday.dart';
 import '../../../domain/plan/plan_groups.dart';
+import '../../../domain/plan/plan_inputs.dart' as plan;
 import '../../../domain/plan/surplus_split.dart';
 import '../../../domain/time/calendar.dart';
 import '../../debts/application/debts_overview_provider.dart';
@@ -48,6 +50,27 @@ final monthCloseProvider = FutureProvider<List<YearMonth>>((ref) async {
     now: now,
     journal: await readJournal(ref),
   );
+});
+
+/// Takes arrears for bills that turn out to have been paid out of the next
+/// month's plan, after each change to the ledger: money can reach a closed
+/// month after it was frozen (see [settleCarriedArrears]). Plan waits on it.
+final carriedArrearsProvider = FutureProvider<void>((ref) async {
+  ref.watch(ledgerChangesProvider);
+  await ref.watch(monthCloseProvider.future);
+  final plan = ref.watch(planRepositoryProvider);
+  final transactions = ref.watch(transactionsRepositoryProvider);
+  final journal = await readJournal(ref);
+  // All of it or none: an arrear lowered in one month changes the next.
+  await ref
+      .watch(appDatabaseProvider)
+      .transaction(
+        () => settleCarriedArrears(
+          plan: plan,
+          transactions: transactions,
+          journal: journal,
+        ),
+      );
 });
 
 /// Every category, by name, for labels and the bill form.
@@ -132,7 +155,7 @@ final planViewProvider = FutureProvider.family<PlanView, YearMonth>((
 ) async {
   // Spent and paid follow every change to the ledger.
   ref.watch(ledgerChangesProvider);
-  await ref.watch(monthCloseProvider.future);
+  await ref.watch(carriedArrearsProvider.future);
   final repository = ref.watch(planRepositoryProvider);
   final today = CalendarDate.local(ref.watch(clockProvider)());
   final plan = await repository.monthPlan(month);
@@ -187,7 +210,7 @@ class PaydayProposal {
 /// The payday autopilot: null outside the days after this month's payday.
 final paydayProvider = FutureProvider<PaydayProposal?>((ref) async {
   ref.watch(ledgerChangesProvider);
-  await ref.watch(monthCloseProvider.future);
+  await ref.watch(carriedArrearsProvider.future);
   final now = ref.watch(clockProvider)();
   final today = CalendarDate.local(now);
   final month = today.yearMonth;
@@ -229,3 +252,65 @@ void refreshPlan(WidgetRef ref) {
   ref.invalidate(safeToSpendTodayProvider);
   ref.invalidate(cashFlowForecastProvider);
 }
+
+/// What the person does with the plan and the payday checklist. Each is
+/// the repository's own step (see [PlanRepository] and [PaydayRepository]);
+/// the screens ask for it here, and reload with [refreshPlan] after.
+class PlanActions {
+  PlanActions(this._ref);
+
+  final Ref _ref;
+
+  PlanRepository get _plan => _ref.read(planRepositoryProvider);
+
+  /// Recurring bill [id], to edit; null when it is gone.
+  Future<plan.RecurringBill?> recurringBill(int id) => _plan.recurringBill(id);
+
+  /// Adds a recurring bill, or updates the one with [id]; its id.
+  Future<int> saveRecurring({
+    int? id,
+    required String name,
+    required int? categoryId,
+    required int amountMinor,
+    required RecurrenceFrequency frequency,
+    required CalendarDate startDate,
+    CalendarDate? endDate,
+  }) => _plan.saveRecurring(
+    id: id,
+    name: name,
+    categoryId: categoryId,
+    amountMinor: amountMinor,
+    frequency: frequency,
+    startDate: startDate,
+    endDate: endDate,
+  );
+
+  /// Stops recurring bill [id] from [from] onwards.
+  Future<void> stopRecurring(int id, {required YearMonth from}) =>
+      _plan.stopRecurring(id, from: from);
+
+  /// Adds a one-off or arrear, or updates the one with the item's id; its
+  /// id.
+  Future<int> saveBudgetItem(plan.BudgetItem item) =>
+      _plan.saveBudgetItem(item);
+
+  /// Deletes one-off or arrear [id].
+  Future<void> deleteBudgetItem(int id) => _plan.deleteBudgetItem(id);
+
+  /// The share of a surplus that goes to debt, in basis points.
+  Future<void> setSurplusDebtShareBasisPoints(int basisPoints) =>
+      _plan.setSurplusDebtShareBasisPoints(basisPoints);
+
+  /// Ticks payday task [taskKey] in [month] on or off.
+  Future<void> setPaydayTicked(
+    YearMonth month,
+    String taskKey, {
+    required bool done,
+  }) => _ref.read(paydayRepositoryProvider).setTicked(month, taskKey, done);
+
+  /// "Hide until next payday" for [month].
+  Future<void> dismissPayday(YearMonth month) =>
+      _ref.read(paydayRepositoryProvider).dismiss(month);
+}
+
+final planActionsProvider = Provider<PlanActions>(PlanActions.new);

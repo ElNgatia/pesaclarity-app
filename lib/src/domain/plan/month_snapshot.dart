@@ -77,3 +77,88 @@ List<YearMonth> monthsToFreeze({
   }
   return months;
 }
+
+/// An arrear a closed month handed on, as Plan keeps it right when money
+/// reaches the closed month later: what the arrear was when the month was
+/// frozen, its cap, and what Plan last left it at.
+class CarriedArrear {
+  const CarriedArrear({
+    required this.itemId,
+    required this.month,
+    required this.name,
+    required this.categoryId,
+    required this.frozenMinor,
+    required this.leftMinor,
+  });
+
+  /// As [item] stands now, taken as frozen.
+  factory CarriedArrear.of(BudgetItem item) => CarriedArrear(
+    itemId: item.id,
+    month: item.month,
+    name: item.name,
+    categoryId: item.categoryId,
+    frozenMinor: item.amountMinor,
+    leftMinor: item.amountMinor,
+  );
+
+  /// Null when [json] is not one.
+  static CarriedArrear? fromJson(Object? json) {
+    if (json case {
+      'item': final int? itemId,
+      'month': final int month,
+      'name': final String name,
+      'category': final int? categoryId,
+      'frozen': final int frozenMinor,
+      'left': final int leftMinor,
+    }) {
+      return CarriedArrear(
+        itemId: itemId,
+        month: YearMonth.fromKey(month),
+        name: name,
+        categoryId: categoryId,
+        frozenMinor: frozenMinor,
+        leftMinor: leftMinor,
+      );
+    }
+    return null;
+  }
+
+  /// The arrear's plan item; null while Plan has taken it out because
+  /// nothing is unpaid, so it can come back.
+  final int? itemId;
+
+  /// The month whose plan it is in: the one after the closed month.
+  final YearMonth month;
+  final String name;
+  final int? categoryId;
+
+  /// What it was when its month was frozen, or what the person last set it
+  /// to: it never goes above this.
+  final int frozenMinor;
+
+  /// What Plan last left it at; 0 once taken out.
+  final int leftMinor;
+
+  CarriedArrear copyWith({
+    required int? itemId,
+    String? name,
+    int? categoryId,
+    int? leftMinor,
+  }) => CarriedArrear(
+    itemId: itemId,
+    month: month,
+    name: name ?? this.name,
+    categoryId: categoryId ?? this.categoryId,
+    frozenMinor: frozenMinor,
+    leftMinor: leftMinor ?? this.leftMinor,
+  );
+
+  Map<String, Object?> toJson() => {
+    'item': itemId,
+    'month': month.key,
+    'name': name,
+    'category': categoryId,
+    'frozen': frozenMinor,
+    'left': leftMinor,
+  };
+}

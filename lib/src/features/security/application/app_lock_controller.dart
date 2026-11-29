@@ -23,7 +23,8 @@ enum LockStatus {
   /// The database key is released.
   unlocked,
 
-  /// Lock settings could not be read.
+  /// The secure storage could not be read: the lock settings, the PIN
+  /// record or the database key.
   failed,
 }
 
@@ -34,6 +35,7 @@ final class AppLockState {
     this.settings = const LockSettings(),
     this.attempts = const PinAttempts(),
     this.keyReleased = false,
+    this.failedRetries = 0,
   });
 
   final LockStatus status;
@@ -44,16 +46,24 @@ final class AppLockState {
   /// stays true when the app locks again on return from the background.
   final bool keyReleased;
 
+  /// How many times Try again has failed since the secure storage last
+  /// opened in this run. Until it has, the failure screen offers only Try
+  /// again, so a passing glitch cannot lead anyone to erase records that
+  /// would have opened a minute later.
+  final int failedRetries;
+
   AppLockState copyWith({
     LockStatus? status,
     LockSettings? settings,
     PinAttempts? attempts,
     bool? keyReleased,
+    int? failedRetries,
   }) => AppLockState(
     status: status ?? this.status,
     settings: settings ?? this.settings,
     attempts: attempts ?? this.attempts,
     keyReleased: keyReleased ?? this.keyReleased,
+    failedRetries: failedRetries ?? this.failedRetries,
   );
 }
 
@@ -64,6 +74,7 @@ enum PinCheck { correct, wrong, waiting }
 class AppLockController extends Notifier<AppLockState> {
   String? _key;
   DateTime? _backgroundedAt;
+  int _failedRetries = 0;
 
   KeyVault get _vault => ref.read(keyVaultProvider);
   DateTime _now() => ref.read(clockProvider)();
@@ -78,8 +89,14 @@ class AppLockController extends Notifier<AppLockState> {
 
   /// Reads the lock settings again after a failure.
   Future<void> retry() async {
-    state = const AppLockState(status: LockStatus.loading);
+    state = AppLockState(
+      status: LockStatus.loading,
+      failedRetries: _failedRetries,
+    );
     await _load();
+    if (state.status == LockStatus.failed) {
+      state = state.copyWith(failedRetries: ++_failedRetries);
+    }
   }
 
   Future<void> _load() async {
@@ -89,6 +106,7 @@ class AppLockController extends Notifier<AppLockState> {
       );
       final attempts = await _vault.readAttempts();
       if (settings.pinSet) {
+        _failedRetries = 0;
         state = AppLockState(
           status: LockStatus.locked,
           settings: settings,
@@ -98,15 +116,23 @@ class AppLockController extends Notifier<AppLockState> {
       }
       final key = await _vault.readOrCreateOpenKey();
       _release(key, settings);
+      _failedRetries = 0;
       state = AppLockState(
         status: LockStatus.unlocked,
         settings: settings,
         keyReleased: true,
       );
     } catch (error, stack) {
-      debugPrint('App lock settings could not be read: $error\n$stack');
-      state = const AppLockState(status: LockStatus.failed);
+      _fail(error, stack);
     }
+  }
+
+  void _fail(Object error, StackTrace stack) {
+    debugPrint('The secure storage could not be read: $error\n$stack');
+    state = AppLockState(
+      status: LockStatus.failed,
+      failedRetries: _failedRetries,
+    );
   }
 
   /// At startup, lets screenshots through when the person has allowed them.
@@ -136,9 +162,21 @@ class AppLockController extends Notifier<AppLockState> {
 
   /// Checks [pin], counting wrong tries toward the growing wait.
   ///
-  /// Unlocks the app when it is locked and the PIN is right.
+  /// Unlocks the app when it is locked and the PIN is right. While locked,
+  /// a PIN record or count of tries that cannot be read or saved fails app
+  /// lock as at start, and the failure screen shows.
   Future<PinCheck> enterPin(String pin) async {
     if (retryAt != null) return PinCheck.waiting;
+    if (state.status != LockStatus.locked) return _checkPin(pin);
+    try {
+      return await _checkPin(pin);
+    } catch (error, stack) {
+      _fail(error, stack);
+      return PinCheck.wrong;
+    }
+  }
+
+  Future<PinCheck> _checkPin(String pin) async {
     final key = await _vault.unlockWithPin(pin);
     if (key == null) {
       final failed = state.attempts.failed + 1;
@@ -162,15 +200,23 @@ class AppLockController extends Notifier<AppLockState> {
   }
 
   /// Shows the biometric prompt if fingerprint unlock is on; true on unlock.
+  ///
+  /// A copy of the key that cannot be read fails app lock, as at start.
   Future<bool> unlockWithBiometric() async {
     if (state.status != LockStatus.locked) return false;
     if (!state.settings.biometricEnabled) return false;
     if (!await ref.read(biometricAuthenticatorProvider).authenticate()) {
       return false;
     }
-    final key = await _vault.readBiometricKey();
-    if (key == null || state.status != LockStatus.locked) return false;
-    await _vault.clearAttempts();
+    final String? key;
+    try {
+      key = await _vault.readBiometricKey();
+      if (key == null || state.status != LockStatus.locked) return false;
+      await _vault.clearAttempts();
+    } catch (error, stack) {
+      if (state.status == LockStatus.locked) _fail(error, stack);
+      return false;
+    }
     _release(key, state.settings);
     state = state.copyWith(
       status: LockStatus.unlocked,

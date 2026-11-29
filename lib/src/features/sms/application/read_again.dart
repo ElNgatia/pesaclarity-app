@@ -242,21 +242,53 @@ class ReadAgainController extends Notifier<ReadAgainState> {
   /// Reads every message again on its own when the readers are newer than
   /// the ones that last read them all. A note on Home says what changed,
   /// if anything did.
+  ///
+  /// Also once for accounts whose messages can print neither a time nor a
+  /// code ([repeatsKey]): earlier versions kept only the first of two such
+  /// payments whose messages read the same, and the inbox still has the
+  /// others.
   Future<void> readIfNewer(List<Institution> selected) async {
     if (selected.isEmpty || state.reading) return;
     final last = await _last();
     final current = ReaderVersions.of(selected);
+    final repeats = await _repeatsUnread(selected);
     if (last == null) {
       // Messages read before the readers were noted: read them again once.
       if (!await ref.read(messageReadsRepositoryProvider).hasUnnotedReads()) {
         await _save(LastRead(readers: current));
+        await _noteRepeatsRead();
         return;
       }
-    } else if (!current.newerThan(last.readers)) {
+    } else if (!current.newerThan(last.readers) && !repeats) {
       return;
     }
-    await _run(automatic: true);
+    if (await _run(automatic: true)) await _noteRepeatsRead();
   }
+
+  /// Where a space notes that its messages were read again since payments
+  /// whose messages read the same are told apart by when they arrived.
+  static const repeatsKey = 'sms.repeatsRead';
+
+  /// Whether [selected] has an account whose messages can print neither a
+  /// time nor a code, and its messages were not read again since.
+  Future<bool> _repeatsUnread(List<Institution> selected) async {
+    final repeats = selected.any(
+      (i) => i.pack.rules.any(
+        (r) =>
+            !r.pattern.pattern.contains('(?<time>') &&
+            !r.pattern.pattern.contains('(?<receipt>'),
+      ),
+    );
+    if (!repeats) return false;
+    final done = await ref
+        .read(appSettingsRepositoryProvider)
+        .readJson(repeatsKey);
+    return done == null;
+  }
+
+  Future<void> _noteRepeatsRead() => ref
+      .read(appSettingsRepositoryProvider)
+      .writeJson(repeatsKey, {'done': true});
 
   /// Notes a read of every message by [selected]'s readers, as the first
   /// scan is, so they are not read again until the readers are newer.
@@ -274,6 +306,8 @@ class ReadAgainController extends Notifier<ReadAgainState> {
         messages: messages,
       ),
     );
+    // Read by these readers, so nothing like it was dropped.
+    await _noteRepeatsRead();
   }
 
   Future<bool> _run({required bool automatic, DateTime? since}) async {

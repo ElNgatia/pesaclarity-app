@@ -4,11 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/accounts_repository.dart';
-import '../../../data/repositories/day_closes_repository.dart';
-import '../../../data/repositories/journal_repository.dart';
-import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/close/day_close.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/people/people.dart';
@@ -39,37 +34,7 @@ import '../../spaces/application/spaces_providers.dart';
 import '../../tabs/application/tabs_providers.dart';
 import '../../tabs/presentation/tab_screens.dart';
 import '../application/business_day_providers.dart';
-
-/// Today's drawer: what it should hold from the records.
-final todayCashProvider = FutureProvider<DayCash>((ref) async {
-  ref.watch(ledgerChangesProvider);
-  final business = await ref.watch(businessDayProvider.future);
-  final today = business.dayOf(ref.watch(clockProvider)());
-  final cash = [
-    for (final a in await ref.watch(accountsRepositoryProvider).openings())
-      if (a.type == AccountType.cash) a,
-  ];
-  final entries = await ref
-      .watch(transactionsRepositoryProvider)
-      .ledgerEntries(from: DateTime.utc(1970), to: business.endOf(today));
-  return dayCash(
-    cash,
-    entries,
-    balances: await readJournal(ref),
-    day: today,
-    business: business,
-  );
-});
-
-/// Money in today with no record yet.
-final unmatchedTodayProvider = FutureProvider<List<LedgerEntry>>((ref) async {
-  ref.watch(ledgerChangesProvider);
-  final business = await ref.watch(businessDayProvider.future);
-  final today = business.dayOf(ref.watch(clockProvider)());
-  return ref
-      .watch(salesControllerProvider)
-      .unmatchedOn(today, business: business);
-});
+import '../application/close_day_providers.dart';
 
 /// What happens to a difference between the drawer and the records.
 enum _Difference { note, book }
@@ -112,17 +77,16 @@ class _CloseDayScreenState extends ConsumerState<CloseDayScreen> {
         await ref.read(salesControllerProvider).bookCashDifference(gap);
       }
       final note = _note.text.trim();
-      await ref
-          .read(dayClosesRepositoryProvider)
-          .save(
-            DayClose(
-              day: business.dayOf(now),
-              expectedMinor: cash.expectedMinor,
-              countedMinor: counted,
-              note: note.isEmpty ? null : note,
-            ),
-            at: now,
-          );
+      await saveDayClose(
+        ref,
+        DayClose(
+          day: business.dayOf(now),
+          expectedMinor: cash.expectedMinor,
+          countedMinor: counted,
+          note: note.isEmpty ? null : note,
+        ),
+        at: now,
+      );
       navigator.pop();
       if (navigator.mounted) {
         showNote(

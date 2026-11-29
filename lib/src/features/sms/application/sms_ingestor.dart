@@ -14,6 +14,7 @@ import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/accounts/mpesa_family.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
 import '../../../domain/enums.dart' show AccountType;
+import '../../../domain/ledger/message_identity.dart';
 import '../../../domain/reader/reading_template.dart';
 import '../../../domain/savings/savings_product.dart' show mshwariBalanceIn;
 import '../../accounts/domain/institution.dart';
@@ -157,20 +158,28 @@ String readByOf(ParsedTransaction parsed) =>
     '$engineVersion ${parsed.packId}@${parsed.packVersion}';
 
 /// Whether [fresh] reads any field of [row] differently. Its account and
-/// currency are left to `MessageRecheck`.
-bool readsDifferently(TransactionRecord row, TransactionsCompanion fresh) =>
+/// currency are left to `MessageRecheck`. With [statementSays], a statement
+/// gave [row] its fee and balance (see
+/// `MessageReadsRepository.confirmedByStatement`), so the message's are
+/// not compared.
+bool readsDifferently(
+  TransactionRecord row,
+  TransactionsCompanion fresh, {
+  bool statementSays = false,
+}) =>
     !row.occurredAt.isAtSameMomentAs(fresh.occurredAt.value) ||
     row.amountMinor != fresh.amountMinor.value ||
     row.direction != fresh.direction.value ||
     row.kind != fresh.kind.value ||
-    row.feeMinor != fresh.feeMinor.value ||
+    (!statementSays && row.feeMinor != fresh.feeMinor.value) ||
     row.counterpartyKind != fresh.counterpartyKind.value ||
     row.counterpartyValue != fresh.counterpartyValue.value ||
     row.counterpartyName != fresh.counterpartyName.value ||
     row.receiptNo != fresh.receiptNo.value ||
     row.linkedReceiptNo != fresh.linkedReceiptNo.value ||
     row.dedupeKey != fresh.dedupeKey.value ||
-    row.balanceAfterMinor != fresh.balanceAfterMinor.value ||
+    (!statementSays &&
+        row.balanceAfterMinor != fresh.balanceAfterMinor.value) ||
     row.owedAfterMinor != fresh.owedAfterMinor.value ||
     (fresh.otherBalanceMinor.present &&
         fresh.otherBalanceMinor.value != null &&
@@ -276,7 +285,7 @@ class SmsIngestor {
     };
     final reads = _reads;
     final known = reads == null
-        ? const <String, StoredReading>{}
+        ? const <String, List<StoredReading>>{}
         : await reads.stored(hashes);
     final inReview = reads == null
         ? const <String, (int, bool)>{}
@@ -291,9 +300,42 @@ class SmsIngestor {
             for (final hash in hashes)
               if (!known.containsKey(hash) && !setAside.contains(hash)) hash,
           });
+    // When the network stamped each message, where the phone says and it
+    // is not when the phone got it.
+    final stamped = Map<ParsedTransaction, DateTime>.identity();
+    for (final (i, result) in results.indexed) {
+      if (result is ParsedTransaction) {
+        if (sentAtOf(messages[i]) case final at?) stamped[result] = at;
+      }
+    }
+    // The transaction [p]'s message made, if it is stored: one from a
+    // message with the same text that, unless the text prints its time or
+    // code, arrived at the same time (see isSameMessage).
+    StoredReading? storedOf(ParsedTransaction p) {
+      final namesItself = p.timeFromMessage || printsCode(p.receipt);
+      StoredReading? best;
+      for (final s in known[p.rawHash] ?? const <StoredReading>[]) {
+        final at = s.record.occurredAt;
+        if (!isSameMessage(
+          storedAt: at,
+          at: p.time,
+          alsoAt: stamped[p],
+          namesItself: namesItself,
+        )) {
+          continue;
+        }
+        if (best == null ||
+            arrivalGap(at, p.time, stamped[p]) <
+                arrivalGap(best.record.occurredAt, p.time, stamped[p])) {
+          best = s;
+        }
+      }
+      return best;
+    }
+
     // Stored before, set aside, dealt with in review, or in another space.
-    bool settled(String hash) =>
-        known.containsKey(hash) ||
+    bool settled(String hash, {ParsedTransaction? parsed}) =>
+        (parsed == null ? known.containsKey(hash) : storedOf(parsed) != null) ||
         setAside.contains(hash) ||
         elsewhere.contains(hash) ||
         (inReview[hash]?.$2 ?? false);
@@ -331,7 +373,7 @@ class SmsIngestor {
         if (result is! ParsedTransaction ||
             accountOn(result) != mpesaInstitutionId ||
             isPochiOwnAccount(result.ownAccount) ||
-            (!again && settled(result.rawHash))) {
+            (!again && settled(result.rawHash, parsed: result))) {
           continue;
         }
         order.add(i);
@@ -374,15 +416,16 @@ class SmsIngestor {
             }
           }
           final line = lineReads[i];
-          if (settled(rawHash)) {
+          if (settled(rawHash, parsed: result)) {
             settledCount++;
-            final row = known[rawHash];
+            final row = storedOf(result);
             if (again && row != null && reads != null) {
               if (await _readAgain(
                 reads,
                 row,
                 result,
                 otherBalance: otherBalances[rawHash],
+                sentAt: stamped[result],
               )) {
                 updated++;
                 changes.add(
@@ -568,7 +611,7 @@ class SmsIngestor {
         final now = await reads.stored({
           for (final row in rows) ?row.messageHash.value,
         });
-        for (final row in now.values) {
+        for (final row in now.values.expand((r) => r)) {
           changes.add(ReadChange(packId, accountId, row.record.occurredAt));
         }
       }
@@ -616,18 +659,53 @@ class SmsIngestor {
     StoredReading stored,
     ParsedTransaction parsed, {
     int? otherBalance,
+    DateTime? sentAt,
   }) async {
     final row = stored.record;
     if (stored.touched || row.currency != parsed.currency) return false;
-    final fresh = transactionFromParsed(
+    var fresh = transactionFromParsed(
       parsed,
       accountId: row.accountId,
     ).copyWith(otherBalanceMinor: Value(otherBalance));
+    // A message that prints no time is placed when it arrived: the time
+    // stored for that arrival, by whichever stamp a read took, stays.
+    if (!parsed.timeFromMessage &&
+        !row.occurredAt.isAtSameMomentAs(parsed.time) &&
+        isSameMessage(
+          storedAt: row.occurredAt,
+          at: parsed.time,
+          alsoAt: sentAt,
+          namesItself: false,
+        )) {
+      fresh = fresh.copyWith(
+        occurredAt: Value(row.occurredAt),
+        dedupeKey: Value(
+          dedupeKeyFor(
+            receipt: parsed.receipt,
+            amountMinor: parsed.amountMinor,
+            time: row.occurredAt,
+          ),
+        ),
+      );
+    }
+    // Kept under a key of its own beside other money with its code: it
+    // keeps that key.
+    if (isKeyOfItsOwn(row.dedupeKey, fresh.dedupeKey.value)) {
+      fresh = fresh.copyWith(dedupeKey: Value(row.dedupeKey));
+    }
     final readBy = readByOf(parsed);
-    if (!readsDifferently(row, fresh)) {
+    // The fee and balance a statement's line gave it stand over the
+    // message's.
+    final statementSays = await reads.confirmedByStatement(row);
+    if (!readsDifferently(row, fresh, statementSays: statementSays)) {
       if (row.readBy != readBy) await reads.stamp(row.id, readBy);
       return false;
     }
-    return reads.update(row, fresh, readBy: readBy);
+    return reads.update(
+      row,
+      fresh,
+      readBy: readBy,
+      statementSays: statementSays,
+    );
   }
 }

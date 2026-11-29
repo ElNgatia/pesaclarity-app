@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
-import '../../../data/repositories/contacts_repository.dart';
 import '../../../domain/documents/document_settings.dart';
 import '../../../domain/documents/receipt.dart';
 import '../../../domain/enums.dart';
+import '../../../domain/people/contact.dart';
 import '../../../domain/people/phone_number.dart';
 import '../../../domain/people/reminder_text.dart';
 import '../../../shared/widgets/app_sheet.dart';
@@ -17,6 +17,7 @@ import '../../../theme/app_typography.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../currency/application/currency_controller.dart';
+import '../../people/application/contacts.dart';
 import '../../people/presentation/remind_sheet.dart';
 import '../../printing/application/document_slips.dart';
 import '../../printing/presentation/print_sheet.dart';
@@ -75,7 +76,7 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
     final customer = receipt?.customer;
     final contact = customer == null
         ? null
-        : await ref.read(contactsRepositoryProvider).byName(customer);
+        : await ref.read(contactActionsProvider).byName(customer);
     if (!mounted) return;
     setState(() {
       _receipt = receipt;
@@ -119,7 +120,7 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
     try {
       if (number != null && r.customer != null) {
         await ref
-            .read(contactsRepositoryProvider)
+            .read(contactActionsProvider)
             .save(Contact(name: r.customer!, phone: number, sendWith: _app));
       }
       final sent = await ref
@@ -139,7 +140,11 @@ class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
       navigator.pop();
     } on Object {
       if (navigator.mounted) {
-        showNote(navigator.context, 'The receipt was not made. Try again.');
+        showNote(
+          navigator.context,
+          'The receipt was not made. Try again.',
+          problem: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);

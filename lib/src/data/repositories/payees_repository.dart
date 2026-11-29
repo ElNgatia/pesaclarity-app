@@ -266,7 +266,9 @@ Future<PayeeDirectory> payeeDirectory(AppDatabase db) async {
 
 /// Points every transaction with a [kind] counterparty at the payee its
 /// identifier resolves to now. Transactions without a counterparty keep the
-/// payee they were given by hand.
+/// payee they were given by hand. Only those whose payee changes are
+/// written, so the rest are not marked changed for the journal, a shared
+/// space or Firefly III.
 Future<void> relinkTransactions(AppDatabase db, PayeeIdentifierKind kind) =>
     db.transaction(() async {
       final directory = await payeeDirectory(db);
@@ -282,12 +284,16 @@ Future<void> relinkTransactions(AppDatabase db, PayeeIdentifierKind kind) =>
               .get();
       for (final value in values) {
         final payee = directory.resolve(PayeeIdentifier.stored(kind, value));
+        final id = payee?.id;
         await (db.update(t)..where(
               (r) =>
                   r.counterpartyKind.equalsValue(kind) &
-                  r.counterpartyValue.equals(value),
+                  r.counterpartyValue.equals(value) &
+                  (id == null
+                      ? r.payeeId.isNotNull()
+                      : r.payeeId.isNull() | r.payeeId.equals(id).not()),
             ))
-            .write(TransactionsCompanion(payeeId: Value(payee?.id)));
+            .write(TransactionsCompanion(payeeId: Value(id)));
       }
     });
 

@@ -57,7 +57,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
         .read(supportOpenerProvider)
         .open(config.link(config.takesAmount ? _shillings : null));
     if (!opened && mounted) {
-      showNote(context, 'No browser could open the page.');
+      showNote(context, 'No browser could open the page.', problem: true);
     }
   }
 

@@ -89,7 +89,35 @@ class CategoryBreakdown {
   /// This window less the one before; negative when spending is lower.
   int get changeMinor => totalMinor - previousMinor;
 
-  /// [row]'s whole-number share of the total.
-  int percentOf(BreakdownRow row) =>
-      totalMinor <= 0 ? 0 : (row.amountMinor * 100 / totalMinor).round();
+  /// What the rows with spending add up to. More than [totalMinor] when a
+  /// row is a refund.
+  int get _spentMinor =>
+      rows.fold(0, (sum, r) => r.amountMinor > 0 ? sum + r.amountMinor : sum);
+
+  /// [row]'s part of what was spent, from 0 to 1: its share of the rows
+  /// with spending. A row that is a refund has none.
+  double shareOf(BreakdownRow row) {
+    final spent = _spentMinor;
+    return spent <= 0 || row.amountMinor <= 0 ? 0 : row.amountMinor / spent;
+  }
+
+  /// [row]'s whole-number share of what was spent (see [shareOf]). The
+  /// shares add up to 100: each is rounded down, and the points left over
+  /// go to the rows that lost most by it, earlier rows first.
+  int percentOf(BreakdownRow row) {
+    final spent = _spentMinor;
+    if (spent <= 0 || row.amountMinor <= 0) return 0;
+    int down(BreakdownRow r) => r.amountMinor * 100 ~/ spent;
+    int lost(BreakdownRow r) => r.amountMinor * 100 % spent;
+    final place = rows.indexOf(row);
+    var left = 100;
+    // The rows that take a point left over before [row] does.
+    var ahead = 0;
+    for (final (i, r) in rows.indexed) {
+      if (r.amountMinor <= 0) continue;
+      left -= down(r);
+      if (lost(r) > lost(row) || (lost(r) == lost(row) && i < place)) ahead++;
+    }
+    return ahead < left ? down(row) + 1 : down(row);
+  }
 }

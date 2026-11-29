@@ -14,7 +14,7 @@ import '../../../domain/documents/invoice.dart';
 import '../../../domain/hours/hours.dart';
 import '../../../domain/tax/tax_pack.dart';
 import '../../../domain/time/calendar.dart';
-import '../../../shared/format/date_labels.dart';
+import '../../../domain/time/date_formats.dart';
 import '../../../theme/pdf_palette.dart';
 
 /// Everything an invoice's PDF shows.

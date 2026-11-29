@@ -102,6 +102,12 @@ enum BookAccountKind {
   /// or saying Fuliza is paid.
   balanceCorrections(BookAccountClass.equity),
 
+  /// Money the person hid from totals (decision 0036): the other side of
+  /// a transaction that moved their account, as its message says, but was
+  /// not theirs to count, such as a dinner the office paid back. Neither
+  /// income nor spending, as a balance correction is not.
+  leftOutOfTotals(BookAccountClass.equity),
+
   /// What Fuliza charged: access fees, daily charges and what repayments
   /// took beyond what was owed, whether a message said so or the balances
   /// show it.
@@ -252,6 +258,9 @@ class BookAccount {
   static const moneyInTransit = ownTransfers;
   static const balanceCorrections = BookAccount.fixed(
     BookAccountKind.balanceCorrections,
+  );
+  static const leftOutOfTotals = BookAccount.fixed(
+    BookAccountKind.leftOutOfTotals,
   );
 
   final BookAccountKind kind;

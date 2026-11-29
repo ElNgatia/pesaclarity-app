@@ -87,18 +87,29 @@ class JournalRepository {
   void dispose() => _counting?.cancel();
 
   /// The records of [accountIds], or of every account, read as balances
-  /// read them but in their own currency, and the other sides of their own
-  /// transfers where those are on another account, by id.
+  /// read them but in their accounts' own currencies, and the other sides
+  /// of their own transfers where those are on another account, by id.
+  ///
+  /// A transaction in another currency than its account, such as a card
+  /// payment abroad, reads as what it moved the account by: at the rate the
+  /// bank took for it (the rate the person got) or else [converter]'s rates
+  /// of its day, and is in `moved` as it moved, by id (see [postJournal]).
+  /// Without a rate it keeps its own currency and posts alone.
   Future<
     ({
       List<AccountOpening> accounts,
       List<LedgerEntry> history,
       Map<int, BookCategory> categories,
       Map<int, LedgerEntry> partners,
+      Map<int, LedgerEntry> moved,
     })
   >
-  _records([Set<int>? accountIds]) async {
-    final transactions = DriftTransactionsRepository(_db);
+  _records(Set<int>? accountIds, CurrencyConverter converter) async {
+    final transactions = DriftTransactionsRepository(
+      _db,
+      converter: converter,
+      inAccountCurrency: true,
+    );
     final history = [
       ...await transactions.ledgerEntries(
         from: DateTime.utc(1970),
@@ -128,6 +139,20 @@ class JournalRepository {
         }
       }
     }
+    final abroad = [
+      for (final e in history)
+        if (e.originalCurrency != null) e.id,
+    ];
+    final moved = <int, LedgerEntry>{};
+    for (var i = 0; i < abroad.length; i += 500) {
+      for (final e in await DriftTransactionsRepository(_db).ledgerEntries(
+        from: DateTime.utc(1970),
+        to: DateTime.utc(9999),
+        ids: abroad.sublist(i, min(i + 500, abroad.length)).toSet(),
+      )) {
+        moved[e.id] = e;
+      }
+    }
     return (
       accounts: [
         for (final a in await DriftAccountsRepository(
@@ -141,12 +166,14 @@ class JournalRepository {
           c.id: (key: c.key, type: c.type),
       },
       partners: partners,
+      moved: moved,
     );
   }
 
   /// Reposts the accounts marked as changed since the last sync, and the
-  /// accounts of own transfers across currencies when the rates they were
-  /// posted at changed.
+  /// accounts of own transfers across currencies and of transactions in
+  /// another currency than their account when the rates they were posted
+  /// at changed.
   Future<JournalSync> sync() => _db.transaction(() async {
     await _markExchangesIfRatesChanged();
     final dirty = {
@@ -175,22 +202,32 @@ class JournalRepository {
 
   static const _ratesPostedKey = 'journal.exchangeRates';
 
-  /// Marks the accounts of own transfers across currencies for reposting
-  /// when the rates have changed since their exchange entries were
-  /// posted: a day's rate kept later, or a rate the person set, changes
-  /// what an exchange cost.
+  /// What the rates are read for when posting, kept with the rates they
+  /// were posted at: version 2 also moves an account by what a payment in
+  /// another currency took from it, so the accounts of such payments are
+  /// posted again once after the update.
+  static const _ratesUse = 2;
+
+  /// Marks the accounts of own transfers across currencies, and of
+  /// transactions in another currency than their account, for reposting
+  /// when the rates have changed since they were posted: a day's rate kept
+  /// later, or a rate the person set, changes what an exchange cost and
+  /// what a card payment abroad took from its account.
   Future<void> _markExchangesIfRatesChanged() async {
     final signature = await CurrencyController.storedRatesSignature(_db);
     if (signature == _seenRates) return;
     final settings = DriftAppSettingsRepository(_db);
     final posted = await settings.readJson(_ratesPostedKey);
-    if (posted?['signature'] != signature) {
+    if (posted?['signature'] != signature || posted?['use'] != _ratesUse) {
       final accounts = await _db
           .customSelect(
             'SELECT DISTINCT t.account_id AS id FROM transactions t '
             'INNER JOIN transactions p ON p.id = t.transfer_pair_id '
-            'WHERE p.currency <> t.currency',
-            readsFrom: {_db.transactions},
+            'WHERE p.currency <> t.currency '
+            'UNION SELECT t.account_id AS id FROM transactions t '
+            'INNER JOIN accounts a ON a.id = t.account_id '
+            'WHERE t.currency <> a.currency',
+            readsFrom: {_db.transactions, _db.accounts},
           )
           .map((row) => row.read<int>('id'))
           .get();
@@ -201,7 +238,10 @@ class JournalRepository {
               JournalDirtyCompanion(accountId: Value(id)),
             );
       }
-      await settings.writeJson(_ratesPostedKey, {'signature': signature});
+      await settings.writeJson(_ratesPostedKey, {
+        'signature': signature,
+        'use': _ratesUse,
+      });
     }
     _seenRates = signature;
   }
@@ -228,9 +268,10 @@ class JournalRepository {
   /// Reposts [accountIds], or everything. Also says which other accounts
   /// hold the other sides of own transfers whose entry changed.
   Future<(JournalSync, Set<int>)> _repostOnce(Set<int>? accountIds) async {
-    final r = await _records(accountIds);
+    final converter = await CurrencyController.storedConverter(_db);
+    final r = await _records(accountIds, converter);
     final byId = {for (final e in r.history) e.id: e};
-    // Rates are read only for a transfer across currencies.
+    // Day rates are read only for a transfer across currencies.
     final acrossCurrencies = r.history.any(
       (e) => switch (e.transferPairId) {
         final id? => switch (byId[id] ?? r.partners[id]) {
@@ -245,9 +286,8 @@ class JournalRepository {
       history: r.history,
       categories: r.categories,
       partners: r.partners,
-      rateOn: acrossCurrencies
-          ? dayRatesOf(await CurrencyController.storedConverter(_db))
-          : null,
+      moved: r.moved,
+      rateOn: acrossCurrencies ? dayRatesOf(converter) : null,
     );
     final rates = {
       for (final t in await (_db.select(
@@ -413,6 +453,14 @@ class JournalRepository {
   /// transaction or else the rates of the day, as transactions do; without
   /// a rate they keep their own currency.
   ///
+  /// What an account holds or owes in another currency than the base is
+  /// worth what it holds, each amount at the rates of the day it came in,
+  /// so later moves of the rate do not change it; what leaves takes the
+  /// oldest money first. Summing every posting at the rate of its own day
+  /// instead, money that came in at one rate and left at another would
+  /// leave a balance the account does not hold. Entries made here, never
+  /// stored, keep it so ([_revalued]), against Currency exchange.
+  ///
   /// With [live], only what the journal says now: entries that are neither
   /// reversed nor reversals, which add up to the same balances. The books
   /// read it, so each source has one entry.
@@ -436,16 +484,24 @@ class JournalRepository {
               t.id: t,
           };
     final out = <JournalEntry>[];
+    // Each account's own postings in another currency than the base: when,
+    // the amount in that currency, and in the base.
+    final held = <(BookAccount, String), List<(DateTime, int, int)>>{};
     for (final (row, postings) in byEntry) {
       // An entry's postings share one currency.
       final currency = postings.first.currency;
       // An exchange entry converts as its side's transaction does, so
-      // Money in transit clears in the base as well.
-      final record =
-          row.sourceKind == JournalSource.transaction ||
-              row.sourceKind == JournalSource.exchange
-          ? got[row.sourceId]
-          : null;
+      // Money in transit clears in the base as well. The rate the person
+      // got is against the transaction's own currency: a card payment's
+      // side in its account's currency converts at the day's rates.
+      final record = switch (row.sourceKind) {
+        JournalSource.transaction ||
+        JournalSource.exchange => switch (got[row.sourceId]) {
+          final t? when t.currency == currency => t,
+          _ => null,
+        },
+        _ => null,
+      };
       int? inBase(int minor) {
         if (converter == null || currency == converter.base) return minor;
         return converter
@@ -491,6 +547,20 @@ class JournalRepository {
           );
         }
       }
+      if (allConverted && converter != null && currency != converter.base) {
+        // [lines] follow the postings whose accounts parse.
+        var i = 0;
+        for (final l in postings) {
+          if (BookAccount.parse(l.account) == null) continue;
+          final line = lines[i++];
+          if (!_heldByAnAccount(line.account)) continue;
+          (held[(line.account, currency)] ??= []).add((
+            row.occurredAt,
+            l.amountMinor,
+            line.amountMinor,
+          ));
+        }
+      }
       out.add(
         JournalEntry(
           source: row.sourceKind,
@@ -505,6 +575,7 @@ class JournalRepository {
         ),
       );
     }
+    if (converter != null) out.addAll(_revalued(held, converter));
     return out;
   }
 
@@ -779,6 +850,93 @@ class _Stored {
   final JournalEntryRow row;
   final List<Posting> postings;
   final String shape;
+}
+
+/// Whether [account] is what one of the space's accounts holds or owes in
+/// its own currency: its money, Fuliza owed on it, or money between spaces
+/// kept on it (decision 0027).
+bool _heldByAnAccount(BookAccount account) => switch (account.kind) {
+  BookAccountKind.money ||
+  BookAccountKind.fulizaOwed ||
+  BookAccountKind.heldForSpace ||
+  BookAccountKind.ownersAccount => true,
+  _ => false,
+};
+
+/// Entries, in [converter]'s base, that keep each account in [held] worth
+/// what it holds or owes in another currency at the rates that money came
+/// in at: what leaves takes the oldest first, at the rate it came in at.
+/// What left counts at the rate of its own day (decision 0014), so the
+/// difference, what that money gained or lost in value while the account
+/// held it, moves against Currency exchange and every entry still balances.
+/// Without this, money that came in at one rate and left at another would
+/// leave a balance the account does not hold. [held] has each account's
+/// postings in its currency: when, the amount in that currency, and in the
+/// base.
+List<JournalEntry> _revalued(
+  Map<(BookAccount, String), List<(DateTime, int, int)>> held,
+  CurrencyConverter converter,
+) {
+  final out = <JournalEntry>[];
+  for (final MapEntry(key: (account, _), value: postings) in held.entries) {
+    postings.sort((a, b) => a.$1.compareTo(b.$1));
+    // What it holds, oldest first: each amount in its currency and what it
+    // was worth in the base when it came.
+    final lots = <(int, int)>[];
+    var worth = 0;
+    var inBase = 0;
+    var i = 0;
+    while (i < postings.length) {
+      // Everything that moved it at one time, netted: a reversal and the
+      // entry it reverses, dated alike, cancel out.
+      final at = postings[i].$1;
+      var minor = 0;
+      var baseMinor = 0;
+      for (; i < postings.length && postings[i].$1.isAtSameMomentAs(at); i++) {
+        minor += postings[i].$2;
+        baseMinor += postings[i].$3;
+      }
+      inBase += baseMinor;
+      var left = minor;
+      while (left != 0 && lots.isNotEmpty && lots.first.$1.sign != left.sign) {
+        final (lot, lotInBase) = lots.first;
+        if (lot.abs() <= left.abs()) {
+          lots.removeAt(0);
+          worth -= lotInBase;
+          left += lot;
+        } else {
+          final taken = (lotInBase * left.abs() / lot.abs()).round();
+          lots[0] = (lot + left, lotInBase - taken);
+          worth -= taken;
+          left = 0;
+        }
+      }
+      if (left != 0) {
+        // More left than it held, or more came in: the rest at this rate.
+        final rest = left == minor
+            ? baseMinor
+            : (baseMinor * left / minor).round();
+        lots.add((left, rest));
+        worth += rest;
+      }
+      if (worth == inBase) continue;
+      out.add(
+        JournalEntry(
+          source: JournalSource.exchange,
+          sourceId: account.id!,
+          at: at,
+          currency: converter.base,
+          accountId: account.id,
+          lines: [
+            JournalLine(account, worth - inBase),
+            JournalLine(BookAccount.currencyExchange, inBase - worth),
+          ],
+        ),
+      );
+      inBase = worth;
+    }
+  }
+  return out;
 }
 
 /// A comparable form of an entry: its date to the second (as stored), memo,

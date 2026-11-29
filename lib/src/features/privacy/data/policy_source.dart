@@ -26,16 +26,6 @@ Future<PrivacyPolicy> loadBundledDocument(
 Future<PrivacyPolicy> loadBundledPolicy(AssetBundle bundle) =>
     loadBundledDocument(bundle, 'privacy_policy');
 
-/// The privacy policy that ships with this build of the app.
-final privacyPolicyProvider = FutureProvider<PrivacyPolicy>(
-  (ref) => loadBundledPolicy(rootBundle),
-);
-
-/// The terms that ship with this build of the app.
-final termsProvider = FutureProvider<PrivacyPolicy>(
-  (ref) => loadBundledDocument(rootBundle, 'terms'),
-);
-
 /// Hands the policy to the phone's email app as a draft to the person.
 abstract interface class PolicyMailer {
   /// Opens a draft with [subject] and [body]. Returns false when no email

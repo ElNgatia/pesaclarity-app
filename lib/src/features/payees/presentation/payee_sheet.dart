@@ -11,8 +11,10 @@ import '../../../shared/names.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/form_fields.dart';
+import '../../../shared/widgets/marks.dart';
 import '../../../theme/pesa_colors.dart';
 import 'category_picker.dart';
+import 'payee_numbers.dart';
 
 /// Names the party behind [identifier], or edits [payee] when given. The
 /// name, category and leak type apply to every past and future transaction
@@ -20,6 +22,8 @@ import 'category_picker.dart';
 ///
 /// [moneyIn], when known, is the way the money moved: money in asks what it
 /// was and offers no spending categories; money out offers no income ones.
+/// [onDetails], when the sheet opens from one transaction, opens that
+/// transaction's full sheet from a Details link.
 ///
 /// Returns the payee id once saved, or null when dismissed.
 Future<int?> showPayeeSheet(
@@ -28,6 +32,7 @@ Future<int?> showPayeeSheet(
   Payee? payee,
   String? suggestedName,
   bool? moneyIn,
+  VoidCallback? onDetails,
 }) {
   assert(identifier != null || payee != null, 'needs something to name');
   return showAppSheet<int>(
@@ -37,6 +42,7 @@ Future<int?> showPayeeSheet(
       payee: payee,
       suggestedName: suggestedName,
       moneyIn: moneyIn,
+      onDetails: onDetails,
     ),
   );
 }
@@ -47,6 +53,7 @@ class PayeeSheet extends ConsumerStatefulWidget {
     this.payee,
     this.suggestedName,
     this.moneyIn,
+    this.onDetails,
     super.key,
   });
 
@@ -56,6 +63,10 @@ class PayeeSheet extends ConsumerStatefulWidget {
 
   /// The way the money moved, when the sheet opens from one transaction.
   final bool? moneyIn;
+
+  /// Opens the full sheet of the transaction this one opened from, once
+  /// this one has closed. Shown as a Details link under Save when given.
+  final VoidCallback? onDetails;
 
   @override
   ConsumerState<PayeeSheet> createState() => _PayeeSheetState();
@@ -139,7 +150,17 @@ class _PayeeSheetState extends ConsumerState<PayeeSheet> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        // Its numbers, and "Same person?" for a namesake on another number:
+        // made one or split, the payee is not what this sheet opened with.
+        if (widget.payee case final payee?)
+          PayeeNumbersSection(
+            payeeId: payee.id,
+            onChanged: () {
+              if (mounted) Navigator.pop(context);
+            },
+          )
+        else
+          const SizedBox(height: 12),
         CategorySelectorField(
           key: const Key('payee-category'),
           label: moneyIn ?? false
@@ -187,6 +208,12 @@ class _PayeeSheetState extends ConsumerState<PayeeSheet> {
           onPressed: canSave ? _save : null,
           child: const Text('Save'),
         ),
+        if (widget.onDetails case final details?)
+          DetailsLink(
+            key: const Key('payee-details'),
+            open: details,
+            enabled: !_saving,
+          ),
       ],
     );
   }

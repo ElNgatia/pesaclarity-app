@@ -160,6 +160,10 @@ class InvoicesController {
     ];
   }
 
+  /// The documents attached to [invoice], in order.
+  Future<List<StoredFile>> attachmentsOf(StoredInvoice invoice) =>
+      _ref.read(documentsRepositoryProvider).attachments(invoice.id);
+
   /// Settles open invoices from payment messages: money in that is exactly
   /// what is left to pay, from a sender whose name matches the client.
   Future<int> matchPayments() {

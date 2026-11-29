@@ -4,7 +4,7 @@ import '../../../core/time/clock.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../domain/privacy/consent.dart';
 import '../../../domain/privacy/privacy_policy.dart';
-import '../data/policy_source.dart';
+import 'policy_providers.dart';
 
 /// The person's privacy choices, saved on the phone with the policy version
 /// and time of each.

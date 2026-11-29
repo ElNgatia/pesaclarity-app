@@ -4,8 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/subscriptions_repository.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/reminders/recurring_charges.dart';
 import '../../../domain/reminders/reminder_settings.dart';
 import '../../../domain/subscriptions/subscriptions.dart';
@@ -192,7 +191,7 @@ class _SuggestionCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final repository = ref.read(subscriptionsRepositoryProvider);
+    final subscriptions = ref.read(subscriptionActionsProvider);
     final detail =
         '${_amount(context, charge.amountMinor)} on the '
         '${charge.lastDate.day}, two months running';
@@ -211,14 +210,14 @@ class _SuggestionCard extends ConsumerWidget {
                 primary: FilledButton(
                   onPressed: () {
                     Navigator.of(context).pop();
-                    repository.track(charge);
+                    subscriptions.track(charge);
                   },
                   child: const Text('Track it'),
                 ),
                 secondary: OutlinedButton(
                   onPressed: () {
                     Navigator.of(context).pop();
-                    repository.dismiss(charge);
+                    subscriptions.dismiss(charge);
                   },
                   child: const Text('One-off'),
                 ),
@@ -284,18 +283,18 @@ class _SubscriptionFormState extends ConsumerState<SubscriptionForm> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
-    final repository = ref.read(subscriptionsRepositoryProvider);
+    final subscriptions = ref.read(subscriptionActionsProvider);
     final amount = AmountField.amountFrom(_amount.text)!;
     final s = widget.subscription;
     if (s == null) {
-      await repository.add(
+      await subscriptions.add(
         name: _name.text,
         amountMinor: amount,
         frequency: _frequency,
         nextDate: _nextDate,
       );
     } else {
-      await repository.update(
+      await subscriptions.update(
         Subscription(
           id: s.id,
           name: _name.text,
@@ -320,9 +319,7 @@ class _SubscriptionFormState extends ConsumerState<SubscriptionForm> {
     );
     if (!sure || !mounted) return;
     setState(() => _saving = true);
-    await ref
-        .read(subscriptionsRepositoryProvider)
-        .remove(widget.subscription!.id);
+    await ref.read(subscriptionActionsProvider).remove(widget.subscription!.id);
     if (mounted) Navigator.of(context).pop();
   }
 

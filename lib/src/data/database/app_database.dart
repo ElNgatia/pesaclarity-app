@@ -28,6 +28,9 @@ part 'app_database.g.dart';
     Tags,
     Payees,
     PayeeIdentifiers,
+    PayeeMerges,
+    PayeeMergeMoves,
+    PayeesApart,
     Debts,
     DebtInstalments,
     Goals,
@@ -88,13 +91,14 @@ part 'app_database.g.dart';
     ShareDirty,
     ShareSeen,
     ShareFiles,
+    DeletedTransactions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 49;
+  int get schemaVersion => 53;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -443,6 +447,36 @@ class AppDatabase extends _$AppDatabase {
       // under Transport. Every existing category stays top-level.
       if (from < 49) {
         await _addColumnIfMissing(m, categories, categories.parentId);
+      }
+      // Version 50 changes no table. An automatic category can now come
+      // from a similar payee the person sorted
+      // (`SuggestionSource.similarPayee`), a word earlier versions cannot
+      // read: the new number keeps a backup with it out of them.
+      // "Same person?": two payees made one and split again, and the
+      // pairs the person said are someone else.
+      if (from < 51) {
+        for (final TableInfo<Table, Object?> table in [
+          payeeMerges,
+          payeeMergeMoves,
+          payeesApart,
+        ]) {
+          if (!await _exists('table', table.actualTableName)) {
+            await m.createTable(table);
+          }
+        }
+      }
+      // Rows hidden from totals (decision 0036).
+      if (from < 52) {
+        await _addColumnIfMissing(
+          m,
+          transactions,
+          transactions.hiddenFromTotals,
+        );
+      }
+      // Recently deleted transactions (decision 0036).
+      if (from < 53 &&
+          !await _exists('table', deletedTransactions.actualTableName)) {
+        await m.createTable(deletedTransactions);
       }
       // Plain English names: the seeded giving category, unless renamed.
       if (from < 17) {

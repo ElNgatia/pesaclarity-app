@@ -6,7 +6,7 @@ import '../../../domain/privacy/privacy_policy.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/consent_controller.dart';
-import '../data/policy_source.dart';
+import '../application/policy_providers.dart';
 import 'policy_screen.dart';
 import 'privacy_widgets.dart';
 

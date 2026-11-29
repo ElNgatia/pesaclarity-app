@@ -1,5 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../../data/secure_storage.dart';
+
 /// Small string settings that survive a restore, kept outside the database.
 abstract interface class KeyValueStore {
   Future<String?> read(String key);
@@ -10,7 +12,7 @@ abstract interface class KeyValueStore {
 /// Keeps values in Android Keystore-backed secure storage.
 class SecureKeyValueStore implements KeyValueStore {
   SecureKeyValueStore([FlutterSecureStorage? storage])
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? appSecureStorage;
 
   final FlutterSecureStorage _storage;
 

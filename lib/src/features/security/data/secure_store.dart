@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../../data/secure_storage.dart';
+
 /// Small key-value store for secrets and lock settings.
 ///
 /// On Android the values are encrypted with a key held in the Android
@@ -16,7 +18,7 @@ abstract interface class SecureStore {
 /// [SecureStore] backed by flutter_secure_storage.
 class FlutterSecureStore implements SecureStore {
   FlutterSecureStore([FlutterSecureStorage? storage])
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? appSecureStorage;
 
   final FlutterSecureStorage _storage;
 

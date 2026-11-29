@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/privacy/privacy_policy.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
-import '../data/policy_source.dart';
+import '../application/policy_providers.dart';
 import 'privacy_widgets.dart';
 
 /// The full privacy policy bundled with the app, with its version and date.

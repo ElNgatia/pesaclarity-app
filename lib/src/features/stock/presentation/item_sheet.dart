@@ -4,8 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/stock_repository.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/stock/stock.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/app_sheet.dart';
@@ -13,6 +12,7 @@ import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/stock_providers.dart';
 import 'measure_sheet.dart';
 
 /// Add an item: a product with its price, unit, cost and stock, or a
@@ -90,7 +90,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
     try {
       final product = _kind == ItemKind.product;
       final price = AmountField.amountFrom(_price.text);
-      final stock = ref.read(stockRepositoryProvider);
+      final stock = ref.read(stockActionsProvider);
       final id = await stock.add(
         kind: _kind,
         name: _name.text,

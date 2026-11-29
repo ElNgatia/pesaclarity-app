@@ -94,8 +94,9 @@ class AskBar extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push(route),
-          child: SizedBox(
-            height: height,
+          // Taller when the label takes more lines at larger text.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: height),
             child: Row(
               children: [
                 const SizedBox(width: 14),
@@ -108,8 +109,6 @@ class AskBar extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyLarge!.copyWith(
                       color: colors.textMuted,
                     ),
@@ -118,15 +117,19 @@ class AskBar extends StatelessWidget {
                 Container(
                   margin: const EdgeInsets.all(6),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
-                  alignment: Alignment.center,
+                  constraints: const BoxConstraints(minHeight: height - 12),
                   decoration: ShapeDecoration(
                     color: colors.selected,
                     shape: const StadiumBorder(),
                   ),
-                  child: Text(
-                    AskStrings.send,
-                    style: theme.textTheme.labelLarge!.copyWith(
-                      color: PesaColors.of(context).link,
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(
+                      AskStrings.send,
+                      style: theme.textTheme.labelLarge!.copyWith(
+                        color: PesaColors.of(context).link,
+                      ),
                     ),
                   ),
                 ),

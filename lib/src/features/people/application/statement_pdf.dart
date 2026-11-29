@@ -7,7 +7,6 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/documents_repository.dart';
 import '../../../domain/books/business_report.dart'
     show ReportPeriod, periodText;
 import '../../../domain/documents/document_settings.dart';

@@ -56,7 +56,8 @@ final vaultHttpClientProvider = Provider<http.Client Function()>(
 /// The vault signs in with the account's access token.
 final vaultTokenSourceProvider = Provider<VaultTokenSource>(
   (ref) => SessionVaultTokenSource(
-    () => ref.read(authControllerProvider.notifier).accessToken(),
+    ({required asked}) =>
+        ref.read(authControllerProvider.notifier).accessToken(asked: asked),
   ),
 );
 
@@ -79,6 +80,8 @@ final vaultIntegrityProvider = Provider<IntegrityHeaderHook>((ref) {
       service: ref.watch(appAttestServiceProvider),
       server: HttpAppAttestServer(
         baseUrl: url,
+        // Asked for only in an upload, after the upload's own token: it is
+        // in memory by then, so this never starts a renewal of its own.
         accessToken: tokens.accessToken,
         client: IOClient(ref.watch(httpClientFactoryProvider).create()),
       ),
@@ -217,7 +220,13 @@ class BackupController extends AsyncNotifier<BackupSettings> {
   }
 
   /// The location object for [id], or null if it cannot be used now.
-  BackupLocation? locationFor(BackupLocationId id, BackupSettings settings) {
+  /// [asked] says the person started what it is for, rather than the app by
+  /// itself ([VaultBackupLocation.asked]).
+  BackupLocation? locationFor(
+    BackupLocationId id,
+    BackupSettings settings, {
+    required bool asked,
+  }) {
     switch (id) {
       case BackupLocationId.vault:
         final url = ref.read(vaultBaseUrlProvider);
@@ -228,6 +237,7 @@ class BackupController extends AsyncNotifier<BackupSettings> {
                 tokens: ref.read(vaultTokenSourceProvider),
                 client: ref.read(vaultHttpClientProvider)(),
                 integrity: ref.read(vaultIntegrityProvider),
+                asked: asked,
               );
       case BackupLocationId.drive:
         final auth = ref.read(driveAuthProvider);
@@ -248,23 +258,30 @@ class BackupController extends AsyncNotifier<BackupSettings> {
     }
   }
 
-  /// The switched-on locations that can be used now.
-  List<BackupLocation> activeLocations(BackupSettings settings) => [
+  /// The switched-on locations that can be used now, for what the person
+  /// started when [asked].
+  List<BackupLocation> activeLocations(
+    BackupSettings settings, {
+    required bool asked,
+  }) => [
     for (final id in BackupLocationId.values)
-      if (settings.enabled.contains(id)) ?locationFor(id, settings),
+      if (settings.enabled.contains(id))
+        ?locationFor(id, settings, asked: asked),
   ];
 
   /// Deletes the online copies (the vault and Google Drive) of [spaceId]'s
-  /// backups, those made up to [madeBy] when given. Returns the places
-  /// that could not be reached or refused; it never throws for them.
+  /// backups, those made up to [madeBy] when given, for what the person
+  /// started when [asked]. Returns the places that could not be reached or
+  /// refused; it never throws for them.
   Future<Set<BackupLocationId>> deleteOnlineBackups(
     String spaceId, {
+    required bool asked,
     DateTime? madeBy,
   }) async {
     final settings = await future;
     final failed = <BackupLocationId>{};
     for (final id in const [BackupLocationId.vault, BackupLocationId.drive]) {
-      final location = locationFor(id, settings);
+      final location = locationFor(id, settings, asked: asked);
       if (location == null) continue;
       try {
         for (final entry in await location.list()) {
@@ -284,8 +301,12 @@ class BackupController extends AsyncNotifier<BackupSettings> {
   /// cannot be reached, remembers to once the phone is online (see
   /// [catchUp]). Returns whether they wait.
   Future<bool> deleteOnlineCopies(String spaceId) async {
-    final asked = ref.read(clockProvider)();
-    if ((await deleteOnlineBackups(spaceId, madeBy: asked)).isEmpty) {
+    final askedAt = ref.read(clockProvider)();
+    if ((await deleteOnlineBackups(
+      spaceId,
+      asked: true,
+      madeBy: askedAt,
+    )).isEmpty) {
       return false;
     }
     final current = await _repo.load();
@@ -293,7 +314,7 @@ class BackupController extends AsyncNotifier<BackupSettings> {
       current.copyWith(
         pendingOnlineDeletes: {
           ...current.pendingOnlineDeletes,
-          spaceId: current.pendingOnlineDeletes[spaceId] ?? asked,
+          spaceId: current.pendingOnlineDeletes[spaceId] ?? askedAt,
         },
       ),
     );
@@ -311,7 +332,8 @@ class BackupController extends AsyncNotifier<BackupSettings> {
         !settings.enabled.contains(BackupLocationId.vault)) {
       return;
     }
-    final vault = locationFor(BackupLocationId.vault, settings);
+    // The app's own: it waits after a renewal that failed.
+    final vault = locationFor(BackupLocationId.vault, settings, asked: false);
     if (vault == null) return;
     try {
       await vault.list();
@@ -326,8 +348,13 @@ class BackupController extends AsyncNotifier<BackupSettings> {
     final waiting = (await future).pendingOnlineDeletes;
     if (waiting.isEmpty) return;
     final done = <String>{};
-    for (final MapEntry(key: space, value: asked) in waiting.entries) {
-      if ((await deleteOnlineBackups(space, madeBy: asked)).isEmpty) {
+    // The app's own: they wait after a renewal that failed.
+    for (final MapEntry(key: space, value: askedAt) in waiting.entries) {
+      if ((await deleteOnlineBackups(
+        space,
+        asked: false,
+        madeBy: askedAt,
+      )).isEmpty) {
         done.add(space);
       } else {
         break; // Still offline: the rest wait too.
@@ -351,7 +378,7 @@ class BackupController extends AsyncNotifier<BackupSettings> {
     final settings = await future;
     final report = await ref
         .read(backupServiceProvider)
-        .backUp(activeLocations(settings));
+        .backUp(activeLocations(settings, asked: true));
     state = AsyncData(await _repo.load());
     return report;
   }

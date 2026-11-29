@@ -40,6 +40,17 @@ class MergeOutcome {
     this.decided = const [],
   });
 
+  /// A file this phone applied before: opening it again changes nothing.
+  const MergeOutcome.nothing()
+    : accepted = const [],
+      refused = const [],
+      conflicts = const [],
+      added = const {},
+      changed = const {},
+      skipped = 0,
+      waiting = const [],
+      decided = const [];
+
   /// Accepted changes that wait for an approver.
   final List<ShareChange> waiting;
 
@@ -442,17 +453,23 @@ class ShareLog {
 
 /// Why a whole update file was refused.
 class ShareRefused implements Exception {
-  const ShareRefused(this.message);
-  const ShareRefused.viewer()
+  const ShareRefused(this.message, {this.mayOpenLater = false});
+  const ShareRefused.viewer({this.mayOpenLater = false})
     : message = 'This file is from a Viewer. Viewers only receive updates.';
-  const ShareRefused.notMember()
+  const ShareRefused.notMember({this.mayOpenLater = false})
     : message = 'This file is from someone who is not in this space.';
-  const ShareRefused.unreadable()
+  const ShareRefused.unreadable({this.mayOpenLater = false})
     : message =
           "This file can't be opened. It was changed, or it is for another "
           'space or person.';
 
   final String message;
+
+  /// Whether the same file may open once this phone has caught up: its
+  /// sender, their role or the key it was sealed with is not known here
+  /// yet, and the Owner's file that says so may still be on its way. Group
+  /// sync keeps such a file to try again, and passes over any other.
+  final bool mayOpenLater;
 
   @override
   String toString() => 'ShareRefused: $message';

@@ -72,7 +72,9 @@ class _FullRecordsScreenState extends ConsumerState<FullRecordsScreen> {
         await maker.sharePdf(doc);
       }
     } on Object {
-      if (mounted) showNote(context, 'The report was not made. Try again.');
+      if (mounted) {
+        showNote(context, 'The report was not made. Try again.', problem: true);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

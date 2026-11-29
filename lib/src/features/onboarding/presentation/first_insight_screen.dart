@@ -85,8 +85,8 @@ class FirstInsightScreen extends ConsumerWidget {
       const SizedBox(height: 8),
       _Body(
         count == 1
-            ? 'From 1 transaction in your messages.'
-            : 'From $count transactions in your messages.',
+            ? 'From the 1 transaction found.'
+            : 'From the $count transactions found.',
       ),
       const SizedBox(height: 20),
       _Figure(label: 'Money in', value: amount(insight.moneyInMinor)),

@@ -7,7 +7,7 @@ import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_models.dart';
-import '../data/policy_source.dart';
+import '../application/policy_providers.dart';
 import 'email_policy_sheet.dart';
 
 /// The plain-language promises, each with a tick.
@@ -131,12 +131,11 @@ Future<void> emailPolicyCopy(BuildContext context, WidgetRef ref) async {
   final policy = await ref.read(privacyPolicyProvider.future);
   var opened = false;
   try {
-    opened = await ref
-        .read(policyMailerProvider)
-        .compose(
-          subject: 'Pesa Clarity privacy policy, version ${policy.version}',
-          body: policy.toPlainText(),
-        );
+    opened = await composePolicyEmail(
+      ref,
+      subject: 'Pesa Clarity privacy policy, version ${policy.version}',
+      body: policy.toPlainText(),
+    );
   } on Exception {
     opened = false;
   }

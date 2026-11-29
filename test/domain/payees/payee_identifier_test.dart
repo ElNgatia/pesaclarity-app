@@ -83,4 +83,21 @@ void main() {
     expect(masked.value, '01****0001');
     expect(masked.matches(PayeeIdentifier.account('0100000001')!), isTrue);
   });
+
+  test('the short label never shows a whole number', () {
+    // As an M-Pesa line's number is shown, masked or not in the message.
+    expect(PayeeIdentifier.phone('0700 000 001')!.shortLabel, '0700 ••• 001');
+    expect(PayeeIdentifier.phone('0700***001')!.shortLabel, '0700 ••• 001');
+    expect(PayeeIdentifier.phone('2547xxxxx001')!.shortLabel, '07 ••• 001');
+    // As two accounts are told apart: by their last digits.
+    expect(PayeeIdentifier.account('0100000001')!.shortLabel, '···0001');
+    expect(PayeeIdentifier.account('01-XXXX-0001')!.shortLabel, '···0001');
+    expect(PayeeIdentifier.account('0100XXXX')!.shortLabel, '0100···');
+    // A business's, without the account paid to.
+    expect(PayeeIdentifier.till('Test Grocer')!.shortLabel, 'Till TEST GROCER');
+    expect(
+      PayeeIdentifier.paybill('Test Power', '0700000001')!.shortLabel,
+      'Paybill TEST POWER',
+    );
+  });
 }

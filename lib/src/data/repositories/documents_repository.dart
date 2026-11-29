@@ -1,16 +1,10 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/documents/document_settings.dart';
 import '../../domain/documents/receipt.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
-
-/// Kinds of file kept for documents.
-abstract final class DocumentFileKind {
-  static const logo = 'logo';
-  static const mpesaQr = 'mpesaQr';
-  static const attachment = 'attachment';
-}
 
 /// A picture or document kept with the business.
 class StoredFile {

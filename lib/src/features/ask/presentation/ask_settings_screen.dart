@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/ask_repository.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/choice_menu.dart';
@@ -71,7 +70,7 @@ class AskSettingsScreen extends ConsumerWidget {
                     final keep = k.duration;
                     if (keep != null) {
                       await ref
-                          .read(askRepositoryProvider)
+                          .read(askHistoryActionsProvider)
                           .purgeBefore(
                             ref.read(clockProvider)().subtract(keep),
                           );
@@ -121,7 +120,7 @@ class AskSettingsScreen extends ConsumerWidget {
                     body: AskStrings.deleteAllBody(space.name),
                   );
                   if (!sure) return;
-                  await ref.read(askRepositoryProvider).deleteAll();
+                  await ref.read(askHistoryActionsProvider).deleteAll();
                   ref.read(askControllerProvider.notifier).startNew();
                 },
               ),

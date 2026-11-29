@@ -35,6 +35,17 @@ class FireflySpaceStore {
     if (!on) await db.delete(db.fireflyOutbox).go();
   });
 
+  /// How many transactions this space has from [from] on.
+  Future<int> transactionsFrom(DateTime from) async {
+    final n = db.transactions.id.count();
+    final row =
+        await (db.selectOnly(db.transactions)
+              ..addColumns([n])
+              ..where(db.transactions.occurredAt.isBiggerOrEqualValue(from)))
+            .getSingle();
+    return row.read(n) ?? 0;
+  }
+
   /// Rows waiting, refused ones included.
   Future<int> waitingCount() async {
     final count = db.fireflyOutbox.transactionId.count();

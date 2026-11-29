@@ -29,25 +29,6 @@ class SaleLine {
   final int? measureId;
 }
 
-/// A change to an item's stock, for its history.
-class StockMove {
-  const StockMove({
-    required this.at,
-    required this.kind,
-    required this.quantityMilli,
-    required this.costMinor,
-    this.reason,
-    this.saleId,
-  });
-
-  final DateTime at;
-  final StockMoveKind kind;
-  final int quantityMilli;
-  final int costMinor;
-  final CountReason? reason;
-  final int? saleId;
-}
-
 /// What a business sells, its stock and every change to it.
 abstract interface class StockRepository {
   /// Items not archived, products first, then by name.

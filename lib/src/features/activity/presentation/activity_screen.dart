@@ -674,6 +674,20 @@ class _ActivityRow extends StatelessWidget {
     TextStyle muted,
   ) {
     return switch (line) {
+      // Hidden from totals (decision 0036): still listed, in the grey own
+      // transfers use, saying so where its category would be.
+      EntryLine(:final entry) when roleOf(entry) == LedgerRole.leftOut => _row(
+        context,
+        avatar: _Avatar.text(_initials(_title(entry)), colors: colors),
+        title: _title(entry),
+        subtitle: DetailLine(
+          ActivityType.hidden.label,
+          _account(entry.accountId),
+          style: muted,
+        ),
+        amount: _entryAmount(context, entry, muted: true),
+        onTap: () => showTransactionSheet(context, entry.id),
+      ),
       // Money into the person's own Pochi la Biashara is their business's
       // (decision 0026): it reads as such, not as money from a person.
       EntryLine(:final entry)
@@ -708,6 +722,7 @@ class _ActivityRow extends StatelessWidget {
           ),
           suggestedName: entry.counterpartyName,
           moneyIn: entry.isInflow,
+          onDetails: _detailsOf(context, entry),
         ),
       ),
       EntryLine(:final entry) when entry.isCorrection => _row(
@@ -807,8 +822,17 @@ class _ActivityRow extends StatelessWidget {
         entry: entry,
         title: title,
         suggestion: name == null ? null : suggestion,
+        onDetails: _detailsOf(context, entry),
       ),
     );
+  }
+
+  /// Opens [entry]'s full sheet in place of the quick one it was asked
+  /// from, which has closed by then: from the navigator, which outlives
+  /// the row.
+  VoidCallback _detailsOf(BuildContext context, LedgerEntry entry) {
+    final navigator = Navigator.of(context);
+    return () => showTransactionSheet(navigator.context, entry.id);
   }
 
   String _categoryLabel(LedgerEntry entry) {
@@ -920,6 +944,7 @@ class _ActivityRow extends StatelessWidget {
     BuildContext context,
     LedgerEntry entry, {
     bool transfer = false,
+    bool muted = false,
     LedgerEntry? arrived,
   }) {
     final colors = PesaColors.of(context);
@@ -941,7 +966,7 @@ class _ActivityRow extends StatelessWidget {
           : _signed(signed, code: ownCode),
     );
     final style = AppTypography.rowAmount(
-      transfer
+      transfer || muted
           ? colors.textMuted
           : green
           ? colors.successText

@@ -195,7 +195,7 @@ List<SlmPoint> slmChartPoints(SlmFactsInput input, SlmChoice choice) {
       var fees = 0;
       var spent = 0;
       for (final e in inWindow) {
-        fees += e.feeMinor;
+        fees += feeOf(e);
         spent += spendingOf(e);
       }
       return [SlmPoint('Fees', fees), SlmPoint('Other spending', spent - fees)];

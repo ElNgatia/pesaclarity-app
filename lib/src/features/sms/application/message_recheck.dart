@@ -9,6 +9,7 @@ import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/sacco_links.dart';
 import '../../../data/repositories/savings_links.dart';
 import '../../../domain/accounts/mpesa_family.dart';
+import '../../../domain/ledger/message_identity.dart';
 import '../../accounts/domain/institution.dart';
 import '../data/sms_source.dart';
 import 'sms_capture_providers.dart';
@@ -109,12 +110,17 @@ class MessageRecheck {
       );
       if (messages.isEmpty) continue;
       final parsed = [
-        for (final r in await _parse([institution.pack], messages))
-          if (r is ParsedTransaction) r,
-      ]..sort((a, b) => a.time.compareTo(b.time));
-      final stored = await _storedByHash({for (final p in parsed) p.rawHash});
-      for (final p in parsed) {
-        final row = stored[p.rawHash];
+        for (final (i, r) in (await _parse([
+          institution.pack,
+        ], messages)).indexed)
+          if (r is ParsedTransaction) (r, sentAtOf(messages[i])),
+      ]..sort((a, b) => a.$1.time.compareTo(b.$1.time));
+      final stored = await _storedByHash({
+        for (final (p, _) in parsed) p.rawHash,
+      });
+      final accounts = {for (final a in await _accounts.all()) a.id: a};
+      for (final (p, sentAt) in parsed) {
+        final row = _rowOf(stored[p.rawHash], p, sentAt);
         if (row == null) continue;
         // A message about money on another institution's account, such as
         // KCB confirming an M-Pesa payment, belongs on that account.
@@ -123,16 +129,28 @@ class MessageRecheck {
             : _catalogue.where((i) => i.id == p.institution).firstOrNull;
         if (on == null) continue;
         final pochi = isPochiOwnAccount(p.ownAccount);
-        final accountId = await _accounts.accountForInstitution(
-          on.id,
-          name: pochi ? pochiName : on.name,
-          type: pochi ? AccountType.other : on.type,
-          openingDate: p.time,
-          // As when first read: a message naming no account of its own is
-          // on the account in the institution's currency.
-          currency: p.ownAccount == null ? on.pack.currency : p.currency,
-          reference: ownAccountReference(p.ownAccount),
-        );
+        // As when first read: a message naming no account of its own is
+        // on the account in the institution's currency.
+        final currency = p.ownAccount == null ? on.pack.currency : p.currency;
+        final reference = ownAccountReference(p.ownAccount);
+        final current = accounts[row.accountId];
+        // A message that names no account of its own says nothing about
+        // which of the institution's accounts it is on: one on a second
+        // M-Pesa line stays there.
+        final accountId =
+            reference == null &&
+                current != null &&
+                current.institutionId == on.id &&
+                current.currency == currency
+            ? current.id
+            : await _accounts.accountForInstitution(
+                on.id,
+                name: pochi ? pochiName : on.name,
+                type: pochi ? AccountType.other : on.type,
+                openingDate: p.time,
+                currency: currency,
+                reference: reference,
+              );
         final currencyChanged = row.currency != p.currency;
         if (!currencyChanged && row.accountId == accountId) continue;
         final fresh = transactionFromParsed(p, accountId: accountId);
@@ -174,10 +192,35 @@ class MessageRecheck {
     );
   }
 
-  Future<Map<String, TransactionRecord>> _storedByHash(
+  /// Of [rows], stored from messages with [p]'s text, the one [p]'s message
+  /// made, which the network stamped at [sentAt] (see [isSameMessage]).
+  static TransactionRecord? _rowOf(
+    List<TransactionRecord>? rows,
+    ParsedTransaction p,
+    DateTime? sentAt,
+  ) {
+    final namesItself = p.timeFromMessage || printsCode(p.receipt);
+    TransactionRecord? best;
+    Duration gap(TransactionRecord r) =>
+        arrivalGap(r.occurredAt, p.time, sentAt);
+    for (final r in rows ?? const <TransactionRecord>[]) {
+      if (!isSameMessage(
+        storedAt: r.occurredAt,
+        at: p.time,
+        alsoAt: sentAt,
+        namesItself: namesItself,
+      )) {
+        continue;
+      }
+      if (best == null || gap(r) < gap(best)) best = r;
+    }
+    return best;
+  }
+
+  Future<Map<String, List<TransactionRecord>>> _storedByHash(
     Set<String> hashes,
   ) async {
-    final found = <String, TransactionRecord>{};
+    final found = <String, List<TransactionRecord>>{};
     final list = hashes.toList();
     // SQLite caps the number of values in one query.
     for (var i = 0; i < list.length; i += 500) {
@@ -189,7 +232,7 @@ class MessageRecheck {
         _db.transactions,
       )..where((t) => t.messageHash.isIn(chunk))).get();
       for (final row in rows) {
-        found[row.messageHash!] = row;
+        (found[row.messageHash!] ??= []).add(row);
       }
     }
     return found;

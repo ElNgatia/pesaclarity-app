@@ -282,6 +282,11 @@ const _businessWords = {
   'dividend',
 };
 
+/// Whether [payee] names a business: a word such as LTD, BANK or SACCO is
+/// in it, the words [fromPerson] tells a business by.
+bool namesBusiness(String payee) =>
+    tokenise(payee).any(_businessWords.contains);
+
 /// Money in that came from a person: M-PESA's "received from" a name (or a
 /// statement's transfer from a phone), with nothing in the name that makes
 /// it a business. Rules on the payee's words come first, so a salary or a

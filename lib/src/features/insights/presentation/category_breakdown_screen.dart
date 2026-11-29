@@ -138,10 +138,7 @@ class CategoryBreakdownScreen extends ConsumerWidget {
                             for (final (i, row) in breakdown.rows.indexed)
                               if (row.amountMinor > 0)
                                 Container(
-                                  width:
-                                      box.maxWidth *
-                                      row.amountMinor /
-                                      breakdown.totalMinor,
+                                  width: box.maxWidth * breakdown.shareOf(row),
                                   height: 8,
                                   color: colorOf(i, row),
                                 ),

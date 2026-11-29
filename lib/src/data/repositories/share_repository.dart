@@ -397,6 +397,36 @@ class ShareRepository {
     );
   }
 
+  /// What a transaction's fields that older versions never sent read as.
+  static const _unsent = <String, Object?>{
+    sourceField: 'manual',
+    hiddenField: 0,
+  };
+
+  /// Once, after the update that shares where a transaction came from:
+  /// this phone's own rows read from a message or a statement go in the
+  /// log again, so every phone learns they are not typed in.
+  Future<void> _announceSources(String me) async {
+    const key = 'share.sourcesSent';
+    final done = await _db
+        .customSelect(
+          'SELECT 1 FROM app_settings WHERE key = ?',
+          variables: [Variable.withString(key)],
+        )
+        .getSingleOrNull();
+    if (done != null) return;
+    await _db.customStatement(
+      'INSERT OR REPLACE INTO share_dirty (entity, row_id, at) '
+      "SELECT 'transaction', id, ? FROM transactions WHERE source <> 'manual' "
+      'AND (added_by IS NULL OR added_by = ? OR recorded_by = ?)',
+      [_now(), me, me],
+    );
+    await _db.customStatement(
+      "INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, 'true')",
+      [key],
+    );
+  }
+
   Future<void> _markAllDirty() async {
     final at = _now();
     for (final MapEntry(key: entity, value: table) in shareTables.entries) {
@@ -445,7 +475,10 @@ class ShareRepository {
         'SELECT t.share_uid AS uid, a.share_uid AS account, '
             't.occurred_at AS at, t.amount_minor AS amount, t.direction, '
             't.kind, t.fee_minor AS fee, t.currency, '
-            'c.share_uid AS category, t.item, t.counterparty_name AS name '
+            'c.share_uid AS category, t.item, t.counterparty_name AS name, '
+            // Where it came from and whether it is hidden from totals
+            // (decision 0036), so every phone says the same of it.
+            't.source, t.hidden_from_totals AS hidden '
             'FROM transactions t JOIN accounts a ON a.id = t.account_id '
             'LEFT JOIN categories c ON c.id = '
             'COALESCE(t.category_override_id, t.auto_category_id) '
@@ -470,6 +503,7 @@ class ShareRepository {
   Future<int> recordLocalChanges() => _db.transaction(() async {
     final s = await state();
     if (s == null) return 0;
+    await _announceSources(s.myMemberId);
     final dirty = await (_db.select(
       _db.shareDirty,
     )..orderBy([(d) => OrderingTerm(expression: d.at)])).get();
@@ -520,8 +554,20 @@ class ShareRepository {
         await _log(c);
         count++;
       } else {
+        final (by, recordedBy) =
+            log.addedBy(entity, uid) ?? (s.myMemberId, null);
+        final mine = by == s.myMemberId || recordedBy == s.myMemberId;
         for (final MapEntry(:key, :value) in fields.entries) {
-          if (seen[key] == value) continue;
+          // A field an older version never sent reads as its default.
+          final before = seen.containsKey(key) ? seen[key] : _unsent[key];
+          if (before == value) continue;
+          // Only the member who added a transaction says where it came
+          // from: another's row here reads as typed in until they do.
+          if (entity == ShareEntity.transaction &&
+              key == sourceField &&
+              !mine) {
+            continue;
+          }
           final base =
               log.latest(entity, uid, key)?.hlc ??
               log.latest(entity, uid, insertField)!.hlc;
@@ -581,6 +627,16 @@ class ShareRepository {
     final count = log.members.values.where((m) => !m.removed).length;
     if (count >= memberLimit(kind)!) throw const ShareLimitReached();
     final (name, theirKey) = _codec.openJoinRequest(request);
+    final signKey = _codec.joinSignKey(request);
+    // A key someone in the space has, or had, is not taken again: files to
+    // the newcomer would be sealed with another member's key, and removing
+    // them would take that member's signing key off the sync server.
+    for (final m in log.members.values) {
+      if (_sameBytes(m.publicKey ?? const [], theirKey) ||
+          (signKey != null && _sameBytes(m.signKey ?? const [], signKey))) {
+        throw const ShareFileException('join request');
+      }
+    }
     final me = await ShareKeyPair.fromSeed(s.seed);
     final id = _uuid();
     final member = ShareMember(
@@ -595,7 +651,7 @@ class ShareRepository {
         'role': role.name,
         'key': theirKey,
         'account': false,
-        'sign': ?_codec.joinSignKey(request),
+        'sign': ?signKey,
       }),
     );
     await _db
@@ -792,6 +848,14 @@ class ShareRepository {
     );
   }
 
+  /// The next file to [memberId] holds everything again, as for a new
+  /// member: for when updates to them were lost on the way (the sync
+  /// server dropped them, decision 0038). What they have already changes
+  /// nothing when they open it.
+  Future<void> sendEverythingAgain(String memberId) =>
+      (_db.update(_db.sharePeers)..where((p) => p.memberId.equals(memberId)))
+          .write(const SharePeersCompanion(sentUpTo: Value(0)));
+
   /// After [out] went: the next file to them starts after it.
   Future<void> markSent(OutgoingShare out) => _db
       .into(_db.sharePeers)
@@ -828,17 +892,35 @@ class ShareRepository {
       throw const ShareRefused.unreadable();
     }
     final from = log.members[header.from];
-    if (from == null || from.removed || from.publicKey == null) {
+    // Someone this phone has not heard of: the Owner's file that adds them
+    // may still be on its way.
+    if (from == null) throw const ShareRefused.notMember(mayOpenLater: true);
+    if (from.removed || from.publicKey == null) {
       throw const ShareRefused.notMember();
     }
-    if (!from.role.canSend) throw const ShareRefused.viewer();
-    // Only the Owner replaces the key, and a file under an older key than
-    // this phone has is from before a removal.
-    if (header.rekeyWrapped != null && from.role != ShareRole.owner) {
-      if (header.epoch != s.epoch) throw const ShareRefused.unreadable();
+    // The Owner may have changed their role since this phone last heard.
+    if (!from.role.canSend) {
+      throw const ShareRefused.viewer(mayOpenLater: true);
     }
-    if (header.epoch < s.epoch) throw const ShareRefused.unreadable();
+    // Only the Owner replaces the key. A member's file under a newer one
+    // opens once the Owner's file has brought that key.
+    if (header.epoch > s.epoch && from.role != ShareRole.owner) {
+      throw const ShareRefused.unreadable(mayOpenLater: true);
+    }
     final keys = _keys(s);
+    // A file under an older key than this phone has was sealed before its
+    // sender heard of a removal. It is taken all the same: its sender is
+    // still in the space (checked above), has marked it sent, and will not
+    // send what it holds again. Whoever was removed knows the old key, but
+    // a file is also sealed with the secret of its sender's and
+    // recipient's own key pairs, which nobody else has. So they can
+    // neither make nor read a file between two other members, and their
+    // own files are refused above. The file has to open under the key
+    // this phone holds for its epoch.
+    final older = header.epoch < s.epoch;
+    if (older && keys[header.epoch] == null) {
+      throw const ShareRefused.unreadable();
+    }
     final OpenedShareFile opened;
     try {
       opened = await _codec.open(
@@ -850,10 +932,21 @@ class ShareRepository {
     } on ShareFileException {
       throw const ShareRefused.unreadable();
     }
-    if (header.epoch > s.epoch && from.role != ShareRole.owner) {
+    // A file that carries its key opens with that one: it has to be this
+    // phone's own key for the epoch.
+    if (older && !_sameBytes(opened.spaceKey, keys[header.epoch]!)) {
       throw const ShareRefused.unreadable();
     }
     return (s, log, opened, from);
+  }
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a[i] ^ b[i];
+    }
+    return diff == 0;
   }
 
   List<ShareChange> _changes(OpenedShareFile f) {
@@ -896,9 +989,29 @@ class ShareRepository {
     );
   }
 
+  /// Whether [bytes] is an update file this phone has applied already.
+  /// False for anything that is not an update file.
+  Future<bool> hasApplied(List<int> bytes) async {
+    final String fileId;
+    try {
+      fileId = _codec.readHeader(bytes).file;
+    } on ShareFileException {
+      return false;
+    }
+    final row = await (_db.select(
+      _db.shareFiles,
+    )..where((f) => f.fileId.equals(fileId))).getSingleOrNull();
+    return row != null;
+  }
+
   /// Opens [bytes] and writes what it holds. Balances and the journal are
   /// worked out again from the records; nothing about them is merged.
+  ///
+  /// A file applied before changes nothing, and that is looked at first:
+  /// its sender may have been removed since, or the key replaced, and it
+  /// would no longer open.
   Future<MergeOutcome> apply(List<int> bytes) => _db.transaction(() async {
+    if (await hasApplied(bytes)) return const MergeOutcome.nothing();
     final (s, log, opened, from) = await _open(bytes);
     final fileId = opened.header.file;
     final incoming = _changes(opened);
@@ -907,10 +1020,6 @@ class ShareRepository {
       incoming,
       signed: await _signed(s, log, incoming),
     );
-    final already = await (_db.select(
-      _db.shareFiles,
-    )..where((f) => f.fileId.equals(fileId))).getSingleOrNull();
-    if (already != null) return outcome;
     for (final c in outcome.accepted) {
       await _log(c, fromFile: fileId);
     }
@@ -1113,6 +1222,14 @@ class ShareRepository {
       } else if (c.isInsert) {
         title = '$cap wants to add "$label"$money';
         mineLine = 'you added it';
+      } else if (c.field == hiddenField) {
+        final hide = c.value == 1 || c.value == true;
+        title = hide
+            ? '$cap wants to hide $owner"$label" from totals'
+            : '$cap wants to count $owner"$label" in totals again';
+        mineLine = hide
+            ? 'you asked to hide it from totals'
+            : 'you asked to count it in totals again';
       } else {
         final to = c.value is int ? _money(c.value! as int) : '${c.value}';
         final was = c.previous is int
@@ -1470,22 +1587,37 @@ class ShareRepository {
           addedBy,
           recordedBy,
         ];
+        // Where it came from, and whether it is hidden, as the phones
+        // say (decision 0036). An older version says neither: the row
+        // keeps where it came from, and is hidden only once someone
+        // hides it, which the log then says.
+        final source = TransactionSource.values
+            .where((v) => v.name == f[sourceField])
+            .firstOrNull
+            ?.name;
+        final hidden = switch (f[hiddenField]) {
+          final int h => h == 0 ? 0 : 1,
+          final bool h => h ? 1 : 0,
+          _ => null,
+        };
         if (id == null) {
           await _db.customStatement(
             'INSERT INTO transactions (account_id, occurred_at, amount_minor, '
             'direction, kind, fee_minor, currency, category_override_id, '
             'item, counterparty_name, added_by, recorded_by, source, '
-            "share_uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?)",
-            [...values, uid],
+            'hidden_from_totals, share_uid) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [...values, source ?? 'manual', hidden ?? 0, uid],
           );
         } else {
           await _db.customStatement(
             'UPDATE transactions SET account_id = ?, occurred_at = ?, '
             'amount_minor = ?, direction = ?, kind = ?, fee_minor = ?, '
             'currency = ?, category_override_id = ?, item = ?, '
-            'counterparty_name = ?, added_by = ?, recorded_by = ? '
+            'counterparty_name = ?, added_by = ?, recorded_by = ?, '
+            'source = COALESCE(?, source), hidden_from_totals = ? '
             'WHERE id = ?',
-            [...values, id],
+            [...values, source, hidden ?? 0, id],
           );
         }
       case ShareEntity.member || ShareEntity.policy || ShareEntity.approval:
@@ -1684,8 +1816,15 @@ class ShareRepository {
             : '${c.entity.name}|${c.record}',
       );
     }
+    // Where a transaction came from is said once, by the phone that read
+    // it, not by a person.
+    if (c.field == sourceField) return null;
     final String title;
-    if (c.field == 'amount') {
+    if (c.field == hiddenField) {
+      title = c.value == 1 || c.value == true
+          ? '$by hid $label from totals'
+          : '$by counted $label in totals again';
+    } else if (c.field == 'amount') {
       title = c.previous is int
           ? '$by changed $label from ${_money(c.previous! as int)} to '
                 '${_money(c.value! as int)}'

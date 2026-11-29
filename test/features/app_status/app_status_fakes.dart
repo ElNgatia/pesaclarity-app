@@ -14,7 +14,7 @@ import 'package:pesaclarity/src/features/app_status/application/message_rereader
 import 'package:pesaclarity/src/features/app_status/application/update_links.dart';
 import 'package:pesaclarity/src/features/app_status/data/app_status_source.dart';
 import 'package:pesaclarity/src/features/counting/data/count_token_store.dart';
-import 'package:pesaclarity/src/features/privacy/data/policy_source.dart';
+import 'package:pesaclarity/src/features/privacy/application/policy_providers.dart';
 
 /// A placeholder key for tests only: a fixed seed, never a real one.
 final testSeed = List<int>.filled(32, 7);

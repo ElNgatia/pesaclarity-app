@@ -8,12 +8,14 @@ import '../../../data/database/app_database.dart';
 import '../../../domain/ledger/balances.dart';
 import '../../../domain/reader/field_values.dart';
 import '../../../domain/reader/message_reading.dart';
+import '../../../domain/reader/notice_format.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/format/date_labels.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/wrapping_title.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../accounts/domain/institution.dart';
@@ -48,6 +50,9 @@ Account likelyOtherAccount(List<Account> others, String body) {
 /// Below this, a suggested field is marked for checking.
 const _sureEnough = 0.7;
 
+/// The screen's title.
+const _title = 'Check this message';
+
 /// The colour that marks [field] in the message and in its row, from the
 /// app's palette.
 Color fieldColor(BuildContext context, ReaderField field) {
@@ -64,12 +69,30 @@ Color fieldColor(BuildContext context, ReaderField field) {
 }
 
 /// What the person is told once a message is added, with [more] other
-/// waiting messages read the same way.
-String addedMessage(int more) => switch (more) {
-  0 => 'Added to Activity.',
-  1 => 'Added to Activity. Also read 1 more message with this layout.',
-  _ => 'Added to Activity. Also read $more more messages with this layout.',
+/// waiting messages read the same way and [back] set aside like it that
+/// wait to be checked again.
+String addedMessage(int more, {int back = 0}) => [
+  switch (more) {
+    0 => 'Added to Activity.',
+    1 => 'Added to Activity. Also read 1 more message with this layout.',
+    _ => 'Added to Activity. Also read $more more messages with this layout.',
+  },
+  if (back == 1) '1 more like it is back to check.',
+  if (back > 1) '$back more like it are back to check.',
+].join(' ');
+
+/// What "It's not money" says, with how many more like it it set aside:
+/// short, so it fits beside its Undo in two lines on a narrow phone. The
+/// second line starts on its own, and "set aside" stays together, so no word
+/// is left alone on a line, even at the largest text.
+String checkedMessage(int more) => switch (more) {
+  0 => 'Not money.',
+  _ => 'Not money.\n$more more like it set\u00a0aside.',
 };
+
+/// How long a note with Undo stays before it goes on its own, as the "Use
+/// for all" note does: with a button it would stay until tapped.
+const _undoNoteDuration = Duration(seconds: 6);
 
 /// One message: the text with its fields marked, the suggested values to
 /// confirm or change, and the choice to read the same layout without
@@ -100,19 +123,34 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
   int? _otherAccountId;
   int? _feeMinor;
 
+  /// Runs [action], goes back and says [done], or what [doneWith] makes of
+  /// its result. With [undoWith], the note offers Undo, which runs what it
+  /// gives for the result.
   Future<void> _finish(
     Future<Object?> Function() action,
     String done, {
     String Function(Object? result)? doneWith,
+    Future<void> Function()? Function(Object? result)? undoWith,
   }) async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     try {
       final result = await action();
+      final words = Text(doneWith?.call(result) ?? done);
+      final undo = undoWith?.call(result);
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(doneWith?.call(result) ?? done)));
+        ..showSnackBar(
+          undo == null
+              ? SnackBar(content: words)
+              : SnackBar(
+                  content: words,
+                  action: SnackBarAction(label: 'Undo', onPressed: undo),
+                  duration: _undoNoteDuration,
+                  persist: false,
+                ),
+        );
       navigator.pop();
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -176,12 +214,14 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = ref.watch(pendingReviewProvider).value;
-    final item = items?.where((i) => i.id == widget.itemId).firstOrNull;
+    final item = ref.watch(reviewItemProvider(widget.itemId));
     final reading = ref.watch(reviewReadingProvider(widget.itemId));
     if (item == null || reading == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Check this message')),
+        appBar: AppBar(
+          toolbarHeight: WrappingTitle.barHeight(context, _title),
+          title: const WrappingTitle(_title),
+        ),
         body: const LoadingView(),
       );
     }
@@ -191,7 +231,10 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
         .where((i) => i.id == item.institutionId)
         .firstOrNull;
     return Scaffold(
-      appBar: AppBar(title: const Text('Check this message')),
+      appBar: AppBar(
+        toolbarHeight: WrappingTitle.barHeight(context, _title),
+        title: const WrappingTitle(_title),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -274,7 +317,13 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
                               sameWay: _sameWay,
                             ),
                         'Added to Activity.',
-                        doneWith: (more) => addedMessage(more as int? ?? 0),
+                        doneWith: (result) => switch (result) {
+                          (:int read, :int back) => addedMessage(
+                            read,
+                            back: back,
+                          ),
+                          _ => 'Added to Activity.',
+                        },
                       ),
                 child: const Text('Add a transaction'),
               ),
@@ -285,7 +334,10 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
                     ? null
                     : () => _finish(
                         () => ref.read(reviewControllerProvider).dismiss(item),
-                        'Checked.',
+                        checkedMessage(0),
+                        doneWith: (done) =>
+                            checkedMessage(done is NotMoney ? done.more : 0),
+                        undoWith: (done) => done is NotMoney ? done.undo : null,
                       ),
                 child: const Text("It's not money"),
               ),

@@ -83,6 +83,11 @@ enum LeakType { none, lifestyle, friends, family, fees }
 /// paybill with its account reference, or a bank account number.
 enum PayeeIdentifierKind { phone, till, paybill, account }
 
+/// What a payee merge moved to the payee that stayed, so a split moves it
+/// back: a number, a transaction no number reaches, a debt or a
+/// subscription that pointed at the payee that joined.
+enum PayeeMergeMoveKind { identifier, transaction, debt, subscription }
+
 enum RecurrenceFrequency { weekly, monthly, quarterly, yearly }
 
 /// Whether a repeat charge is tracked as a subscription, or was marked as a
@@ -137,6 +142,10 @@ enum SuggestionSource {
 
   /// Built-in payee defaults and rules, used when no model is installed.
   rules,
+
+  /// The most similar payee the person has sorted by hand, for a payee
+  /// nothing above knows (see `SimilarPayeeIndex`).
+  similarPayee,
 }
 
 /// How an imported statement compared with the ledger.

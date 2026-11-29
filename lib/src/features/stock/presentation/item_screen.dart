@@ -3,8 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart' hide Tag;
-import '../../../data/repositories/stock_repository.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/stock/measure.dart';
 import '../../../domain/stock/stock.dart';
 import '../../../domain/time/calendar.dart';
@@ -261,7 +260,7 @@ Future<void> _way(
           ),
   );
   if (draft == null) return;
-  final stock = ref.read(stockRepositoryProvider);
+  final stock = ref.read(stockActionsProvider);
   if (existing == null) {
     await stock.addMeasure(
       item.id,

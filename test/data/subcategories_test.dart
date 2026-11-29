@@ -5,9 +5,13 @@ import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/repositories/categories_repository.dart';
 import 'package:pesaclarity/src/data/repositories/export_repository.dart';
 import 'package:pesaclarity/src/data/repositories/payees_repository.dart';
+import 'package:pesaclarity/src/data/repositories/plan_repository.dart';
 import 'package:pesaclarity/src/data/repositories/transactions_repository.dart';
 import 'package:pesaclarity/src/domain/export/export_tables.dart';
 import 'package:pesaclarity/src/domain/payees/payee_identifier.dart';
+import 'package:pesaclarity/src/domain/plan/month_plan.dart';
+import 'package:pesaclarity/src/domain/plan/plan_inputs.dart' as plan;
+import 'package:pesaclarity/src/domain/time/calendar.dart';
 
 void main() {
   late AppDatabase db;
@@ -127,6 +131,65 @@ void main() {
       ),
       throwsA(isA<CategoryNameTaken>()),
     );
+  });
+
+  test('a category with a monthly budget or a one-off stays top-level, and '
+      'its budget keeps its spending', () async {
+    final plans = DriftPlanRepository(db);
+    final fuel = (await categories.byKey('fuel'))!.id;
+    final shopping = await categories.create(
+      name: 'Example shopping',
+      type: CategoryType.expense,
+    );
+    // A monthly fuel budget of KES 8,000 and a one-off for shopping, as
+    // Plan saves them.
+    await plans.saveRecurring(
+      name: 'Fuel',
+      categoryId: fuel,
+      amountMinor: 800000,
+      frequency: RecurrenceFrequency.monthly,
+      startDate: CalendarDate(2026, 10, 1),
+    );
+    await plans.saveBudgetItem(
+      plan.BudgetItem(
+        month: YearMonth(2026, 11),
+        name: 'Example shoes',
+        categoryId: shopping,
+        amountMinor: 300000,
+        kind: BudgetItemKind.oneOff,
+      ),
+    );
+
+    // "New subcategory of Transport" with either name is refused.
+    for (final name in ['Fuel', 'Example shopping']) {
+      await expectLater(
+        categories.create(
+          name: name,
+          type: CategoryType.expense,
+          parentId: transport,
+        ),
+        throwsA(isA<CategoryNameTaken>()),
+      );
+    }
+    final rows = await (db.select(
+      db.categories,
+    )..where((c) => c.id.isIn([fuel, shopping]))).get();
+    expect([for (final r in rows) r.parentId], [null, null]);
+
+    // KES 9,500 of fuel in November still counts against the budget.
+    await spend(10, 950000, category: fuel, to: 'EXAMPLE PETROL STATION');
+    final november = YearMonth(2026, 11);
+    final review = MonthReview.of(
+      await plans.monthPlan(november),
+      await transactions.ledgerEntries(
+        from: november.startInstant,
+        to: november.endInstant,
+      ),
+    );
+    final budget = review.categories.singleWhere((c) => c.categoryId == fuel);
+    expect(budget.plannedMinor, 800000);
+    expect(budget.actualMinor, 950000);
+    expect(budget.status, PlanStatus.over);
   });
 
   test('money in a subcategory adds up into its parent, and says which '

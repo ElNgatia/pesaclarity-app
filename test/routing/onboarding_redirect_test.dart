@@ -48,6 +48,23 @@ void main() {
       expect(onboardingRedirect(done, AppRoutes.plan), isNull);
     });
 
+    test('opens Backup and restore after setup when a restore was asked '
+        'for', () {
+      expect(
+        onboardingRedirect(notDone, AppRoutes.launch, restore: true),
+        AppRoutes.onboarding,
+      );
+      expect(
+        onboardingRedirect(done, AppRoutes.onboardingAccounts, restore: true),
+        AppRoutes.backup,
+      );
+      expect(
+        onboardingRedirect(done, AppRoutes.launch, restore: true),
+        AppRoutes.backup,
+      );
+      expect(onboardingRedirect(done, AppRoutes.backup, restore: true), isNull);
+    });
+
     test('shows onboarding if the saved state cannot be read', () {
       final error = AsyncError<bool>(StateError('locked'), StackTrace.empty);
       expect(onboardingRedirect(error, AppRoutes.home), AppRoutes.onboarding);

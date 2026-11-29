@@ -66,6 +66,14 @@ const insertField = '+';
 /// The field of a [ShareChange] that removes a record.
 const removeField = '-';
 
+/// A transaction's field that says where it came from: `sms`, `statement`
+/// or `manual` (decision 0036). Only the member who added it sets it.
+const sourceField = 'source';
+
+/// A transaction's field that says it is hidden from totals: 1, or 0
+/// (decision 0036).
+const hiddenField = 'hidden';
+
 /// One change in a shared space's log: a record added or removed, or one
 /// field of it changed.
 class ShareChange {

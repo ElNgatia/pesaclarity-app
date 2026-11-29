@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -10,6 +11,7 @@ import 'package:pesaclarity/src/features/auth/data/auth_api.dart';
 import 'package:pesaclarity/src/features/auth/data/http_auth_api.dart';
 import 'package:pesaclarity/src/features/auth/data/json_transport.dart';
 import 'package:pesaclarity/src/features/auth/data/session_store.dart';
+import 'package:pesaclarity/src/features/auth/domain/auth_models.dart';
 import 'package:pesaclarity/src/features/auth/presentation/keep_session_fresh.dart';
 
 import '../../helpers/fake_auth.dart';
@@ -29,6 +31,7 @@ class _FlakyTransport implements JsonTransport {
     Object? body,
     String? bearer,
     Map<String, String> headers = const {},
+    Duration? timeout,
   }) async {
     calls.add('$method ${url.path}');
     if (offline) throw error;
@@ -84,10 +87,63 @@ void main() {
     now = DateTime.utc(2026, 11, 20, 9);
   });
 
-  test('offline, start and resume change nothing', () async {
+  test('within the wait after a failed renewal, what the person asks for '
+      'tries at once, and what the app does by itself waits', () async {
     final container = await signedInYesterday();
-    final stored = store.session;
+    final auth = container.read(authControllerProvider.notifier);
+    api.offline = true;
+    await auth.revalidate();
+    api.offline = false;
+    api.calls.clear();
+    now = now.add(const Duration(minutes: 2));
+
+    await auth.revalidate();
+    await expectLater(auth.accessToken(), throwsA(isA<AuthFailure>()));
+    expect(api.calls, isEmpty, reason: 'the app by itself waits');
+
+    expect(await auth.accessToken(asked: true), startsWith('access-'));
+    expect(api.calls, ['refresh']);
+  });
+
+  test('the time of a failed renewal is kept with the session, which a '
+      'version without it still reads', () {
+    final failedAt = DateTime.utc(2026, 11, 20, 9, 30);
+    final session = StoredSession(
+      refreshToken: 'refresh-made-up-0001',
+      nextRefreshToken: newRefreshToken(),
+      accountId: 'account-test-1',
+      deviceId: 'device-test-1',
+      refreshedAt: DateTime.utc(2026, 11, 20, 6),
+      renewalFailedAt: failedAt,
+    );
+
+    final json =
+        jsonDecode(jsonEncode(session.toJson())) as Map<String, Object?>;
+    final read = StoredSession.fromJson(json);
+
+    expect(read.renewalFailedAt, failedAt);
+    expect(read.copyWith(displayName: 'Wanjiru').renewalFailedAt, failedAt);
+    expect(
+      read
+          .renewed(
+            refreshToken: 'refresh-made-up-0002',
+            nextRefreshToken: newRefreshToken(),
+            at: DateTime.utc(2026, 11, 20, 10),
+          )
+          .renewalFailedAt,
+      isNull,
+    );
+    // An older version reads only the fields it knows.
+    json.remove('renewalFailedAt');
+    expect(StoredSession.fromJson(json).renewalFailedAt, isNull);
+  });
+
+  test('offline, start and resume keep the session, adding only the time of '
+      'the failure', () async {
+    final container = await signedInYesterday();
+    final stored = store.session!;
     final writes = store.writes;
+    final start = now;
     api.offline = true;
 
     final auth = container.read(authControllerProvider.notifier);
@@ -95,8 +151,11 @@ void main() {
     now = now.add(const Duration(minutes: 5));
     await auth.revalidate(); // resume
 
-    expect(store.session, same(stored));
-    expect(store.writes, writes);
+    // Only the time of the failure is saved, for the wait after it.
+    expect(store.session!.refreshToken, stored.refreshToken);
+    expect(store.session!.nextRefreshToken, stored.nextRefreshToken);
+    expect(store.session!.renewalFailedAt, start);
+    expect(store.writes, writes + 1);
     expect(container.read(authControllerProvider).value, isNotNull);
   });
 
@@ -229,7 +288,10 @@ void main() {
       expect(store.session, isNotNull);
       expect(container.read(authControllerProvider).value, isNotNull);
 
+      // Back online: the next return to the app once the wait after a
+      // failed renewal is over renews.
       transport.offline = false;
+      now = now.add(AuthController.retryAfterFailure);
       await auth.revalidate();
       expect(store.session!.refreshToken, 'refresh-new');
       expect(await auth.accessToken(), 'access-new');
@@ -250,5 +312,6 @@ class _Answering implements JsonTransport {
     Object? body,
     String? bearer,
     Map<String, String> headers = const {},
+    Duration? timeout,
   }) async => response;
 }

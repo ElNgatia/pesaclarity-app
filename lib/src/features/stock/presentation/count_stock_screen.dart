@@ -4,8 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/stock_repository.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/stock/stock.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/marks.dart';
@@ -53,7 +52,7 @@ class _CountStockScreenState extends ConsumerState<CountStockScreen> {
     setState(() => _saving = true);
     try {
       final at = ref.read(clockProvider)();
-      final repo = ref.read(stockRepositoryProvider);
+      final repo = ref.read(stockActionsProvider);
       for (final item in products) {
         final d = _difference(item);
         if (d == null) continue;

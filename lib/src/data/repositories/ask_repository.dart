@@ -5,61 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/ask/answer.dart';
 import '../../domain/ask/context.dart';
+import '../../domain/ask/conversation.dart';
 import '../../domain/ask/matcher.dart';
 import '../../domain/ask/understanding.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
-
-/// A saved conversation, newest change last.
-class AskConversation {
-  const AskConversation({
-    required this.id,
-    required this.title,
-    required this.createdAt,
-    required this.updatedAt,
-    this.context = AskContext.empty,
-    this.lastReply,
-  });
-
-  final int id;
-  final String title;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  final AskContext context;
-
-  /// The latest reply's answer, for the list's second line.
-  final AskAnswer? lastReply;
-}
-
-enum AskRole { person, reply }
-
-/// One saved question or reply.
-class AskMessage {
-  const AskMessage({
-    required this.role,
-    required this.text,
-    required this.createdAt,
-    this.id,
-    this.understanding,
-    this.answer,
-  });
-
-  final int? id;
-  final AskRole role;
-  final String text;
-  final DateTime createdAt;
-  final Understanding? understanding;
-  final AskAnswer? answer;
-
-  AskMessage withAnswer(AskAnswer answer) => AskMessage(
-    id: id,
-    role: role,
-    text: text,
-    createdAt: createdAt,
-    understanding: understanding,
-    answer: answer,
-  );
-}
 
 /// Ask's conversations and shortcuts, in the open space's own database.
 abstract interface class AskRepository {

@@ -190,6 +190,7 @@ String bookAccountName(BookAccount a, Map<int, String> categoryNames) =>
       BookAccountKind.exchangeCost => 'Exchange cost',
       BookAccountKind.currencyExchange => 'Currency exchange',
       BookAccountKind.ownerCapital => 'Put in by you',
+      BookAccountKind.leftOutOfTotals => 'Left out of totals',
       _ => a.kind.name,
     };
 

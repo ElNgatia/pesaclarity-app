@@ -4,8 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/plan_repository.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/plan/month_plan.dart';
 import '../../../domain/plan/plan_inputs.dart' as plan;
 import '../../../domain/time/calendar.dart';
@@ -29,7 +28,7 @@ Future<void> showPlanItemSheet(
   plan.RecurringBill? bill;
   if (line?.source == PlanLineSource.recurring && line?.sourceId != null) {
     bill = await container
-        .read(planRepositoryProvider)
+        .read(planActionsProvider)
         .recurringBill(line!.sourceId!);
     if (bill == null) return;
   }
@@ -113,8 +112,7 @@ class _PlanItemFormState extends ConsumerState<PlanItemForm> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final categories =
-        ref.watch(planCategoriesProvider).value ?? const <Category>[];
+    final categories = ref.watch(planCategoriesProvider).value ?? const [];
     final line = widget.line;
     final title = switch (line?.source) {
       null => 'Add to ${monthLabel(widget.month)}',
@@ -228,13 +226,13 @@ class _PlanItemFormState extends ConsumerState<PlanItemForm> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
-    final repository = ref.read(planRepositoryProvider);
+    final actions = ref.read(planActionsProvider);
     final name = _name.text.trim();
     final amount = AmountField.amountFrom(_amount.text)!;
     final line = widget.line;
 
     if (_kind == _Kind.repeats) {
-      await repository.saveRecurring(
+      await actions.saveRecurring(
         id: widget.bill?.id,
         name: name,
         categoryId: _categoryId,
@@ -244,7 +242,7 @@ class _PlanItemFormState extends ConsumerState<PlanItemForm> {
         endDate: widget.bill?.endDate,
       );
     } else {
-      await repository.saveBudgetItem(
+      await actions.saveBudgetItem(
         plan.BudgetItem(
           id: line?.sourceId,
           month: widget.month,
@@ -274,12 +272,12 @@ class _PlanItemFormState extends ConsumerState<PlanItemForm> {
     );
     if (!confirmed) return;
     setState(() => _saving = true);
-    final repository = ref.read(planRepositoryProvider);
+    final actions = ref.read(planActionsProvider);
     final id = line.sourceId!;
     if (recurring) {
-      await repository.stopRecurring(id, from: widget.month);
+      await actions.stopRecurring(id, from: widget.month);
     } else {
-      await repository.deleteBudgetItem(id);
+      await actions.deleteBudgetItem(id);
     }
     _done();
   }

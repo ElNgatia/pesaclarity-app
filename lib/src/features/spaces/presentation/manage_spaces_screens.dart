@@ -29,6 +29,8 @@ import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/value_tile.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../activity/application/transaction_edit.dart';
+import '../../activity/presentation/recently_deleted_screen.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../backup/application/backup_labels.dart';
 import '../../backup/application/backup_providers.dart';
@@ -147,6 +149,7 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
                 ),
                 onTap: () => context.push(AppRoutes.recentlyDeleted),
               ),
+              const _DeletedTransactionsTile(),
             ],
           ),
           const SizedBox(height: 16),
@@ -655,6 +658,7 @@ Future<void> _backUp(BuildContext context, WidgetRef ref) async {
     return;
   }
   String message;
+  var problem = false;
   try {
     message = backupRunMessage(
       await ref.read(backupControllerProvider.notifier).backUpNow(),
@@ -663,8 +667,9 @@ Future<void> _backUp(BuildContext context, WidgetRef ref) async {
     message = 'Set up backups first.';
   } on Object {
     message = 'The backup did not finish.';
+    problem = true;
   }
-  if (context.mounted) showNote(context, message);
+  if (context.mounted) showNote(context, message, problem: problem);
 }
 
 /// "Keep for 30 days" and "Also delete the online backup".
@@ -918,6 +923,30 @@ class _ClearSpaceScreenState extends ConsumerState<ClearSpaceScreen> {
   }
 }
 
+/// Beside Recently deleted: the open space's transactions deleted by
+/// hand, kept for 30 days (decision 0036).
+class _DeletedTransactionsTile extends ConsumerWidget {
+  const _DeletedTransactionsTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(recentlyDeletedProvider).value?.length ?? 0;
+    return ListTile(
+      key: const Key('spaces-recently-deleted-transactions'),
+      title: const Text(DeletedText.title),
+      subtitle: const Text(DeletedText.kept),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (count > 0) Text('$count'),
+          const Icon(Icons.chevron_right),
+        ],
+      ),
+      onTap: () => context.push(AppRoutes.recentlyDeletedTransactions),
+    );
+  }
+}
+
 /// What was cleared or deleted and kept for 30 days.
 class RecentlyDeletedScreen extends ConsumerWidget {
   const RecentlyDeletedScreen({super.key});
@@ -1111,7 +1140,7 @@ class _DeleteAllScreenState extends ConsumerState<DeleteAllScreen> {
           .read(appLockControllerProvider.notifier)
           .enterPin(_check.text);
       if (check != PinCheck.correct) {
-        if (mounted) showNote(context, 'That PIN is not right.');
+        if (mounted) showNote(context, 'That PIN is not right.', problem: true);
         return;
       }
     }

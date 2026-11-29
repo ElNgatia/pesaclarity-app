@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:pesaclarity/src/features/security/application/app_lock_controller.dart';
 import 'package:pesaclarity/src/features/security/data/biometric_authenticator.dart';
@@ -63,4 +64,32 @@ List<Override> appLockOverrides({
       biometrics ?? FakeBiometricAuthenticator(),
     ),
   ];
+}
+
+/// The app's secure storage in memory. Once [lost], as when the phone has
+/// lost its Keystore key, every call fails, until the plugin resets it.
+class LosableSecureStore extends MemorySecureStore {
+  bool lost = false;
+
+  void _check() {
+    if (lost) throw PlatformException(code: 'Exception encountered');
+  }
+
+  @override
+  Future<String?> read(String key) async {
+    _check();
+    return super.read(key);
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    _check();
+    await super.write(key, value);
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    _check();
+    await super.delete(key);
+  }
 }

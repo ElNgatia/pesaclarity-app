@@ -4,7 +4,7 @@ import '../../../core/time/clock.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../counting/application/counting.dart';
 import '../../privacy/application/consent_controller.dart';
-import '../../privacy/data/policy_source.dart';
+import '../../privacy/application/policy_providers.dart';
 import 'update_links.dart';
 
 /// Whether the F-Droid build may make its daily update check (ADR 0024,

@@ -215,6 +215,185 @@ void main() {
     expect(sync.syncs, 1);
   });
 
+  group('quotas on the server (decision 0038)', () {
+    testWidgets(
+      'a member told that updates were dropped: who to ask, then OK',
+      (tester) async {
+        late Phone me;
+        await tester.runAsync(() async => (me, _) = await kilimani());
+        final sync = FixedGroupSync(
+          GroupSyncView(
+            phase: GroupSyncPhase.upToDate,
+            ownerName: 'Achieng',
+            lastSyncAt: _twoMinAgo,
+            missed: true,
+          ),
+        );
+        await _pump(tester, me, overrides: groupSyncOverrides(sync));
+        expect(find.text('Up to date · 2 min ago'), findsOneWidget);
+        expect(
+          find.text(
+            'Some updates waited on the server too long while this phone was '
+            'away, and were dropped. Ask Achieng to send you everything again.',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('sync-missed-ok')));
+        expect(sync.dismissals, 1);
+      },
+    );
+
+    testWidgets('the owner told that updates were dropped', (tester) async {
+      late Phone me;
+      await tester.runAsync(() async => (me, _) = await kilimani());
+      final sync = FixedGroupSync(
+        const GroupSyncView(
+          phase: GroupSyncPhase.upToDate,
+          owner: true,
+          missed: true,
+        ),
+      );
+      await _pump(tester, me, overrides: groupSyncOverrides(sync));
+      expect(
+        find.text(
+          'Some updates waited on the server too long while this phone was '
+          'away, and were dropped. Changes the others made then may be '
+          'missing.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no note when nothing was dropped', (tester) async {
+      late Phone me;
+      await tester.runAsync(() async => (me, _) = await kilimani());
+      final sync = FixedGroupSync(
+        const GroupSyncView(phase: GroupSyncPhase.upToDate, owner: true),
+      );
+      await _pump(tester, me, overrides: groupSyncOverrides(sync));
+      expect(find.byKey(const Key('sync-missed-note')), findsNothing);
+      expect(find.byKey(const Key('sync-missed-ok')), findsNothing);
+    });
+
+    testWidgets('a busy server is waited for, plainly', (tester) async {
+      late Phone me;
+      await tester.runAsync(() async => (me, _) = await kilimani());
+      final sync = FixedGroupSync(
+        const GroupSyncView(
+          phase: GroupSyncPhase.offline,
+          owner: true,
+          toSend: 2,
+          problem: 'busy',
+        ),
+      );
+      await _pump(tester, me, overrides: groupSyncOverrides(sync));
+      final status = find.text('The server is busy · 2 changes to send');
+      expect(status, findsOneWidget);
+      final error = Theme.of(tester.element(status)).colorScheme.error;
+      expect(tester.widget<Text>(status).style?.color, isNot(error));
+      expect(find.text('Try again'), findsNothing);
+    });
+
+    testWidgets('a full space: the reason in red', (tester) async {
+      late Phone me;
+      await tester.runAsync(() async => (me, _) = await kilimani());
+      final sync = FixedGroupSync(
+        const GroupSyncView(
+          phase: GroupSyncPhase.error,
+          owner: true,
+          problem: 'storage_full',
+        ),
+      );
+      await _pump(tester, me, overrides: groupSyncOverrides(sync));
+      expect(
+        find.text(
+          'Sync stopped: the server holds as much as it can for this space '
+          'until everyone has synced. Your data is safe here.',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+    });
+
+    test('the quota problems in plain words', () {
+      expect(
+        syncProblemReason('too_many_spaces'),
+        'your Premium already syncs as many spaces as it can. Turn sync off '
+        'in one you no longer use',
+      );
+      expect(
+        syncProblemReason('storage_full'),
+        'the server holds as much as it can for this space until everyone '
+        'has synced',
+      );
+      expect(syncProblemReason('busy'), 'the server is busy');
+    });
+
+    testWidgets('turning on with too many spaces: off, and why', (
+      tester,
+    ) async {
+      late Phone me;
+      await tester.runAsync(() async => (me, _) = await kilimani());
+      final sync = FixedGroupSync(
+        const GroupSyncView(phase: GroupSyncPhase.off, owner: true),
+        turnOnResult: TurnOnResult.tooManySpaces,
+      );
+      await _pump(tester, me, overrides: groupSyncOverrides(sync));
+      await tester.tap(find.byKey(const Key('sync-switch')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Turn on sync'));
+      await tester.pumpAndSettle();
+      expect(sync.turnOns, 1);
+      expect(
+        find.text(
+          'Your Premium already syncs as many spaces as it can. Turn sync off '
+          'in one you no longer use.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Sync needs Premium'), findsNothing);
+    });
+
+    testWidgets("the owner sends a member everything again from the member's "
+        'sheet', (tester) async {
+      late Phone me;
+      await tester.runAsync(() async => (me, _) = await kilimani());
+      final jane = (await tester.runAsync(me.repo.members))!.values
+          .firstWhere((m) => m.name == 'Jane Wairimu');
+      final sync = FixedGroupSync(
+        const GroupSyncView(phase: GroupSyncPhase.upToDate, owner: true),
+      );
+      await _pump(tester, me, overrides: groupSyncOverrides(sync));
+      await tester.tap(find.text('Jane Wairimu'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "If Jane's phone missed updates, sync sends the whole space "
+          'again',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Send everything again'));
+      await tester.pumpAndSettle();
+      expect(sync.resentTo, [jane.id]);
+      expect(find.text('Send everything again'), findsNothing);
+      expect(
+        find.text('Everything goes to Jane at the next sync.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('without sync the sheet has no such row', (tester) async {
+      late Phone me;
+      await tester.runAsync(() async => (me, _) = await kilimani());
+      await _pump(tester, me);
+      await tester.tap(find.text('Jane Wairimu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save'), findsOneWidget);
+      expect(find.text('Send everything again'), findsNothing);
+    });
+  });
+
   test('synced ago', () {
     final now = eat(2026, 11, 22, 9, 41);
     expect(syncedAgo(now, now), 'just now');

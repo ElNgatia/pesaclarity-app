@@ -15,7 +15,7 @@ import 'package:pesaclarity/src/features/crash_reports/application/crash_reports
 import 'package:pesaclarity/src/features/crash_reports/data/pending_crash_store.dart';
 import 'package:pesaclarity/src/features/crash_reports/presentation/crash_choice_sheet.dart';
 import 'package:pesaclarity/src/features/privacy/application/consent_controller.dart';
-import 'package:pesaclarity/src/features/privacy/data/policy_source.dart';
+import 'package:pesaclarity/src/features/privacy/application/policy_providers.dart';
 import 'package:pesaclarity/src/features/privacy/presentation/privacy_choices_card.dart';
 import 'package:pesaclarity/src/features/privacy/presentation/privacy_screen.dart';
 import 'package:pesaclarity/src/features/privacy/presentation/privacy_widgets.dart';

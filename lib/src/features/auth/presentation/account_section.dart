@@ -173,7 +173,7 @@ class _AccountActionsState extends ConsumerState<AccountActions> {
           ),
         );
     } on AuthFailure catch (failure) {
-      if (mounted) showNote(context, failure.message);
+      if (mounted) showNote(context, failure.message, problem: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -12,6 +12,7 @@ import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/marks.dart';
+import '../../../shared/widgets/states.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../balances/application/balances_providers.dart';
@@ -122,7 +123,11 @@ class _PasteMessagesScreenState extends ConsumerState<PasteMessagesScreen> {
       debugPrint('Pasted messages could not be read: $error');
       if (mounted) {
         setState(() => _reading = false);
-        _say('The messages could not be read. Try again.');
+        showNote(
+          context,
+          'The messages could not be read. Try again.',
+          problem: true,
+        );
       }
       return;
     }
@@ -175,10 +180,6 @@ class _PasteMessagesScreenState extends ConsumerState<PasteMessagesScreen> {
       return null;
     }
   }
-
-  void _say(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
 
   @override
   Widget build(BuildContext context) {

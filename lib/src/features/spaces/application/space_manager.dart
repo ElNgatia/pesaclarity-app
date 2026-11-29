@@ -297,6 +297,13 @@ class SpaceManager {
             ))
             .go();
         await clearSavingsRange(db, from, to);
+        // What was deleted by hand in the range goes from Recently deleted.
+        await (db.delete(db.deletedTransactions)..where(
+              (d) =>
+                  d.occurredAt.isBiggerOrEqualValue(from) &
+                  d.occurredAt.isSmallerThanValue(to),
+            ))
+            .go();
       });
 
   /// Deletes [space] and everything in it from this phone. With [keep], a
@@ -397,7 +404,10 @@ class SpaceManager {
     if (deleteOnline) {
       final backups = _ref.read(backupControllerProvider.notifier);
       for (final space in await _ref.read(spacesProvider.future)) {
-        if ((await backups.deleteOnlineBackups(space.id)).isNotEmpty) {
+        if ((await backups.deleteOnlineBackups(
+          space.id,
+          asked: true,
+        )).isNotEmpty) {
           onlineCopiesLeft = true;
         }
       }

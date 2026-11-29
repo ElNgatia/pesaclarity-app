@@ -494,6 +494,7 @@ class _RoleSheetState extends ConsumerState<RoleSheet> {
   Widget build(BuildContext context) {
     final space = ref.watch(activeSpaceProvider);
     final overview = ref.watch(shareOverviewProvider).value;
+    final syncOn = ref.watch(groupSyncProvider).value?.on ?? false;
     final error = Theme.of(context).colorScheme.error;
     final chama = space.kind == SpaceKind.savingsGroup;
     return SheetBody(
@@ -539,6 +540,23 @@ class _RoleSheetState extends ConsumerState<RoleSheet> {
           'opened.',
           style: _muted(context),
         ),
+        if (syncOn) ...[
+          const SizedBox(height: 12),
+          GroupedSection(
+            children: [
+              ListTile(
+                key: const Key('share-send-everything'),
+                title: const Text('Send everything again'),
+                subtitle: Text(
+                  "If ${_firstName(widget.member)}'s phone missed updates, "
+                  'sync sends the whole space again',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _sendEverything,
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         FilledButton(
           key: const Key('share-role-save'),
@@ -565,6 +583,23 @@ class _RoleSheetState extends ConsumerState<RoleSheet> {
       ],
     );
   }
+
+  Future<void> _sendEverything() async {
+    final messenger = ScaffoldMessenger.of(context);
+    await ref
+        .read(groupSyncProvider.notifier)
+        .sendEverythingAgain(widget.member.id);
+    if (mounted) Navigator.pop(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Everything goes to ${_firstName(widget.member)} at the next sync.',
+        ),
+      ),
+    );
+  }
+
+  static String _firstName(ShareMember m) => m.name.split(' ').first;
 
   Future<void> _remove() async {
     final name = widget.member.name;
@@ -951,6 +986,8 @@ class _AddMemberSheetState extends ConsumerState<AddMemberSheet> {
       setState(() => _invite = (text, member, words));
     } on ShareLimitReached catch (e) {
       setState(() => _problem = e.toString());
+    } on ShareFileException {
+      setState(() => _problem = "That isn't a join request.");
     }
   }
 
@@ -985,7 +1022,9 @@ Future<void> receiveShareFile(BuildContext context, WidgetRef ref) async {
   }
   final repo = ref.read(shareRepositoryProvider);
   if (repo == null || await repo.state() == null) {
-    if (context.mounted) _say(context, const ShareRefused.unreadable().message);
+    if (context.mounted) {
+      _say(context, const ShareRefused.unreadable().message, problem: true);
+    }
     return;
   }
   try {
@@ -996,7 +1035,7 @@ Future<void> receiveShareFile(BuildContext context, WidgetRef ref) async {
       builder: (_) => ShareReceiveSheet(fileName: name, incoming: incoming),
     );
   } on ShareRefused catch (e) {
-    if (context.mounted) _say(context, e.message);
+    if (context.mounted) _say(context, e.message, problem: true);
   }
 }
 
@@ -1009,8 +1048,10 @@ bool _starts(List<int> bytes, String text) {
   return true;
 }
 
-void _say(BuildContext context, String text) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+void _say(BuildContext context, String text, {bool problem = false}) =>
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: problem ? ProblemNote(text) : Text(text)));
 
 /// The title of the receive sheet: "From Jane: 14 new, 2 changed, 1
 /// conflict (later wins)".
@@ -1129,7 +1170,7 @@ class _ShareReceiveSheetState extends ConsumerState<ShareReceiveSheet> {
         ..invalidate(toApproveProvider);
       if (mounted) Navigator.pop(context);
     } on ShareRefused catch (e) {
-      if (mounted) _say(context, e.message);
+      if (mounted) _say(context, e.message, problem: true);
     } finally {
       if (mounted) setState(() => _applying = false);
     }

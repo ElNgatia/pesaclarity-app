@@ -47,6 +47,7 @@ class ReceiptPrinterScreen extends ConsumerWidget {
           context,
           'Turn the printer on and keep it close to the phone, then try '
           'again.',
+          problem: true,
         );
       }
     }

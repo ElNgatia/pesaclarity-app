@@ -60,6 +60,78 @@ void main() {
     expect(plan.targetMinor, kes(3000));
   });
 
+  /// The same KES 10,000 in on Monday and KES 8,000 out on Tuesday, this
+  /// week and in each of the [weeks] before it.
+  List<LedgerEntry> sameEachWeek(int weeks) => [
+    for (var w = 0; w <= weeks; w++) ...[
+      inflow(
+        at: eat(2026, 11, 2 - 7 * w, 9),
+        amount: kes(10000),
+        payeeId: 1,
+        categoryType: CategoryType.income,
+      ),
+      entry(
+        at: eat(2026, 11, 3 - 7 * w, 9),
+        amount: kes(8000),
+        categoryType: CategoryType.expense,
+      ),
+    ],
+  ];
+
+  test('a usual week counts only the weeks since the records began', () {
+    // Four weeks of records, each like this one: an ordinary week.
+    final plan = WeekByWeek.of(sameEachWeek(4), today: today);
+    expect(plan.usualWeeks, 4);
+    expect(plan.knowsUsualWeek, isTrue);
+    // Not halved by the four weeks before the first record.
+    expect(plan.usualInMinor, kes(10000));
+    expect(plan.usualOutMinor, kes(8000));
+    expect(plan.targetMinor, kes(8000));
+    expect(plan.extraMinor, 0);
+    expect(plan.suggestAddMinor, 0);
+    expect(plan.suggestTakeMinor, 0);
+  });
+
+  test('the week the records began in counts only when it is whole', () {
+    // The first record is on Tuesday 6 October: that week is left out.
+    final plan = WeekByWeek.of([
+      ...sameEachWeek(3),
+      entry(
+        at: eat(2026, 10, 6, 9),
+        amount: kes(500),
+        categoryType: CategoryType.expense,
+      ),
+    ], today: today);
+    expect(plan.usualWeeks, 3);
+    expect(plan.usualOutMinor, kes(8000));
+  });
+
+  test('with too few weeks of records there is no usual week yet', () {
+    final pot = RainyDayFund([
+      RainyDayMove(on: CalendarDate(2026, 10, 27), amountMinor: kes(5000)),
+    ]);
+    for (final history in [
+      // Two weeks of records, then a week with far more in.
+      [...sameEachWeek(2), ...thisWeek(inKes: 30000, outKes: 1000)],
+      // And a week with nothing in.
+      [
+        for (final e in sameEachWeek(2))
+          if (e.isOutflow || e.date.isBefore(CalendarDate(2026, 11, 2))) e,
+      ],
+      <LedgerEntry>[],
+    ]) {
+      final plan = WeekByWeek.of(history, today: today, fund: pot);
+      expect(plan.knowsUsualWeek, isFalse);
+      expect(plan.usualInMinor, 0);
+      expect(plan.usualOutMinor, 0);
+      expect(plan.targetMinor, 0);
+      // Neither a good week nor a lean one.
+      expect(plan.extraMinor, 0);
+      expect(plan.suggestAddMinor, 0);
+      expect(plan.suggestTakeMinor, 0);
+    }
+  });
+
   test('a good week suggests half the extra, once, up to the target', () {
     final history = [...usualWeeks(), ...thisWeek(inKes: 7000, outKes: 1000)];
     final plan = WeekByWeek.of(history, today: today);

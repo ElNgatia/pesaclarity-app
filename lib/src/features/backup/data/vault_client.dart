@@ -24,8 +24,11 @@ abstract final class VaultConfig {
 
 /// Supplies the signed-in device's access token for the vault.
 abstract interface class VaultTokenSource {
-  /// The bearer token, or null when nobody is signed in.
-  Future<String?> accessToken();
+  /// The bearer token, or null when nobody is signed in. [asked] says the
+  /// person started what needs it, so renewing the sign-in is tried at
+  /// once; without it the source may hold back for a while after a
+  /// renewal that failed (`AuthController.accessToken`).
+  Future<String?> accessToken({bool asked = false});
 }
 
 /// Nobody is ever signed in, such as in builds without a server.
@@ -33,17 +36,17 @@ class SignedOutVaultTokenSource implements VaultTokenSource {
   const SignedOutVaultTokenSource();
 
   @override
-  Future<String?> accessToken() async => null;
+  Future<String?> accessToken({bool asked = false}) async => null;
 }
 
 /// The signed-in account's access token, from [read].
 class SessionVaultTokenSource implements VaultTokenSource {
   const SessionVaultTokenSource(this._read);
 
-  final Future<String?> Function() _read;
+  final Future<String?> Function({required bool asked}) _read;
 
   @override
-  Future<String?> accessToken() => _read();
+  Future<String?> accessToken({bool asked = false}) => _read(asked: asked);
 }
 
 /// Client for the ngome vault (`/v1/vault/backups`).
@@ -56,11 +59,18 @@ class VaultBackupLocation implements BackupLocation {
     required this._tokens,
     required this._client,
     this._integrity,
+    this.asked = false,
   });
 
   final Uri baseUrl;
   final VaultTokenSource _tokens;
   final http.Client _client;
+
+  /// Whether the person started what this is used for (Back up now, a
+  /// restore, deleting online copies), rather than the app by itself. Only
+  /// then does renewing the sign-in try at once soon after a renewal that
+  /// failed ([VaultTokenSource.accessToken]).
+  final bool asked;
 
   /// Adds a Play Integrity token or App Attest assertion to uploads when
   /// the build can make one.
@@ -73,7 +83,7 @@ class VaultBackupLocation implements BackupLocation {
       baseUrl.resolve(id == null ? 'v1/vault/backups' : 'v1/vault/backups/$id');
 
   Future<Map<String, String>> _auth() async {
-    final token = await _tokens.accessToken();
+    final token = await _tokens.accessToken(asked: asked);
     if (token == null) {
       throw const BackupLocationException(
         'Sign in to use the Pesa Clarity vault.',

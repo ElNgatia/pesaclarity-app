@@ -194,7 +194,8 @@ AccountCheck checkAccount(
       // A gap of at most one unit is rounding in fees and charges.
       if (previous != null &&
           !e.isCorrection &&
-          (reported - running).abs() > tolerance) {
+          (reported - running).abs() > tolerance &&
+          !confirmedByCorrection(e, own, account)) {
         final between = since(previous, e);
         gaps.add(
           BalanceGap(

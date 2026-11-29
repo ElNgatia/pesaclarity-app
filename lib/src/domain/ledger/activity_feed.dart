@@ -25,7 +25,10 @@ enum ActivityType {
   moneyIn('Money in'),
 
   /// Moves between the user's own accounts.
-  transfers('Own transfers');
+  transfers('Own transfers'),
+
+  /// What the person hid from totals (decision 0036).
+  hidden('Hidden from totals');
 
   const ActivityType(this.label);
 
@@ -40,10 +43,14 @@ enum ActivityType {
       dayToDay => entry.isDailySpending && role == LedgerRole.spending,
       fees =>
         role == LedgerRole.fee ||
-            entry.feeMinor > 0 ||
+            feeOf(entry) > 0 ||
             (entry.exchangeCostMinor ?? 0) != 0,
-      moneyIn => entry.isInflow && role != LedgerRole.ownTransfer,
+      moneyIn =>
+        entry.isInflow &&
+            role != LedgerRole.ownTransfer &&
+            role != LedgerRole.leftOut,
       transfers => role == LedgerRole.ownTransfer,
+      hidden => role == LedgerRole.leftOut,
     };
   }
 }

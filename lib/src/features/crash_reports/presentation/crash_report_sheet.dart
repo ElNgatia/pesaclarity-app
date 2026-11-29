@@ -6,8 +6,6 @@ import '../../../theme/brand_tokens.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/crash_reports.dart';
-import '../data/crash_report_sender.dart';
-import '../data/pending_crash_store.dart';
 import '../domain/crash_report.dart';
 
 /// "Pesa Clarity closed last time": asks on the next start whether to send
@@ -46,13 +44,12 @@ class _CrashReportSheetState extends ConsumerState<CrashReportSheet> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final store = ref.read(pendingCrashStoreProvider);
-      final sender = ref.read(crashReportSenderProvider);
+      final reports = ref.read(crashReportActionsProvider);
       if (send) {
         // Now, or without asking again once online.
-        await sendCrashReportsAsChosen(store, sender, widget.reports);
+        await reports.send(widget.reports);
       } else {
-        await store.clear();
+        await reports.discard();
       }
       if (_same) {
         await ref

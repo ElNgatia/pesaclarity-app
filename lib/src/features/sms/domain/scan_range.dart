@@ -2,7 +2,7 @@ import 'dart:math';
 
 import '../../../domain/ledger/activity_feed.dart';
 import '../../../domain/time/calendar.dart';
-import '../../../shared/format/date_labels.dart';
+import '../../../domain/time/date_formats.dart';
 
 /// How far back the first scan of an account reads.
 enum ScanPeriod {

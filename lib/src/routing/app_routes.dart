@@ -72,6 +72,10 @@ abstract final class AppRoutes {
   static const support = '/home/profile/support';
   static const spaces = '/home/profile/spaces';
   static const recentlyDeleted = '/home/profile/spaces/deleted';
+
+  /// Transactions typed in and deleted in the open space (decision 0036).
+  static const recentlyDeletedTransactions =
+      '/home/profile/spaces/deleted-transactions';
   static const deleteAll = '/home/profile/spaces/delete-all';
   static String spaceSettings(String id) => '/home/profile/spaces/$id';
   static String clearSpace(String id) => '/home/profile/spaces/$id/clear';

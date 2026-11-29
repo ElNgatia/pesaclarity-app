@@ -18,6 +18,7 @@ import '../../currency/application/currency_controller.dart';
 import '../../payees/presentation/category_picker.dart';
 import '../../sharing/application/share_providers.dart';
 import '../application/activity_providers.dart';
+import '../application/transaction_edit.dart';
 
 /// Opens the sheet for adding a transaction by hand.
 Future<void> showAddTransactionSheet(BuildContext context) =>
@@ -26,12 +27,27 @@ Future<void> showAddTransactionSheet(BuildContext context) =>
       builder: (context) => const AddTransactionSheet(),
     );
 
+/// Opens the add form filled in with [record], a transaction typed in by
+/// hand, to save changes over it (decision 0036).
+Future<void> showEditTransactionSheet(
+  BuildContext context,
+  TransactionRecord record,
+) => showAppSheet<void>(
+  context: context,
+  builder: (context) => AddTransactionSheet(editing: record),
+);
+
 /// Name of the account made for hand-added money when there is none yet.
 const cashAccountName = 'Cash';
 
-/// A form for cash spending, or anything the messages missed.
+/// A form for cash spending, or anything the messages missed. Given
+/// [editing], it is that transaction's Edit: filled in with it, saving
+/// over it.
 class AddTransactionSheet extends ConsumerStatefulWidget {
-  const AddTransactionSheet({super.key});
+  const AddTransactionSheet({this.editing, super.key});
+
+  /// The transaction typed in by hand that this form edits.
+  final TransactionRecord? editing;
 
   @override
   ConsumerState<AddTransactionSheet> createState() =>
@@ -50,6 +66,22 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   /// In a shared space, who it is for when typed in for someone else.
   String? _addedBy;
   var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.editing case final r?) {
+      _amount.text = formatMoney(
+        Money(r.amountMinor, currency: r.currency),
+        withCurrency: false,
+      );
+      _name.text = r.counterpartyName ?? '';
+      _direction = r.direction;
+      _accountId = r.accountId;
+      _categoryId = r.categoryOverrideId;
+      _date = CalendarDate.local(r.occurredAt);
+    }
+  }
 
   @override
   void dispose() {
@@ -74,6 +106,29 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
 
     final now = ref.read(clockProvider)();
     final date = _date ?? today;
+    if (widget.editing case final r?) {
+      final name = _name.text.trim();
+      await ref
+          .read(transactionEditorProvider)
+          .edit(
+            r.id,
+            TransactionChanges(
+              accountId: _accountId ?? r.accountId,
+              // The same day keeps its time; another is placed at noon, as
+              // when it is added.
+              occurredAt: date == CalendarDate.local(r.occurredAt)
+                  ? r.occurredAt
+                  : date.startInstant.add(const Duration(hours: 12)),
+              amountMinor: amount,
+              currency: currency,
+              direction: _direction,
+              counterpartyName: name.isEmpty ? null : name,
+              categoryId: _categoryId,
+            ),
+          );
+      if (mounted) Navigator.pop(context);
+      return;
+    }
     var accountId = _accountId ?? accounts.keys.firstOrNull;
     accountId ??= await ref
         .read(accountsRepositoryProvider)
@@ -111,6 +166,16 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     if (mounted) Navigator.pop(context);
   }
 
+  /// How far back the date goes: two years, or the day of the transaction
+  /// being edited when that is older.
+  CalendarDate _firstDate(CalendarDate today) {
+    final twoYears = CalendarDate(today.year - 2, 1, 1);
+    final at = widget.editing?.occurredAt;
+    if (at == null) return twoYears;
+    final day = CalendarDate.local(at);
+    return day.isBefore(twoYears) ? day : twoYears;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -119,7 +184,10 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     final date = _date ?? today;
     final base = ref.watch(baseCurrencyProvider);
     final shared = ref.watch(shareOverviewProvider).value;
-    final share = shared != null && shared.shared ? shared : null;
+    // Who it was for is said once, when it is added.
+    final share = shared != null && shared.shared && widget.editing == null
+        ? shared
+        : null;
     final currency = _currency(accounts);
     final typed = parseMoneyMinor(_amount.text, currency: currency);
     final inBase = typed == null || currency == base
@@ -139,7 +207,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     return Form(
       key: _form,
       child: SheetBody(
-        title: 'Add a transaction',
+        title: widget.editing == null
+            ? 'Add a transaction'
+            : 'Edit transaction',
         children: [
           AdaptiveSegmented<TransactionDirection>(
             segments: const [
@@ -158,7 +228,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
             controller: _amount,
             label: 'Amount',
             currency: currency,
-            autofocus: true,
+            autofocus: widget.editing == null,
             onChanged: (_) => setState(() {}),
           ),
           if (inBase != null) ...[
@@ -226,14 +296,14 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
             key: const Key('add-transaction-date'),
             label: 'Date',
             value: date,
-            firstDate: CalendarDate(today.year - 2, 1, 1),
+            firstDate: _firstDate(today),
             lastDate: today,
             onChanged: (picked) => setState(() => _date = picked),
           ),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _saving ? null : () => _save(today, accounts),
-            child: const Text('Save'),
+            child: Text(widget.editing == null ? 'Save' : 'Save changes'),
           ),
         ],
       ),

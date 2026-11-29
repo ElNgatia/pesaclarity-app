@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,15 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/debts_repository.dart';
 import '../../../domain/debts/debt.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/form_fields.dart';
 import '../../goals/application/goals_overview_provider.dart';
+import '../application/debt_actions.dart';
 import '../application/debts_overview_provider.dart';
 
 /// How each kind of debt reads on screen.
@@ -95,16 +94,16 @@ class _DebtSheetState extends State<DebtSheet> {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
     final container = ProviderScope.containerOf(context, listen: false);
-    final debts = container.read(debtsRepositoryProvider);
+    final debts = container.read(debtActionsProvider);
     final balance = AmountField.amountFrom(_balance.text)!;
     final rate = _family ? null : _rateFrom(_rate.text);
     final minimum = AmountField.amountFrom(_minimum.text) ?? 0;
-    final details = DebtsCompanion(
-      lender: Value(_lender.text.trim()),
-      type: Value(_type),
-      annualRateBasisPoints: Value(rate == 0 ? null : rate),
-      minimumPaymentMinor: Value(minimum),
-      isFormal: Value(!_family),
+    final details = DebtDetails(
+      lender: _lender.text.trim(),
+      type: _type,
+      annualRateBasisPoints: rate == 0 ? null : rate,
+      minimumPaymentMinor: minimum,
+      isFormal: !_family,
     );
 
     final existing = widget.debt;
@@ -112,9 +111,7 @@ class _DebtSheetState extends State<DebtSheet> {
     // A family loan keeps its agreed instalments instead.
     final nextDue = _family ? null : _nextDue;
     if (existing == null) {
-      final id = await debts.add(
-        details.copyWith(startingBalanceMinor: Value(balance)),
-      );
+      final id = await debts.add(details, startingBalanceMinor: balance);
       if (nextDue != null) await debts.setNextDue(id, nextDue, now);
     } else {
       if (nextDue != existing.nextDue?.date) {
@@ -139,7 +136,7 @@ class _DebtSheetState extends State<DebtSheet> {
     setState(() => _busy = true);
     final container = ProviderScope.containerOf(context, listen: false);
     await container
-        .read(debtsRepositoryProvider)
+        .read(debtActionsProvider)
         .recordPayment(
           widget.debt!.id,
           container.read(clockProvider)(),
@@ -161,7 +158,7 @@ class _DebtSheetState extends State<DebtSheet> {
     if (!sure || !mounted) return;
     setState(() => _busy = true);
     final container = ProviderScope.containerOf(context, listen: false);
-    await container.read(debtsRepositoryProvider).remove(debt.id);
+    await container.read(debtActionsProvider).remove(debt.id);
     refreshDebts(container);
     if (mounted) Navigator.of(context).pop();
   }
