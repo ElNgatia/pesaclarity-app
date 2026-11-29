@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
-import '../../../data/repositories/goals_repository.dart';
 import '../../../domain/goals/savings_goal.dart';
 import '../../../domain/savings/savings_account.dart';
 import '../../../domain/time/calendar.dart';
@@ -16,6 +15,7 @@ import '../../../shared/widgets/selector_field.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../savings/application/savings_providers.dart';
 import '../../savings/presentation/savings_text.dart';
+import '../application/goal_actions.dart';
 import '../application/goals_aside_providers.dart';
 import '../application/goals_overview_provider.dart';
 import 'goals_aside_text.dart';
@@ -88,14 +88,14 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
     final container = ProviderScope.containerOf(context, listen: false);
-    final repository = container.read(goalsRepositoryProvider);
+    final goals = container.read(goalActionsProvider);
     final name = _name.text.trim();
     final target = AmountField.amountFrom(_target.text)!;
     final saved = AmountField.amountFrom(_saved.text) ?? 0;
     final existing = widget.goal;
     final int goalId;
     if (existing == null) {
-      goalId = await repository.add(
+      goalId = await goals.add(
         name: name,
         targetMinor: target,
         savedMinor: saved,
@@ -103,7 +103,7 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
       );
     } else {
       goalId = existing.id;
-      await repository.update(
+      await goals.update(
         SavingsGoal(
           id: existing.id,
           name: name,
@@ -116,7 +116,7 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
       );
     }
     if (_pocketId != existing?.backing?.pocketId) {
-      await repository.setPocket(goalId, _pocketId);
+      await goals.setPocket(goalId, _pocketId);
     }
     final kept = container.read(keptAsideProvider.notifier);
     final keep = _canKeepAside && _kept;
@@ -138,7 +138,7 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
       body: 'The goal and its saved amount are removed.',
     );
     if (!confirmed) return;
-    await container.read(goalsRepositoryProvider).remove(goal.id);
+    await container.read(goalActionsProvider).remove(goal.id);
     refreshGoals(container);
     if (mounted) Navigator.of(context).pop();
   }

@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/repositories/goals_repository.dart';
 import '../../../domain/goals/goals_aside.dart';
 import '../../../domain/goals/savings_goal.dart';
 import '../../../domain/time/calendar.dart';
@@ -10,6 +9,7 @@ import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/form_fields.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/goal_actions.dart';
 import '../application/goals_aside_providers.dart';
 import '../application/goals_overview_provider.dart';
 import 'goals_aside_text.dart';
@@ -73,7 +73,7 @@ class _GoalDipSheetState extends ConsumerState<GoalDipSheet> {
         await kept.topUp(goal.id, dip);
       case DipAnswer.lower:
         await container
-            .read(goalsRepositoryProvider)
+            .read(goalActionsProvider)
             .update(_withSaved(goal, _lowered));
         await kept.savedChanged(goal.id);
       case DipAnswer.leave:

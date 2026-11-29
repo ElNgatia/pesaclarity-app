@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/savings_repository.dart';
 import '../../../domain/savings/savings_product.dart';
 import '../../../domain/savings/savings_prompt.dart';
 import '../../../domain/time/calendar.dart';
@@ -86,11 +85,11 @@ class _AddSavingsSheetState extends ConsumerState<AddSavingsSheet> {
     setState(() => _busy = true);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final repository = ref.read(savingsRepositoryProvider);
+    final savings = ref.read(savingsActionsProvider);
     final now = ref.read(clockProvider)();
     final currency = _product.currency;
     final drafts = [for (final c in codes) _draft(c.code)];
-    final added = await repository.add(
+    final added = await savings.add(
       _product,
       at: now,
       name: _name.text.trim(),
@@ -115,7 +114,7 @@ class _AddSavingsSheetState extends ConsumerState<AddSavingsSheet> {
     };
     final account = typed.isEmpty
         ? null
-        : await repository.account(added.accountId);
+        : await savings.account(added.accountId);
     final byCode = {
       for (final p in [...?account?.pockets]) p.code: p.id,
     };
@@ -125,7 +124,7 @@ class _AddSavingsSheetState extends ConsumerState<AddSavingsSheet> {
     };
     if (balances.isNotEmpty) {
       try {
-        await repository.updateBalances(
+        await savings.updateBalances(
           added.accountId,
           balanceByPocket: balances,
           at: now,

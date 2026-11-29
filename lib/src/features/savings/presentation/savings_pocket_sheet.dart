@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/savings_repository.dart';
 import '../../../domain/savings/savings_account.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_labels.dart';
@@ -12,6 +11,7 @@ import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/savings_providers.dart';
 import 'savings_text.dart';
 
 /// Opens the sheet for one goal of a savings account: its name, whether it
@@ -51,7 +51,7 @@ class _SavingsPocketSheetState extends ConsumerState<SavingsPocketSheet> {
     final navigator = Navigator.of(context);
     final name = _name.text.trim();
     await ref
-        .read(savingsRepositoryProvider)
+        .read(savingsActionsProvider)
         .savePocket(
           widget.pocket.id,
           name: name.isEmpty ? widget.pocket.name : name,

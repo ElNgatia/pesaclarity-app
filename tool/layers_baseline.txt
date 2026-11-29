@@ -191,8 +191,6 @@ lib/src/features/debts/presentation/debts_screen.dart -> lib/src/data/repositori
 lib/src/features/debts/presentation/debts_screen.dart -> lib/src/data/repositories/sacco_links.dart
 lib/src/features/documents/presentation/document_settings_screen.dart -> lib/src/data/repositories/documents_repository.dart
 lib/src/features/documents/presentation/receipt_sheet.dart -> lib/src/data/repositories/contacts_repository.dart
-lib/src/features/goals/presentation/goal_dip_sheet.dart -> lib/src/data/repositories/goals_repository.dart
-lib/src/features/goals/presentation/goal_sheet.dart -> lib/src/data/repositories/goals_repository.dart
 lib/src/features/home/presentation/add_menu.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
 lib/src/features/hours/presentation/log_hours_sheet.dart -> lib/src/data/repositories/hours_repository.dart
 lib/src/features/income/presentation/what_was_this_sheet.dart -> lib/src/data/repositories/purpose_repository.dart
@@ -211,7 +209,6 @@ lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/repositori
 lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/repositories/lending_repository.dart
 lib/src/features/lending/presentation/loan_sheet.dart -> lib/src/data/repositories/loan_links_repository.dart
 lib/src/features/onboarding/presentation/about_you_cards.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/onboarding/presentation/about_you_cards.dart -> lib/src/data/repositories/goals_repository.dart
 lib/src/features/payees/presentation/categories_screen.dart -> lib/src/data/database/app_database.dart
 lib/src/features/payees/presentation/categories_screen.dart -> lib/src/data/repositories/categories_repository.dart
 lib/src/features/payees/presentation/category_picker.dart -> lib/src/data/database/app_database.dart
@@ -254,13 +251,6 @@ lib/src/features/sales/presentation/records_sheets.dart -> lib/src/data/reposito
 lib/src/features/sales/presentation/records_sheets.dart -> lib/src/data/repositories/stock_repository.dart
 lib/src/features/sales/presentation/sell_screen.dart -> lib/src/data/repositories/stock_repository.dart
 lib/src/features/sales/presentation/sell_screen.dart -> lib/src/data/repositories/tabs_repository.dart
-lib/src/features/savings/presentation/add_savings_sheet.dart -> lib/src/data/repositories/savings_repository.dart
-lib/src/features/savings/presentation/savings_account_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/savings/presentation/savings_account_screen.dart -> lib/src/data/repositories/savings_repository.dart
-lib/src/features/savings/presentation/savings_accounts_card.dart -> lib/src/data/repositories/savings_repository.dart
-lib/src/features/savings/presentation/savings_pocket_sheet.dart -> lib/src/data/repositories/savings_repository.dart
-lib/src/features/savings/presentation/savings_prompt_card.dart -> lib/src/data/repositories/savings_repository.dart
-lib/src/features/savings/presentation/update_savings_balance_sheet.dart -> lib/src/data/repositories/savings_repository.dart
 lib/src/features/security/presentation/security_settings_card.dart -> lib/src/features/security/data/biometric_authenticator.dart
 lib/src/features/security/presentation/security_settings_card.dart -> lib/src/features/security/data/screen_capture_blocker.dart
 lib/src/features/sharing/presentation/approval_screens.dart -> lib/src/data/repositories/share_repository.dart

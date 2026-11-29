@@ -105,3 +105,76 @@ final savingsToAddProvider = FutureProvider<List<SavingsProduct>>((ref) async {
           product,
   ];
 });
+
+/// What the person does on the savings screens. Each is the repository's
+/// own step (see [SavingsRepository]); the screens ask for it here.
+class SavingsActions {
+  SavingsActions(this._ref);
+
+  final Ref _ref;
+
+  SavingsRepository get _repo => _ref.read(savingsRepositoryProvider);
+
+  /// Adds [product] as a savings account, opened at [at].
+  Future<SavingsAdded> add(
+    SavingsProduct product, {
+    required DateTime at,
+    String? name,
+    List<SavingsPocketDraft> pockets = const [],
+    int? promptedTransactionId,
+  }) => _repo.add(
+    product,
+    at: at,
+    name: name,
+    pockets: pockets,
+    promptedTransactionId: promptedTransactionId,
+  );
+
+  /// Savings account [accountId] as it is now; null when it is not one.
+  Future<SavingsAccountSummary?> account(int accountId) =>
+      _repo.account(accountId);
+
+  /// "It's not mine", or "Not now": [productId] is not asked about again.
+  Future<void> decline(String productId) => _repo.decline(productId);
+
+  /// The balances the savings app shows at [at], by pocket id.
+  Future<void> updateBalances(
+    int accountId, {
+    required Map<int, int> balanceByPocket,
+    required DateTime at,
+  }) =>
+      _repo.updateBalances(accountId, balanceByPocket: balanceByPocket, at: at);
+
+  /// Undoes the update typed at [at].
+  Future<void> undoUpdate(int accountId, DateTime at) =>
+      _repo.undoUpdate(accountId, at);
+
+  /// A pocket's name, lock and whether its code is not the person's.
+  Future<void> savePocket(
+    int pocketId, {
+    required String name,
+    required DateTime? lockedUntil,
+    bool ignored = false,
+  }) => _repo.savePocket(
+    pocketId,
+    name: name,
+    lockedUntil: lockedUntil,
+    ignored: ignored,
+  );
+
+  /// Puts entry [transactionId] in pocket [pocketId], or in none.
+  Future<void> assignEntry(int transactionId, int? pocketId) =>
+      _repo.assignEntry(transactionId, pocketId);
+
+  /// Gives the account another name.
+  Future<void> rename(int accountId, String name) =>
+      _repo.rename(accountId, name);
+
+  /// Removes the account.
+  Future<void> remove(int accountId) => _repo.remove(accountId);
+
+  /// The line shown once after a product was added has been seen.
+  Future<void> markAddedNoticeSeen() => _repo.markAddedNoticeSeen();
+}
+
+final savingsActionsProvider = Provider<SavingsActions>(SavingsActions.new);

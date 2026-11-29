@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/savings_repository.dart';
 import '../../../domain/accounts/mpesa_family.dart';
 import '../../../domain/savings/savings_account.dart';
 import '../../../domain/time/calendar.dart';
@@ -211,7 +210,7 @@ class SavingsAddCard extends ConsumerWidget {
           subtitle: SavingsText.addAgain(product),
           tooltip: SavingsText.add(product),
           onPressed: () => ref
-              .read(savingsRepositoryProvider)
+              .read(savingsActionsProvider)
               .add(product, at: ref.read(clockProvider)()),
         ),
       if (pochi != null)
