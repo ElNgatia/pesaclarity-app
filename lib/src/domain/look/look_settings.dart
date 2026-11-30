@@ -1,3 +1,5 @@
+import 'accent.dart';
+
 /// Light or dark: as the phone is set, or always one of them.
 enum ThemeChoice {
   system('System'),
@@ -24,15 +26,35 @@ class LookSettings {
   const LookSettings({
     this.theme = ThemeChoice.system,
     this.fields = FieldStyle.underlined,
+    this.accent = Accent.red,
   });
 
   final ThemeChoice theme;
   final FieldStyle fields;
 
-  LookSettings copyWith({ThemeChoice? theme, FieldStyle? fields}) =>
-      LookSettings(theme: theme ?? this.theme, fields: fields ?? this.fields);
+  /// The accent colour as picked, 0xRRGGBB; each theme draws a safe shade
+  /// of it ([AccentShades]).
+  final int accent;
 
-  Map<String, Object?> toJson() => {'theme': theme.name, 'fields': fields.name};
+  /// The accent's name: a preset's, or its colour code.
+  String get accentLabel =>
+      AccentPreset.of(accent)?.label ?? Accent.toHex(accent);
+
+  LookSettings copyWith({
+    ThemeChoice? theme,
+    FieldStyle? fields,
+    int? accent,
+  }) => LookSettings(
+    theme: theme ?? this.theme,
+    fields: fields ?? this.fields,
+    accent: accent ?? this.accent,
+  );
+
+  Map<String, Object?> toJson() => {
+    'theme': theme.name,
+    'fields': fields.name,
+    'accent': Accent.toHex(accent),
+  };
 
   static LookSettings fromJson(Map<String, Object?>? json) => LookSettings(
     theme:
@@ -41,5 +63,10 @@ class LookSettings {
     fields:
         FieldStyle.values.where((f) => f.name == json?['fields']).firstOrNull ??
         FieldStyle.underlined,
+    // Settings saved before there was a choice of colour read as red.
+    accent: switch (json?['accent']) {
+      final String hex => Accent.parseHex(hex) ?? Accent.red,
+      _ => Accent.red,
+    },
   );
 }
