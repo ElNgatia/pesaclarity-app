@@ -2,6 +2,16 @@
 
 All notable changes to the app. Versions follow [semantic versioning](https://semver.org): until 1.0, a `feat` bumps the minor version and a `fix` the patch. Entries from 0.2.0 on are written by release-please from commit titles (pull request titles until pull requests into `dev` were rebase-merged).
 
+## [0.5.15](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.14...v0.5.15) (2026-11-30)
+
+
+### Features
+
+* **look:** choose the accent colour from five presets ([#507](https://github.com/pesaclarity/pesaclarity-app/issues/507)) ([e00d73c](https://github.com/pesaclarity/pesaclarity-app/commit/e00d73c3834620c80e1e553f8863defd146075da))
+* **look:** pick any accent colour on the Colour page ([#508](https://github.com/pesaclarity/pesaclarity-app/issues/508)) ([e96c68c](https://github.com/pesaclarity/pesaclarity-app/commit/e96c68cf7a998ab0d3a5ca91044ea4f8aa485368))
+* **profile:** keep a small profile photo in Personal ([#509](https://github.com/pesaclarity/pesaclarity-app/issues/509)) ([ac73371](https://github.com/pesaclarity/pesaclarity-app/commit/ac73371a9989528d04638c17d70c3928c7143563))
+* **profile:** show your photo on Profile, Home and Your spaces ([#510](https://github.com/pesaclarity/pesaclarity-app/issues/510)) ([2c48cd3](https://github.com/pesaclarity/pesaclarity-app/commit/2c48cd3547abe8bcf34bb5313f988eb67d0d370d))
+
 ## [0.5.14](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.13...v0.5.14) (2026-11-29)
 
 
