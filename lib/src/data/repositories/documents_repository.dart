@@ -276,3 +276,9 @@ class DriftDocumentsRepository implements DocumentsRepository {
 final documentsRepositoryProvider = Provider<DocumentsRepository>(
   (ref) => DriftDocumentsRepository(ref.watch(appDatabaseProvider)),
 );
+
+/// Files kept in Personal whichever space is open, such as the profile
+/// photo.
+final personalDocumentsRepositoryProvider = Provider<DocumentsRepository>(
+  (ref) => DriftDocumentsRepository(ref.watch(mainDatabaseProvider)),
+);
