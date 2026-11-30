@@ -8,6 +8,7 @@ import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/look_providers.dart';
+import 'colour_page.dart';
 
 /// The Look sheet: theme, accent colour and text fields.
 void showLookSheet(BuildContext context) {
@@ -46,7 +47,20 @@ void showLookSheet(BuildContext context) {
               selected: look.accent,
               onChanged: (rgb) => save(look.copyWith(accent: rgb)),
             ),
-            const SizedBox(height: 8),
+            ListTile(
+              key: const Key('look-accent-more'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('More colours'),
+              subtitle: Text(
+                AccentPreset.of(look.accent) == null
+                    ? look.accentLabel
+                    : 'Any colour, or a colour code',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ColourPage()),
+              ),
+            ),
             Text(
               'For the main button, chosen options and links. '
               'Problems always show in red.',

@@ -205,3 +205,74 @@ class AccentShades {
     return whiteReads(lighter) ? lighter : last;
   }
 }
+
+/// What the Colour page says about a pick under its preview.
+abstract final class AccentAdvice {
+  /// The hue of the red that problems take, and of the warning amber.
+  static final errorHue = rgbToHsl(0xC8102E).h;
+  static final warningHue = rgbToHsl(0xB45309).h;
+
+  /// The one line about the shade drawn for [pick] in light or [dark]:
+  /// how it was changed so text reads, or that it needed no change.
+  static String shadeLine(int pick, {required bool dark}) {
+    final shades = AccentShades.of(pick);
+    final shade = dark ? shades.darkText : shades.light;
+    final ratio = Contrast.label(
+      dark
+          ? Contrast.worst(shade, AccentSurfaces.dark)
+          : Contrast.worst(shade, AccentSurfaces.light),
+    );
+    if (shade == shades.pick) return 'Text reads at $ratio. No change needed.';
+    final way = Contrast.luminance(shade) > Contrast.luminance(shades.pick)
+        ? 'lighter'
+        : 'darker';
+    return 'Made $way from ${Accent.toHex(shades.pick)} to '
+        '${Accent.toHex(shade)} so text stays readable ($ratio).';
+  }
+
+  /// The degrees between two hues, the short way round.
+  static double hueGap(double a, double b) {
+    final d = (a - b).abs() % 360;
+    return d > 180 ? 360 - d : d;
+  }
+
+  /// A note when [pick] is close to the red problems take (within 20°) or
+  /// the warning amber (within 15°); null otherwise, for brand red itself,
+  /// and for greys, which have no hue to mix up.
+  static String? nearNote(int pick) {
+    final rgb = pick & 0xFFFFFF;
+    if (rgb == Accent.red) return null;
+    final hsl = rgbToHsl(rgb);
+    if (hsl.s < 0.15) return null;
+    if (hueGap(hsl.h, errorHue) <= 20) {
+      return 'Close to the red for problems. Problems still show an icon '
+          'and words.';
+    }
+    if (hueGap(hsl.h, warningHue) <= 15) {
+      return 'Close to the amber for warnings. Warnings still show an icon '
+          'and words.';
+    }
+    return null;
+  }
+}
+
+/// Hue (0–360), saturation and value (0–1), as the Colour page's square and
+/// hue slider set them.
+typedef Hsv = ({double h, double s, double v});
+
+Hsv rgbToHsv(int rgb) {
+  final r = ((rgb >> 16) & 0xFF) / 255;
+  final g = ((rgb >> 8) & 0xFF) / 255;
+  final b = (rgb & 0xFF) / 255;
+  final hi = math.max(r, math.max(g, b));
+  final lo = math.min(r, math.min(g, b));
+  final s = hi == 0 ? 0.0 : (hi - lo) / hi;
+  return (h: rgbToHsl(rgb).h, s: s, v: hi);
+}
+
+int hsvToRgb(Hsv hsv) {
+  final (:h, :s, :v) = hsv;
+  final l = v * (1 - s / 2);
+  final sl = (l == 0 || l == 1) ? 0.0 : (v - l) / math.min(l, 1 - l);
+  return hslToRgb((h: h, s: sl, l: l));
+}
