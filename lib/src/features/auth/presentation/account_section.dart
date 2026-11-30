@@ -8,6 +8,8 @@ import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../profile/application/profile_photo.dart';
+import '../../profile/presentation/profile_photo_widgets.dart';
 import '../application/auth_controller.dart';
 import '../domain/auth_models.dart';
 
@@ -46,7 +48,10 @@ class AccountCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                _Avatar(name: session?.displayName, signedIn: session != null),
+                _PhotoOrInitials(
+                  name: session?.displayName,
+                  signedIn: session != null,
+                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -77,6 +82,24 @@ class AccountCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The profile photo, or the initials or person icon when there is none,
+/// with a camera badge that opens the photo sheet.
+class _PhotoOrInitials extends ConsumerWidget {
+  const _PhotoOrInitials({required this.name, required this.signedIn});
+
+  final String? name;
+  final bool signedIn;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => PhotoBadgeButton(
+    hasPhoto: ref.watch(profilePhotoProvider).value != null,
+    avatar: ProfilePhotoAvatar(
+      radius: 28,
+      fallback: _Avatar(name: name, signedIn: signedIn),
+    ),
+  );
 }
 
 class _Avatar extends StatelessWidget {

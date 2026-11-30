@@ -7,6 +7,7 @@ import '../../../domain/spaces/space.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../profile/presentation/profile_photo_widgets.dart';
 import '../application/spaces_providers.dart';
 
 /// Lists the spaces on this phone; tapping one opens it.
@@ -41,15 +42,18 @@ class SpacesSheet extends ConsumerWidget {
                 if (i > 0) const Divider(height: 1),
                 ListTile(
                   key: Key('space-${space.id}'),
-                  leading: CircleAvatar(
-                    // The open space in the brand red.
-                    backgroundColor: space.id == activeId
-                        ? theme.colorScheme.primary
-                        : colors.border,
-                    foregroundColor: space.id == activeId
-                        ? theme.colorScheme.onPrimary
-                        : theme.colorScheme.onSurface,
-                    child: Text(space.initial),
+                  leading: _SpaceAvatar(
+                    space: space,
+                    child: CircleAvatar(
+                      // The open space in the brand red.
+                      backgroundColor: space.id == activeId
+                          ? theme.colorScheme.primary
+                          : colors.border,
+                      foregroundColor: space.id == activeId
+                          ? theme.colorScheme.onPrimary
+                          : theme.colorScheme.onSurface,
+                      child: Text(space.initial),
+                    ),
                   ),
                   title: Text(space.name),
                   subtitle: space.name == space.kind.label
@@ -89,6 +93,20 @@ class SpacesSheet extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// A space's circle: Personal's shows the profile photo when there is one;
+/// every other space keeps its initial.
+class _SpaceAvatar extends StatelessWidget {
+  const _SpaceAvatar({required this.space, required this.child});
+
+  final Space space;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => space.id == personalSpaceId
+      ? ProfilePhotoAvatar(radius: 20, fallback: child)
+      : child;
 }
 
 /// How [choice] reads: `The last space you used`, `Ask each time` or a
