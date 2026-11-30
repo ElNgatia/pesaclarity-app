@@ -26,6 +26,7 @@ import '../../business_insights/application/business_report_providers.dart';
 import '../../hours/application/hours_providers.dart';
 import '../../hours/presentation/log_hours_sheet.dart';
 import '../../income/application/income_providers.dart';
+import '../../profile/presentation/profile_photo_widgets.dart';
 import '../../review/presentation/review_spike_card.dart';
 import '../../sales/application/sales_providers.dart';
 import '../../sales/presentation/pay_sheet.dart';
@@ -219,7 +220,15 @@ class _Header extends ConsumerWidget {
               foregroundColor: theme.colorScheme.onSurface,
               side: BorderSide(color: colors.border),
             ),
-            icon: const Icon(Icons.person_outline),
+            // The profile photo only in Personal, never in a shared
+            // space or a business.
+            padding: space.kind == SpaceKind.personal ? EdgeInsets.zero : null,
+            icon: space.kind == SpaceKind.personal
+                ? const ProfilePhotoAvatar(
+                    radius: 23,
+                    fallback: Icon(Icons.person_outline),
+                  )
+                : const Icon(Icons.person_outline),
             onPressed: () => context.go(AppRoutes.profile),
           ),
         ),

@@ -25,16 +25,17 @@ class PesaClarityApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // From the first frame: the copy read at startup until the saved look
     // is read after unlock. The usual is to follow the phone.
-    final theme = ref.watch(currentLookProvider).theme;
+    final look = ref.watch(currentLookProvider);
+    final themes = AppTheme.forAccent(look.accent);
     return MaterialApp.router(
       title: 'Pesa Clarity',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
+      theme: themes.light,
+      darkTheme: themes.dark,
       // When the phone asks for more contrast: stronger text and edges.
-      highContrastTheme: AppTheme.lightHighContrast,
-      highContrastDarkTheme: AppTheme.darkHighContrast,
-      themeMode: themeModeFor(theme),
+      highContrastTheme: themes.lightHighContrast,
+      highContrastDarkTheme: themes.darkHighContrast,
+      themeMode: themeModeFor(look.theme),
       routerConfig: ref.watch(appRouterProvider),
       builder: (context, child) => Theme(
         // Less motion and larger text, when the phone asks for them.

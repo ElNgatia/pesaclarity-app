@@ -285,7 +285,7 @@ void main() {
     );
     await settleFrames(tester);
     await scrollTo(tester, find.byKey(const Key('profile-look')));
-    expect(find.text('System theme · underlined fields'), findsOneWidget);
+    expect(find.text('Red · System theme · underlined fields'), findsOneWidget);
     await tester.tap(find.byKey(const Key('profile-look')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('look-fields-boxed')));
@@ -294,7 +294,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('look-theme-dark')));
     await settleFrames(tester);
-    expect(find.text('Dark theme · boxed fields'), findsOneWidget);
+    expect(find.text('Red · Dark theme · boxed fields'), findsOneWidget);
     expect(jsonDecode(store.values[lookStartupKey]!), _dark.toJson());
   });
 }

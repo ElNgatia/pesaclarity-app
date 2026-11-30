@@ -122,6 +122,10 @@ How DRY, KISS and SOLID read in this code. When they pull apart, the simpler cod
 - *Ask for little.* Code that needs the base currency takes the currency, not the controller that holds every currency setting.
 - *Depend inwards.* The table above. Outer layers know inner ones, never the other way.
 
+**Notification images**
+
+- A notification's large icon or big picture goes through `notificationBitmap` (`features/reminders/data/notification_bitmap.dart`), which shrinks it in Dart first; never a file path or drawable, since Android would decode it at full size.
+
 ## Commits and pull requests
 
 - Small, focused pull requests against `dev`, with a short description of what changed and why. `main` takes only `dev` and release pull requests (see [Branches and releases](README.md#branches-and-releases)).

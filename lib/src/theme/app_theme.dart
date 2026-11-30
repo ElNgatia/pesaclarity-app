@@ -2,14 +2,70 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/look/accent.dart';
 import '../domain/look/look_settings.dart';
 import 'app_typography.dart';
 import 'brand_tokens.dart';
 import 'layout.dart';
 import 'pesa_colors.dart';
 
+/// The four themes the app picks from, drawn with one accent colour.
+typedef AppThemes = ({
+  ThemeData light,
+  ThemeData dark,
+  ThemeData lightHighContrast,
+  ThemeData darkHighContrast,
+});
+
 /// Light and dark Material themes built from the brand tokens.
 abstract final class AppTheme {
+  /// The four themes with [accent] (0xRRGGBB) in place of brand red: the
+  /// colour scheme's primary and [PesaColors.link]. Problems keep their red.
+  static AppThemes forAccent(int accent) {
+    // The platform is read when a theme is built, so it is part of the key.
+    final key = (accent, defaultTargetPlatform);
+    final cached = _cached;
+    if (cached != null && cached.$1 == key) return cached.$2;
+    final themes = _forAccent(accent);
+    _cached = (key, themes);
+    return themes;
+  }
+
+  /// The last themes built, kept so a rebuild of the app does not build
+  /// four themes again.
+  static ((int, TargetPlatform), AppThemes)? _cached;
+
+  static AppThemes _forAccent(int accent) {
+    final shades = AccentShades.of(accent);
+    final light = Color(0xFF000000 | shades.light);
+    final darkFill = Color(0xFF000000 | shades.darkFill);
+    final darkText = Color(0xFF000000 | shades.darkText);
+    ColorScheme lightScheme(ColorScheme s) => s.copyWith(primary: light);
+    ColorScheme darkScheme(ColorScheme s) => s.copyWith(primary: darkFill);
+    return (
+      light: _build(
+        scheme: lightScheme(_lightScheme),
+        background: BrandTokens.background,
+        colors: PesaColors.light.copyWith(link: light),
+      ),
+      dark: _build(
+        scheme: darkScheme(_darkScheme),
+        background: BrandTokens.darkBackground,
+        colors: PesaColors.dark.copyWith(link: darkText),
+      ),
+      lightHighContrast: _build(
+        scheme: lightScheme(_lightHcScheme),
+        background: BrandTokens.background,
+        colors: PesaColors.lightHighContrast.copyWith(link: light),
+      ),
+      darkHighContrast: _build(
+        scheme: darkScheme(_darkHcScheme),
+        background: BrandTokens.darkHcBackground,
+        colors: PesaColors.darkHighContrast.copyWith(link: darkText),
+      ),
+    );
+  }
+
   static ThemeData get light => _build(
     scheme: _lightScheme,
     background: BrandTokens.background,
@@ -25,14 +81,7 @@ abstract final class AppTheme {
   /// [light] with stronger text and edges, for the phone's high-contrast
   /// setting.
   static ThemeData get lightHighContrast => _build(
-    scheme: _lightScheme.copyWith(
-      onSurface: BrandTokens.hcText,
-      onSurfaceVariant: BrandTokens.hcTextMuted,
-      onPrimaryContainer: BrandTokens.hcText,
-      secondary: BrandTokens.hcText,
-      outline: BrandTokens.hcTextMuted,
-      outlineVariant: BrandTokens.hcBorder,
-    ),
+    scheme: _lightHcScheme,
     background: BrandTokens.background,
     colors: PesaColors.lightHighContrast,
   );
@@ -40,17 +89,28 @@ abstract final class AppTheme {
   /// [dark] with stronger text and edges, for the phone's high-contrast
   /// setting.
   static ThemeData get darkHighContrast => _build(
-    scheme: _darkScheme.copyWith(
-      onSurface: BrandTokens.darkHcText,
-      onSurfaceVariant: BrandTokens.darkHcTextMuted,
-      onPrimaryContainer: BrandTokens.darkHcText,
-      secondary: BrandTokens.darkHcText,
-      outline: BrandTokens.darkHcTextMuted,
-      outlineVariant: BrandTokens.darkHcBorder,
-      surfaceContainerLowest: BrandTokens.darkHcBackground,
-    ),
+    scheme: _darkHcScheme,
     background: BrandTokens.darkHcBackground,
     colors: PesaColors.darkHighContrast,
+  );
+
+  static final _lightHcScheme = _lightScheme.copyWith(
+    onSurface: BrandTokens.hcText,
+    onSurfaceVariant: BrandTokens.hcTextMuted,
+    onPrimaryContainer: BrandTokens.hcText,
+    secondary: BrandTokens.hcText,
+    outline: BrandTokens.hcTextMuted,
+    outlineVariant: BrandTokens.hcBorder,
+  );
+
+  static final _darkHcScheme = _darkScheme.copyWith(
+    onSurface: BrandTokens.darkHcText,
+    onSurfaceVariant: BrandTokens.darkHcTextMuted,
+    onPrimaryContainer: BrandTokens.darkHcText,
+    secondary: BrandTokens.darkHcText,
+    outline: BrandTokens.darkHcTextMuted,
+    outlineVariant: BrandTokens.darkHcBorder,
+    surfaceContainerLowest: BrandTokens.darkHcBackground,
   );
 
   static const _lightScheme = ColorScheme(

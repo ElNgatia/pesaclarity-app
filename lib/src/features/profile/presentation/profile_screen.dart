@@ -7,7 +7,6 @@ import '../../../config/build_info.dart';
 import '../../../config/flavor.dart';
 import '../../../core/time/clock.dart';
 import '../../../domain/income/income_sources.dart';
-import '../../../domain/look/look_settings.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/business_day.dart';
 import '../../../domain/time/calendar.dart';
@@ -34,6 +33,7 @@ import '../../firefly/presentation/firefly_labels.dart';
 import '../../habits/presentation/habits_settings_card.dart';
 import '../../income/application/income_providers.dart';
 import '../../look/application/look_providers.dart';
+import '../../look/presentation/look_sheet.dart';
 import '../../onboarding/application/about_you_providers.dart';
 import '../../reminders/presentation/reminders_settings_card.dart';
 import '../../security/presentation/device_warning_card.dart';
@@ -178,11 +178,11 @@ class ProfileScreen extends ConsumerWidget {
       leading: const RowIcon(Icons.palette_outlined),
       title: const Text('Look'),
       subtitle: Text(
-        '${lookNow.theme.label} theme · '
+        '${lookNow.accentLabel} · ${lookNow.theme.label} theme · '
         '${lookNow.fields.label.toLowerCase()} fields',
       ),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => _showLookSheet(context, ref),
+      onTap: () => showLookSheet(context),
     );
     final subscriptionsRow = ListTile(
       key: const Key('profile-subscriptions'),
@@ -362,58 +362,6 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           const AccountActions(),
         ],
-      ),
-    );
-  }
-
-  void _showLookSheet(BuildContext context, WidgetRef ref) {
-    showAppSheet<void>(
-      context: context,
-      builder: (context) => Consumer(
-        builder: (context, ref, _) {
-          final look = ref.watch(currentLookProvider);
-          final theme = Theme.of(context);
-          final muted = PesaColors.of(context).textMuted;
-          Future<void> save(LookSettings next) =>
-              ref.read(lookSettingsProvider.notifier).save(next);
-          return SheetBody(
-            title: 'Look',
-            children: [
-              ChoiceTile<ThemeChoice>(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Theme'),
-                subtitle: const Text('System follows your phone.'),
-                trailing: ChoiceMenu<ThemeChoice>(
-                  key: const Key('look-theme'),
-                  name: 'Theme',
-                  options: [for (final t in ThemeChoice.values) (t, t.label)],
-                  value: look.theme,
-                  itemKey: (t) => Key('look-theme-${t.name}'),
-                  onChanged: (t) => save(look.copyWith(theme: t)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Text fields',
-                style: theme.textTheme.bodyMedium!.copyWith(color: muted),
-              ),
-              const SizedBox(height: 8),
-              AdaptiveSegmented<FieldStyle>(
-                key: const Key('look-fields'),
-                name: 'Text fields',
-                segments: [for (final f in FieldStyle.values) (f, f.label)],
-                segmentKey: (f) => Key('look-fields-${f.name}'),
-                selected: look.fields,
-                onChanged: (f) => save(look.copyWith(fields: f)),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'How boxes you type in look.',
-                style: theme.textTheme.bodySmall!.copyWith(color: muted),
-              ),
-            ],
-          );
-        },
       ),
     );
   }
