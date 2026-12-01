@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/sales/tab.dart';
 import '../../domain/stock/measure.dart';
+import '../../domain/stock/stock.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
-import 'stock_repository.dart';
 
 /// Tabs: rounds added for a table or a person and paid together. Nothing
 /// leaves stock until a tab is paid.

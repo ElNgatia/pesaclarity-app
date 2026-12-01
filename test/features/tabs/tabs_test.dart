@@ -7,6 +7,7 @@ import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
 import 'package:pesaclarity/src/data/repositories/stock_repository.dart';
 import 'package:pesaclarity/src/data/repositories/tabs_repository.dart';
+import 'package:pesaclarity/src/domain/stock/stock.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/close/presentation/close_day_screen.dart';
 import 'package:pesaclarity/src/features/sales/presentation/sell_screen.dart';

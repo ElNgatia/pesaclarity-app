@@ -13,6 +13,7 @@ import 'package:pesaclarity/src/domain/books/business_report.dart';
 import 'package:pesaclarity/src/domain/books/report_setup.dart';
 import 'package:pesaclarity/src/domain/documents/document_settings.dart';
 import 'package:pesaclarity/src/domain/sales/sale_parts.dart';
+import 'package:pesaclarity/src/domain/stock/stock.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/business_insights/application/business_report_pdf.dart';
 import 'package:pesaclarity/src/features/business_insights/application/report_content.dart';

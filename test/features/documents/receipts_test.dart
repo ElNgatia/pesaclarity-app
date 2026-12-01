@@ -12,6 +12,7 @@ import 'package:pesaclarity/src/domain/documents/document_settings.dart';
 import 'package:pesaclarity/src/domain/documents/receipt.dart';
 import 'package:pesaclarity/src/domain/sales/sale_parts.dart';
 import 'package:pesaclarity/src/domain/spaces/space.dart';
+import 'package:pesaclarity/src/domain/stock/stock.dart';
 import 'package:pesaclarity/src/features/currency/application/currency_controller.dart';
 import 'package:pesaclarity/src/features/documents/application/document_providers.dart';
 import 'package:pesaclarity/src/features/documents/application/receipt_pdf.dart';

@@ -11,6 +11,7 @@ import 'package:pesaclarity/src/data/repositories/stock_repository.dart';
 import 'package:pesaclarity/src/domain/books/book_account.dart';
 import 'package:pesaclarity/src/domain/sales/sale_parts.dart';
 import 'package:pesaclarity/src/domain/spaces/space_categories.dart';
+import 'package:pesaclarity/src/domain/stock/stock.dart';
 import 'package:pesaclarity/src/features/books/application/books_providers.dart';
 import 'package:pesaclarity/src/features/sales/application/sales_providers.dart';
 import 'package:pesaclarity/src/features/sales/presentation/sell_screen.dart';

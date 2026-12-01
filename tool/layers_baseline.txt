@@ -159,8 +159,6 @@ lib/src/features/printing/presentation/receipt_printer_screen.dart -> lib/src/fe
 lib/src/features/profile/presentation/profile_screen.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
 lib/src/features/review/presentation/review_inbox_screen.dart -> lib/src/data/database/app_database.dart
 lib/src/features/review/presentation/review_message_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/sales/presentation/pay_sheet.dart -> lib/src/data/repositories/stock_repository.dart
-lib/src/features/sales/presentation/sell_screen.dart -> lib/src/data/repositories/stock_repository.dart
 lib/src/features/security/presentation/security_settings_card.dart -> lib/src/features/security/data/biometric_authenticator.dart
 lib/src/features/security/presentation/security_settings_card.dart -> lib/src/features/security/data/screen_capture_blocker.dart
 lib/src/features/sharing/presentation/approval_screens.dart -> lib/src/data/repositories/share_repository.dart
@@ -184,8 +182,6 @@ lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/da
 lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/repositories/money_repair.dart
 lib/src/features/spaces/presentation/restore_check_card.dart -> lib/src/data/repositories/restore_check.dart
 lib/src/features/spaces/presentation/spaces_sheet.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/tabs/presentation/tab_screens.dart -> lib/src/data/repositories/stock_repository.dart
-lib/src/features/tabs/presentation/tab_screens.dart -> lib/src/data/repositories/tabs_repository.dart
 lib/src/routing/app_router.dart -> lib/src/data/database/database_providers.dart
 
 [presentation-imports-drift]

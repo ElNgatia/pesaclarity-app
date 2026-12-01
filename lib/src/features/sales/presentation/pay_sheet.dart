@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/stock_repository.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/people/people.dart';
 import '../../../domain/sales/payment_labels.dart';

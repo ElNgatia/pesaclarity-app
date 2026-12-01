@@ -19,6 +19,7 @@ import '../../../domain/sales/sale_parts.dart';
 import '../../../domain/sales/sales_summary.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/spaces/space_categories.dart';
+import '../../../domain/stock/stock.dart';
 import '../../../domain/time/business_day.dart';
 import '../../../domain/time/calendar.dart';
 import '../../books/application/books_providers.dart';

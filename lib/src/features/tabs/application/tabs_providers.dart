@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../data/repositories/stock_repository.dart';
 import '../../../data/repositories/tabs_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/sales/tab.dart';
+import '../../../domain/stock/stock.dart';
 
 /// Open tabs, the oldest first, following every change.
 final openTabsProvider = FutureProvider<List<OpenTab>>((ref) {
