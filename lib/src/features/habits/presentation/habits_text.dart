@@ -1,3 +1,5 @@
+import '../../../core/money/money.dart';
+import '../../../core/money/money_format.dart';
 import '../../../domain/habits/no_spend_days.dart';
 import '../../../domain/habits/week_check_in.dart';
 import '../../../domain/time/calendar.dart';
@@ -20,6 +22,23 @@ abstract final class HabitsText {
   static const habits = 'Habits';
   static const noSpendSetting = 'Days within your daily amount on Home';
   static const noSpendSettingDetail = 'A plain count under Safe to spend';
+
+  // Small cash.
+  static const smallCashSetting = "Small cash that doesn't count";
+  static const smallCashCustom = 'Custom…';
+  static const smallCashEnter = 'Small cash under';
+  static const smallCashWhole = 'Enter a whole amount, such as 150.';
+  static const save = 'Save';
+  static const cancel = 'Cancel';
+
+  /// `KES 100`, or `Off` for 0.
+  static String smallCashLabel(int minor) =>
+      minor <= 0 ? 'Off' : formatMoney(Money(minor));
+
+  /// `Cash under KES 100 won't break your streak`.
+  static String smallCashDetail(int minor) => minor <= 0
+      ? 'All cash counts as spending'
+      : "Cash under ${formatMoney(Money(minor))} won't break your streak";
   static const checkInSetting = 'Weekly check-in';
   static const checkInSettingDetail = 'Three lines on your week, on Home';
   static const notifyMe = 'Notify me';
@@ -138,7 +157,11 @@ abstract final class HabitsText {
 
   /// Why a no-spend day with money out still counts, such as `Friday had a
   /// KPLC bill and a move to Chumz. Neither breaks a no-spend day.`
-  static String leftOutNote(DaySpend day) {
+  /// [smallCashMinor] is the small cash setting.
+  static String leftOutNote(
+    DaySpend day, {
+    int smallCashMinor = defaultSmallCashMinor,
+  }) {
     final parts = <String>{
       for (final item in day.leftOut)
         switch (item.kind) {
@@ -152,7 +175,8 @@ abstract final class HabitsText {
             item.name == null
                 ? 'money put into savings'
                 : 'money put into ${item.name}',
-          LeftOutKind.smallCash => 'a little cash',
+          LeftOutKind.smallCash =>
+            'cash under ${formatMoney(Money(smallCashMinor))}',
         },
     }.toList();
     final listed = parts.length == 1

@@ -42,6 +42,13 @@ final habitSettingsProvider =
       HabitSettingsController.new,
     );
 
+/// Cash under this, in minor units, does not break a no-spend day; 0 is
+/// off. Kept on the phone with the habit settings, so a change works the
+/// streaks out again at once.
+final smallCashMinorProvider = FutureProvider<int>(
+  (ref) async => (await ref.watch(habitSettingsProvider.future)).smallCashMinor,
+);
+
 /// What the habits read: the records back far enough for a streak and
 /// four usual weeks, Plan's bills and the cash accounts.
 class _HabitRecords {
@@ -100,6 +107,7 @@ final _habitRecordsProvider = FutureProvider<_HabitRecords?>((ref) async {
 final noSpendDaysProvider = FutureProvider<NoSpendDays?>((ref) async {
   final records = await ref.watch(_habitRecordsProvider.future);
   if (records == null) return null;
+  final smallCash = await ref.watch(smallCashMinorProvider.future);
   return NoSpendDays.of(
     records.entries,
     today: records.today,
@@ -107,6 +115,7 @@ final noSpendDaysProvider = FutureProvider<NoSpendDays?>((ref) async {
     scheduledCategoryIds: records.scheduledIds,
     cashAccountIds: records.cashIds,
     weekStartsOn: ref.watch(weekStartsOnProvider),
+    smallCashMinor: smallCash,
   );
 });
 

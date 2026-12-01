@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/habits/habit_settings.dart';
+import '../../../domain/habits/no_spend_days.dart';
 import '../../../shared/widgets/choice_menu.dart';
+import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../reminders/application/reminders_controller.dart';
@@ -40,6 +42,8 @@ class HabitsSettingsCard extends ConsumerWidget {
                     ? null
                     : (on) => set((s) => s.copyWith(noSpendOnHome: on)),
               ),
+              const Divider(height: 1),
+              _SmallCashTile(settings: settings, onChanged: set),
               const Divider(height: 1),
               SwitchListTile.adaptive(
                 key: const Key('habits-check-in'),
@@ -91,6 +95,87 @@ class HabitsSettingsCard extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Cash under the chosen amount does not break a no-spend day: Off, a few
+/// amounts, or one the person types in whole KES.
+class _SmallCashTile extends StatelessWidget {
+  const _SmallCashTile({required this.settings, required this.onChanged});
+
+  final HabitSettings? settings;
+  final void Function(HabitSettings Function(HabitSettings)) onChanged;
+
+  /// Stands for Custom… in the menu.
+  static const _custom = -1;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = settings?.smallCashMinor ?? defaultSmallCashMinor;
+    final choices = [
+      ...HabitSettings.smallCashChoices,
+      if (!HabitSettings.smallCashChoices.contains(value)) value,
+    ]..sort();
+    return ChoiceTile<int>(
+      title: const Text(HabitsText.smallCashSetting),
+      subtitle: Text(HabitsText.smallCashDetail(value)),
+      trailing: ChoiceMenu<int>(
+        key: const Key('habits-small-cash'),
+        name: HabitsText.smallCashSetting,
+        options: [
+          for (final minor in choices)
+            (minor, HabitsText.smallCashLabel(minor)),
+          (_custom, HabitsText.smallCashCustom),
+        ],
+        value: value,
+        itemKey: (minor) => Key('habits-small-cash-$minor'),
+        onChanged: (minor) async {
+          if (settings == null) return;
+          final next = minor == _custom ? await _enter(context, value) : minor;
+          if (next != null) onChanged((s) => s.copyWith(smallCashMinor: next));
+        },
+      ),
+    );
+  }
+
+  Future<int?> _enter(BuildContext context, int current) {
+    final controller = TextEditingController(
+      text: current > 0 ? '${current ~/ 100}' : '',
+    );
+    final form = GlobalKey<FormState>();
+    return showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(HabitsText.smallCashSetting),
+        content: Form(
+          key: form,
+          child: AmountField(
+            key: const Key('habits-small-cash-amount'),
+            controller: controller,
+            label: HabitsText.smallCashEnter,
+            allowZero: true,
+            requireAmount: true,
+            autofocus: true,
+            validator: (minor) =>
+                minor % 100 == 0 ? null : HabitsText.smallCashWhole,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(HabitsText.cancel),
+          ),
+          TextButton(
+            key: const Key('habits-small-cash-save'),
+            onPressed: () {
+              if (!form.currentState!.validate()) return;
+              Navigator.pop(context, AmountField.amountFrom(controller.text));
+            },
+            child: const Text(HabitsText.save),
+          ),
+        ],
+      ),
     );
   }
 }
