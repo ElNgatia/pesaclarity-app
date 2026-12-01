@@ -14,6 +14,8 @@ enum ReminderKind {
   tax,
   weeklyCheckIn,
   budget,
+  dailyAmount,
+  dailyAmountMilestone,
 }
 
 /// One local notification to show at [at].

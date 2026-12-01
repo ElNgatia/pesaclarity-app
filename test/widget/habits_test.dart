@@ -25,7 +25,7 @@ final _sunday = CalendarDate(2026, 11, 22);
 
 /// Mon 1,240; Tue none; Wed 380; Thu 2,100; Fri a KPLC bill; Sat none.
 /// Every day of November has KES 1,000; Tuesday 17 November went over
-/// with KES 1,480, so the run now is Wednesday to Saturday.
+/// with KES 1,480, and a freeze earned earlier kept the run going.
 WithinDailyAmount _within(CalendarDate today) => WithinDailyAmount.of(
   today: today,
   from: CalendarDate(2026, 11, 1),
@@ -98,25 +98,26 @@ void main() {
   ) async {
     final db = openTestDatabase();
     await _pumpCards(tester, db: db, days: _week(_sunday));
-    expect(find.text('4 days within your daily amount'), findsOneWidget);
-    expect(find.text('20 of 21 this month'), findsOneWidget);
+    expect(find.text('20 days within your daily amount'), findsOneWidget);
+    expect(find.text('20 of 21 this month · ❄️ 1 freeze'), findsOneWidget);
     expect(
-      _said('4-day streak within your daily amount. 20 of 21 this month.'),
+      _said(
+        '20-day streak within your daily amount. '
+        '20 of 21 this month · 1 freeze held.',
+      ),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const Key('home-within')));
     await tester.pumpAndSettle();
-    expect(_said('4-day streak within your daily amount'), findsOneWidget);
-    // Tuesday shows what was spent; today has its ring and is not judged.
-    expect(_said('Tue: spent 1,480'), findsOneWidget);
+    expect(_said('20-day streak within your daily amount'), findsOneWidget);
+    // Tuesday went over: a freeze kept the run, and it still counts as over.
+    expect(_said('Tue: over, kept by a freeze'), findsOneWidget);
     expect(_said('Sun: today'), findsOneWidget);
     expect(_said('Wed: within'), findsNWidgets(2));
+    expect(find.text('❄️ 1 freeze · hold up to 2'), findsOneWidget);
     expect(find.text('None'), findsNothing);
     expect(find.text('20 of 21'), findsOneWidget);
-    expect(find.text('16 days'), findsOneWidget);
     expect(find.text('No-spend days this month'), findsOneWidget);
-    // No milestone yet, and the run has not ended.
-    expect(find.byKey(const Key('within-milestone')), findsNothing);
     expect(find.byKey(const Key('within-run-ended')), findsNothing);
   });
 
@@ -129,24 +130,52 @@ void main() {
       from: CalendarDate(2026, 11, 1),
       spent: {CalendarDate(2026, 11, 21): kes(1480)},
       amounts: {
-        for (var d = 1; d <= 30; d++) CalendarDate(2026, 11, d): kes(1000),
+        for (var d = 16; d <= 30; d++) CalendarDate(2026, 11, d): kes(1000),
       },
     );
     await _pumpCards(tester, db: db, days: _week(_sunday), within: within);
     expect(find.text('0 days within your daily amount'), findsOneWidget);
     expect(
-      find.text('20 of 21 this month · today can start a run'),
+      find.text('5 of 6 this month · today can start a run'),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const Key('home-within')));
     await tester.pumpAndSettle();
-    expect(find.text('Your 20-day run ended on Saturday'), findsOneWidget);
+    expect(find.text('Your 5-day run ended on Saturday'), findsOneWidget);
     expect(
-      find.text('Some days cost more. Longest this month: 20 days.'),
+      find.text('Some days cost more. Longest this month: 5 days.'),
       findsOneWidget,
     );
     // The 7-day milestone was never reached by the run now.
     expect(find.byKey(const Key('within-milestone')), findsNothing);
+  });
+
+  testAppWidgets('the morning after a freeze, a note says so once', (
+    tester,
+  ) async {
+    final db = openTestDatabase();
+    final within = WithinDailyAmount.of(
+      today: _sunday,
+      from: CalendarDate(2026, 11, 1),
+      spent: {CalendarDate(2026, 11, 21): kes(1480)},
+      amounts: {
+        for (var d = 1; d <= 30; d++) CalendarDate(2026, 11, d): kes(1000),
+      },
+    );
+    await _pumpCards(tester, db: db, days: _week(_sunday), within: within);
+    await tester.pump();
+    expect(
+      find.text('❄️ A freeze kept your 20-day run going.'),
+      findsOneWidget,
+    );
+    // No Undo: there is nothing to undo.
+    expect(find.text('Undo'), findsNothing);
+    final noted = await tester.runAsync(
+      () =>
+          DriftAppSettingsRepository(db)
+              .readJson(FreezeNotedController.settingsKey),
+    );
+    expect(noted, {'day': '2026-11-21'});
   });
 
   testAppWidgets('a milestone shows once', (tester) async {

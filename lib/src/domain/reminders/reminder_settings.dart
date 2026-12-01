@@ -1,3 +1,5 @@
+import 'daily_amount_reminders.dart';
+
 /// What the person wants reminding about, and when.
 class ReminderSettings {
   const ReminderSettings({
@@ -13,6 +15,7 @@ class ReminderSettings {
     this.budgetAlertAgainWhenOver = true,
     this.budgetAlertAmountsOnLockScreen = false,
     this.budgetAlertCategoryPercents = const {},
+    this.dailyAmount = const DailyAmountReminders(),
   });
 
   /// Reads settings saved by [toJson]; unknown or missing values fall back to
@@ -61,6 +64,7 @@ class ReminderSettings {
             },
             _ => const {},
           },
+      dailyAmount: DailyAmountReminders.fromJson(json['dailyAmount']),
     );
   }
 
@@ -126,6 +130,9 @@ class ReminderSettings {
   /// [budgetAlertOff] turns a category's alerts off.
   final Map<int, int> budgetAlertCategoryPercents;
 
+  /// Reminders about the daily amount, each off until turned on.
+  final DailyAmountReminders dailyAmount;
+
   /// Whether budget alerts watch [categoryId].
   bool watchesCategory(int categoryId) =>
       budgetAlertCategoryPercents[categoryId] != budgetAlertOff;
@@ -147,6 +154,7 @@ class ReminderSettings {
     bool? budgetAlertAgainWhenOver,
     bool? budgetAlertAmountsOnLockScreen,
     Map<int, int>? budgetAlertCategoryPercents,
+    DailyAmountReminders? dailyAmount,
   }) => ReminderSettings(
     enabled: enabled ?? this.enabled,
     bills: bills ?? this.bills,
@@ -163,6 +171,7 @@ class ReminderSettings {
         budgetAlertAmountsOnLockScreen ?? this.budgetAlertAmountsOnLockScreen,
     budgetAlertCategoryPercents:
         budgetAlertCategoryPercents ?? this.budgetAlertCategoryPercents,
+    dailyAmount: dailyAmount ?? this.dailyAmount,
   );
 
   /// [categoryId] with its own alert share, or back to the share for all
@@ -191,6 +200,7 @@ class ReminderSettings {
     'budgetAlertCategoryPercents': {
       for (final e in budgetAlertCategoryPercents.entries) '${e.key}': e.value,
     },
+    'dailyAmount': dailyAmount.toJson(),
   };
 
   @override
@@ -207,7 +217,11 @@ class ReminderSettings {
       other.budgetAlertPercent == budgetAlertPercent &&
       other.budgetAlertAgainWhenOver == budgetAlertAgainWhenOver &&
       other.budgetAlertAmountsOnLockScreen == budgetAlertAmountsOnLockScreen &&
-      _sameMap(other.budgetAlertCategoryPercents, budgetAlertCategoryPercents);
+      _sameMap(
+        other.budgetAlertCategoryPercents,
+        budgetAlertCategoryPercents,
+      ) &&
+      other.dailyAmount == dailyAmount;
 
   @override
   int get hashCode => Object.hash(
@@ -223,6 +237,7 @@ class ReminderSettings {
     budgetAlertAgainWhenOver,
     budgetAlertAmountsOnLockScreen,
     budgetAlertCategoryPercents.length,
+    dailyAmount,
   );
 }
 

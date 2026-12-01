@@ -193,3 +193,33 @@ final withinMilestonesProvider =
     AsyncNotifierProvider<WithinMilestonesController, Set<int>>(
       WithinMilestonesController.new,
     );
+
+/// The day of the last freeze whose note was shown, so the note shows
+/// once, the morning after.
+class FreezeNotedController extends AsyncNotifier<CalendarDate?> {
+  static const settingsKey = 'habits.freezeNoted';
+
+  @override
+  Future<CalendarDate?> build() async {
+    final json = await ref
+        .watch(appSettingsRepositoryProvider)
+        .readJson(settingsKey);
+    final day = json?['day'];
+    if (day is! String) return null;
+    final parts = day.split('-').map(int.tryParse).toList();
+    if (parts.length != 3 || parts.contains(null)) return null;
+    return CalendarDate(parts[0]!, parts[1]!, parts[2]!);
+  }
+
+  Future<void> markNoted(CalendarDate day) async {
+    await ref.read(appSettingsRepositoryProvider).writeJson(settingsKey, {
+      'day': '${day.year}-${day.month}-${day.day}',
+    });
+    state = AsyncData(day);
+  }
+}
+
+final freezeNotedProvider =
+    AsyncNotifierProvider<FreezeNotedController, CalendarDate?>(
+      FreezeNotedController.new,
+    );

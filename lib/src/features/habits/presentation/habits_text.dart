@@ -85,6 +85,37 @@ abstract final class HabitsText {
   static String runEndedDetail(int longest) =>
       'Some days cost more. Longest this month: ${days(longest)}.';
 
+  // Freezes.
+  static const freezes = 'Freezes';
+  static const freezesDetail = 'One for every 7 days within · hold up to 2';
+
+  /// `❄️ 1 freeze`.
+  static String freezesShort(int count) =>
+      '❄️ $count ${count == 1 ? 'freeze' : 'freezes'}';
+
+  /// `❄️ 1 freeze · hold up to 2`.
+  static String freezesHeld(int count) =>
+      '${freezesShort(count)} · hold up to 2';
+
+  /// `1 freeze held. You can hold 2.`
+  static String freezesSpoken(int count) =>
+      '$count ${count == 1 ? 'freeze' : 'freezes'} held. You can hold 2.';
+
+  /// [text] with the snowflake read as words.
+  static String spokenFreezes(String text) =>
+      text.replaceAllMapped(RegExp(r'❄️ (\d+) (freezes?)'), (m) {
+        return '${m[1]} ${m[2]} held';
+      });
+
+  /// `❄️ A freeze kept your 9-day run going.`
+  static String freezeKept(int run) =>
+      '❄️ A freeze kept your $run-day run going.';
+
+  /// Under the run the morning after a freeze was used.
+  static String freezeUsedDetail(String day, String over) =>
+      '$day went over by $over. A freeze kept your run going; the day '
+      'still counts as over.';
+
   /// `7 days within your daily amount`.
   static String milestone(int run) => '$run days within your daily amount';
 

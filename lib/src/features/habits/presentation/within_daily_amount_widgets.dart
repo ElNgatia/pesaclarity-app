@@ -8,6 +8,7 @@ import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/sections.dart';
+import '../../../shared/widgets/states.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/habits_providers.dart';
@@ -26,6 +27,7 @@ class WithinDailyAmountCard extends ConsumerWidget {
     if (settings == null || !settings.noSpendOnHome || within == null) {
       return const SizedBox.shrink();
     }
+    _noteFreeze(context, ref, within);
     final t = Theme.of(context).textTheme;
     final colors = PesaColors.of(context);
     final run = within.runNow;
@@ -36,7 +38,12 @@ class WithinDailyAmountCard extends ConsumerWidget {
       month,
       thisMonth: month == within.today.yearMonth,
     );
-    final sub = run == 0 ? '$count · ${HabitsText.startRun}' : count;
+    final freezes = within.freezesHeld;
+    final sub = [
+      count,
+      if (run == 0) HabitsText.startRun,
+      if (freezes > 0) HabitsText.freezesShort(freezes),
+    ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(top: Layout.cardGap),
       child: Card(
@@ -50,7 +57,9 @@ class WithinDailyAmountCard extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Semantics(
-                    label: '${HabitsText.withinSpoken(run)}. $sub.',
+                    label:
+                        '${HabitsText.withinSpoken(run)}. '
+                        '${HabitsText.spokenFreezes(sub)}.',
                     button: true,
                     excludeSemantics: true,
                     child: Column(
@@ -90,6 +99,22 @@ class WithinDailyAmountCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The morning after a freeze was used, says so once: a note that can
+/// only be dismissed, since there is nothing to undo.
+void _noteFreeze(BuildContext context, WidgetRef ref, WithinDailyAmount w) {
+  final freeze = w.latestFreeze;
+  final noted = ref.watch(freezeNotedProvider);
+  if (freeze == null || !noted.hasValue) return;
+  if (freeze.on != w.today.addDays(-1) || noted.value == freeze.on) return;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (ref.read(freezeNotedProvider).value == freeze.on) return;
+    ref.read(freezeNotedProvider.notifier).markNoted(freeze.on);
+    showNoteOn(messenger, HabitsText.freezeKept(freeze.run));
+  });
 }
 
 /// Opens the days within the daily amount.
@@ -152,6 +177,36 @@ class _WithinDailyAmountSheetState
         Center(child: StreakFigure(run)),
         const SizedBox(height: 4),
         const Center(child: Text(HabitsText.withinUnder)),
+        if (within.freezesHeld > 0) ...[
+          const SizedBox(height: 8),
+          Center(
+            child: Semantics(
+              label: HabitsText.freezesSpoken(within.freezesHeld),
+              excludeSemantics: true,
+              child: Chip(
+                key: const Key('within-freezes'),
+                label: Text(HabitsText.freezesHeld(within.freezesHeld)),
+              ),
+            ),
+          ),
+        ],
+        if (within.latestFreeze case final f?
+            when f.on == today.addDays(-1)) ...[
+          const SizedBox(height: 8),
+          Text(
+            HabitsText.freezeUsedDetail(
+              weekdayName(f.on),
+              shownMoney(
+                context,
+                within.days.firstWhere((d) => d.date == f.on).spentMinor -
+                    (within.days.firstWhere((d) => d.date == f.on).dailyMinor ??
+                        0),
+              ),
+            ),
+            textAlign: TextAlign.center,
+            style: t.bodySmall!.copyWith(color: colors.textMuted),
+          ),
+        ],
         if (_milestone case final m?) ...[
           const SizedBox(height: 12),
           Card(
@@ -213,6 +268,16 @@ class _WithinDailyAmountSheetState
                   key: const Key('within-run'),
                   label: HabitsText.runNow,
                   value: HabitsText.days(run),
+                ),
+                const Divider(height: 1),
+                Semantics(
+                  label: HabitsText.freezesSpoken(within.freezesHeld),
+                  excludeSemantics: true,
+                  child: LabelValueRow(
+                    label: HabitsText.freezes,
+                    detail: HabitsText.freezesDetail,
+                    value: '❄️ ${within.freezesHeld}',
+                  ),
                 ),
               ],
             ),
@@ -293,6 +358,7 @@ class WeekStrip extends StatelessWidget {
       if (d.date == today) return (HabitsText.today, 'today');
       if (d.date.isAfter(today)) return ('–', 'to come');
       if (d.isWithin) return (dayMark(d), 'within');
+      if (d.frozen) return (dayMark(d), 'over, kept by a freeze');
       if (d.isOver) {
         final spent = shownMoney(context, d.spentMinor);
         return (spent, 'spent $spent');
@@ -384,8 +450,9 @@ class WeekStrip extends StatelessWidget {
   }
 }
 
-/// The mark of a day within on the week strip.
-String dayMark(WithinDay day) => '🔥';
+/// The mark on the week strip: 🔥 for a day within, ❄️ for a day over
+/// that a freeze kept the run through.
+String dayMark(WithinDay day) => day.frozen ? '❄️' : '🔥';
 
 /// A month of days: a tick on days within, a dot on days over, blank for
 /// days to come and days not counted.
@@ -432,6 +499,8 @@ class MonthTicks extends StatelessWidget {
                       ? 'not counted'
                       : day.isWithin
                       ? 'within'
+                      : day.frozen
+                      ? 'over, kept by a freeze'
                       : 'over';
                   return Semantics(
                     label: '${date.day}: $spoken',
@@ -452,6 +521,8 @@ class MonthTicks extends StatelessWidget {
                           height: 16,
                           child: day == null || !day.judged
                               ? null
+                              : day.frozen
+                              ? const Text('❄️', style: TextStyle(fontSize: 11))
                               : day.isWithin
                               ? Icon(
                                   Icons.check,
