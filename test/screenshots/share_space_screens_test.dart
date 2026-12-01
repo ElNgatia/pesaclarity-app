@@ -22,6 +22,8 @@ import 'package:pesaclarity/src/features/backup/application/backup_providers.dar
 import 'package:pesaclarity/src/features/backup/data/backup_sharing.dart';
 import 'package:pesaclarity/src/features/currency/application/currency_controller.dart';
 import 'package:pesaclarity/src/features/sharing/application/group_sync_controller.dart';
+import 'package:pesaclarity/src/features/sharing/application/share_actions.dart'
+    show pendingJoinProvider;
 import 'package:pesaclarity/src/features/sharing/application/share_providers.dart';
 import 'package:pesaclarity/src/features/sharing/presentation/group_sync_widgets.dart';
 import 'package:pesaclarity/src/features/sharing/presentation/share_scanner.dart';

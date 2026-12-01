@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// How an account signs in. Matches the server's `contact_kind`.
 enum SignInMethod {
   email,
@@ -13,7 +11,6 @@ enum SignInMethod {
 }
 
 /// A one-time code sent by email, waiting to be verified.
-@immutable
 class EmailChallenge {
   const EmailChallenge({
     required this.challengeId,
@@ -30,7 +27,6 @@ class EmailChallenge {
 }
 
 /// Tokens returned by every sign-in and refresh (`TokenPair` on the server).
-@immutable
 class TokenPair {
   const TokenPair({
     required this.accessToken,
@@ -61,7 +57,6 @@ class TokenPair {
 }
 
 /// The signed-in account as the server describes it (`GET /v1/account`).
-@immutable
 class AccountInfo {
   const AccountInfo({
     required this.id,
@@ -84,7 +79,6 @@ class AccountInfo {
 }
 
 /// A phone signed in to the account (`DeviceOut` on the server).
-@immutable
 class SignedInDevice {
   const SignedInDevice({
     required this.id,

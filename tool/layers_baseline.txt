@@ -18,8 +18,6 @@ lib/src/features/review/application/review_providers.dart -> package:drift/drift
 lib/src/features/sales/application/pay_yourself.dart -> package:drift/drift.dart
 lib/src/features/sales/application/put_money_in.dart -> package:drift/drift.dart
 lib/src/features/sales/application/sales_providers.dart -> package:drift/drift.dart
-lib/src/features/sharing/application/group_sync_controller.dart -> package:drift/drift.dart
-lib/src/features/sharing/application/share_providers.dart -> package:drift/drift.dart
 lib/src/features/sms/application/message_recheck.dart -> package:drift/drift.dart
 lib/src/features/sms/application/sms_ingestor.dart -> package:drift/drift.dart
 lib/src/features/sms/application/transaction_mapping.dart -> package:drift/drift.dart
@@ -45,7 +43,6 @@ lib/src/data/repositories/transactions_repository.dart -> lib/src/features/curre
 [domain-not-pure]
 lib/src/features/accounts/domain/institution.dart -> package:flutter/foundation.dart
 lib/src/features/accounts/domain/institution.dart -> package:flutter_riverpod/flutter_riverpod.dart
-lib/src/features/auth/domain/auth_models.dart -> package:flutter/foundation.dart
 
 [not-in-a-layer]
 lib/src/features/ask/model/ask_model_capability.dart
@@ -109,10 +106,6 @@ lib/src/features/review/presentation/review_inbox_screen.dart -> lib/src/data/da
 lib/src/features/review/presentation/review_message_screen.dart -> lib/src/data/database/app_database.dart
 lib/src/features/security/presentation/security_settings_card.dart -> lib/src/features/security/data/biometric_authenticator.dart
 lib/src/features/security/presentation/security_settings_card.dart -> lib/src/features/security/data/screen_capture_blocker.dart
-lib/src/features/sharing/presentation/approval_screens.dart -> lib/src/data/repositories/share_repository.dart
-lib/src/features/sharing/presentation/share_screens.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/sharing/presentation/share_screens.dart -> lib/src/data/repositories/app_settings_repository.dart
-lib/src/features/sharing/presentation/share_screens.dart -> lib/src/data/repositories/share_repository.dart
 lib/src/features/sms/presentation/connect_messages_screen.dart -> lib/src/features/sms/data/sms_source.dart
 lib/src/features/sms/presentation/connect_messages_screen.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
 lib/src/features/sms/presentation/paste_messages_screen.dart -> lib/src/features/statements/data/pdf_text_extractor.dart

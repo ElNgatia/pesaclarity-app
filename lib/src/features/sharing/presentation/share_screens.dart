@@ -9,9 +9,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/share/share_codec.dart';
-import '../../../data/database/database_providers.dart';
-import '../../../data/repositories/app_settings_repository.dart';
-import '../../../data/repositories/share_repository.dart';
 import '../../../domain/sharing/safety_words.dart';
 import '../../../domain/sharing/share_merge.dart';
 import '../../../domain/sharing/share_model.dart';
@@ -35,6 +32,7 @@ import '../../auth/application/auth_controller.dart';
 import '../../backup/application/backup_providers.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../application/group_sync_controller.dart';
+import '../application/share_actions.dart';
 import '../application/share_providers.dart';
 import 'approval_screens.dart';
 import 'group_sync_widgets.dart';
@@ -963,7 +961,7 @@ class _AddMemberSheetState extends ConsumerState<AddMemberSheet> {
       if (readShareCode(text) != ShareCodeKind.joinRequest) {
         throw const ShareFileException('not a join request');
       }
-      final (name, words) = ShareRepository.readJoinRequest(text);
+      final (name, words) = readJoinRequest(text);
       setState(() {
         _request = (text, name, words);
         _problem = null;
@@ -1177,10 +1175,6 @@ class _ShareReceiveSheetState extends ConsumerState<ShareReceiveSheet> {
   }
 }
 
-final spaceHistoryProvider = FutureProvider<List<HistoryGroup>>(
-  (ref) => ref.watch(shareRepositoryProvider)!.history(),
-);
-
 /// Every change by every member, grouped by file, newest first. A conflict
 /// says who won and why, with "Use mine instead"; a removal offers "Bring
 /// it back".
@@ -1279,23 +1273,6 @@ class _HistoryRow extends ConsumerWidget {
   }
 }
 
-/// Where the join request's key pair waits, on the invitee's phone, until
-/// the invite comes: in the main database, which is encrypted.
-const joinRequestKey = 'share.joinRequest';
-
-/// The join request this phone is waiting on: its name and key pair.
-final pendingJoinProvider = FutureProvider<(String, ShareKeyPair)?>((
-  ref,
-) async {
-  final json = await ref
-      .watch(mainSettingsRepositoryProvider)
-      .readJson(joinRequestKey);
-  final seed = json?['seed'];
-  final name = json?['name'];
-  if (seed is! String || name is! String) return null;
-  return (name, await ShareKeyPair.fromSeed(base64Url.decode(seed)));
-});
-
 /// Join a shared space, step 1: this phone makes its own key and a join
 /// request to send to the owner, then opens the invite they send back.
 class JoinRequestScreen extends ConsumerStatefulWidget {
@@ -1358,12 +1335,7 @@ class _JoinRequestScreenState extends ConsumerState<JoinRequestScreen> {
         onPressed: () async {
           final name = _name.text.trim();
           if (name.isEmpty) return;
-          final (_, pair, _) = await ShareRepository.makeJoinRequest(name);
-          await ref.read(mainSettingsRepositoryProvider).writeJson(
-            joinRequestKey,
-            {'name': name, 'seed': base64Url.encode(pair.seed)},
-          );
-          ref.invalidate(pendingJoinProvider);
+          await makeJoinRequest(ref, name);
         },
         child: const Text('Make my join request'),
       ),
@@ -1457,7 +1429,7 @@ class _JoinSpaceScreenState extends ConsumerState<JoinSpaceScreen> {
     super.initState();
     Future(() async {
       try {
-        final details = ShareRepository.readInvite(widget.invite);
+        final details = readInvite(widget.invite);
         final pending = await ref.read(pendingJoinProvider.future);
         if (pending == null) {
           if (mounted) {
@@ -1522,7 +1494,7 @@ class _JoinSpaceScreenState extends ConsumerState<JoinSpaceScreen> {
               style: _muted(context),
             ),
             const SizedBox(height: 6),
-            SafetyWordsText(ShareRepository.inviteWords(widget.invite, _pair!)),
+            SafetyWordsText(inviteWords(widget.invite, _pair!)),
           ]),
           const SizedBox(height: 12),
           GroupedSection(
@@ -1596,22 +1568,14 @@ class _JoinSpaceScreenState extends ConsumerState<JoinSpaceScreen> {
     if (kind == null || !canShare(kind)) return;
     setState(() => _joining = true);
     final router = GoRouter.of(context);
-    final settings = ref.read(mainSettingsRepositoryProvider);
-    final id = await ref
-        .read(spacesProvider.notifier)
-        .add(d['name']! as String, kind);
-    final repo = ShareRepository(ref.read(appDatabaseProvider), kind: kind);
-    await repo.join(
-      widget.invite,
+    final id = await joinSharedSpace(
+      ref,
+      name: d['name']! as String,
+      kind: kind,
+      invite: widget.invite,
       mine: _pair!,
       myName: _name ?? '',
-      hasAccount: ref.read(authControllerProvider).value != null,
     );
-    // The key now lives in the space's own database.
-    await settings.writeJson(joinRequestKey, const {});
-    ref
-      ..invalidate(pendingJoinProvider)
-      ..invalidate(shareOverviewProvider);
     router.go(AppRoutes.shareSpace(id));
   }
 }

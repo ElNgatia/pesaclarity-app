@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/io_client.dart';
 
@@ -16,6 +15,7 @@ import '../../../data/sync/group_sync_client.dart';
 import '../../../data/sync/group_sync_store.dart';
 import '../../../domain/sharing/share_model.dart';
 import '../../spaces/application/spaces_providers.dart';
+import '../data/share_queries.dart';
 import 'share_providers.dart';
 
 /// Whether this build shows group sync at all (`--dart-define=GROUP_SYNC=
@@ -265,16 +265,7 @@ class GroupSyncController extends AsyncNotifier<GroupSyncView> {
 
   /// This member's own changes the slowest other member has not had.
   Future<int> _toSend(ShareRepository repo, String myId) async {
-    final db = ref.read(appDatabaseProvider);
-    final row = await db
-        .customSelect(
-          'SELECT COUNT(*) AS n FROM share_changes WHERE author = ? AND '
-          'from_file IS NULL AND seq > (SELECT COALESCE(MIN(sent_up_to), 0) '
-          'FROM share_peers WHERE member_id != ?)',
-          variables: [Variable.withString(myId), Variable.withString(myId)],
-        )
-        .getSingle();
-    return row.read<int>('n');
+    return countChangesToSend(ref.read(appDatabaseProvider), myId);
   }
 
   Future<void> _refresh() async {
