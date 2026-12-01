@@ -11,6 +11,9 @@ import '../../../data/database/database_key_store.dart';
 import '../../../data/database/database_providers.dart';
 import '../../../data/database/space_databases.dart';
 import '../../../domain/spaces/space.dart';
+import '../domain/restored_data_exception.dart';
+
+export '../domain/restored_data_exception.dart';
 
 /// A consistent copy of the database, encrypted with its own random key.
 final class DatabaseSnapshot {
@@ -23,16 +26,6 @@ final class DatabaseSnapshot {
   final File file;
   final String keyHex;
   final int schemaVersion;
-}
-
-/// Why a decrypted backup cannot replace the data on this phone.
-final class RestoredDataException implements Exception {
-  const RestoredDataException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => 'RestoredDataException: $message';
 }
 
 /// The app's data as backups see it: snapshot it, or replace it.

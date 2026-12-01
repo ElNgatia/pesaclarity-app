@@ -13,10 +13,10 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/brand_tokens.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/backup_actions.dart';
 import '../application/backup_providers.dart';
 import '../data/backup_location.dart';
 import '../data/backup_settings_repository.dart';
-import '../data/backup_sharing.dart';
 
 /// Minimum passphrase length for new backups.
 const minPassphraseLength = 8;
@@ -220,7 +220,7 @@ class _BackupSetupScreenState extends ConsumerState<BackupSetupScreen> {
   Future<void> _savePdf(RecoveryKey key) =>
       _guard('The PDF was not saved. Try again.', () async {
         final now = ref.read(clockProvider)();
-        final bytes = await recoveryKeyPdf(key, now);
+        final bytes = await recoveryKeyPdfBytes(key, now);
         final dir = await ref.read(recoveryKeyScratchDirectoryProvider);
         final file = File(p.join(dir.path, 'recovery-key.pdf'));
         await file.writeAsBytes(bytes, flush: true);
@@ -240,7 +240,7 @@ class _BackupSetupScreenState extends ConsumerState<BackupSetupScreen> {
 
   Future<void> _print(RecoveryKey key) =>
       _guard('The key was not printed. Try again.', () async {
-        final bytes = await recoveryKeyPdf(key, ref.read(clockProvider)());
+        final bytes = await recoveryKeyPdfBytes(key, ref.read(clockProvider)());
         await ref
             .read(documentPrinterProvider)
             .printPdf(bytes, name: 'Pesa Clarity recovery key');
@@ -251,7 +251,7 @@ class _BackupSetupScreenState extends ConsumerState<BackupSetupScreen> {
     () => ref
         .read(fileSharerProvider)
         .shareText(
-          recoveryKeyText(key, ref.read(clockProvider)()),
+          recoveryKeyShareText(key, ref.read(clockProvider)()),
           subject: 'Pesa Clarity recovery key',
         ),
   );

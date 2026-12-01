@@ -8,17 +8,17 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../core/backup/backup.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/database_providers.dart';
-import '../../../data/repositories/restore_check.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../activity/application/activity_providers.dart';
+import '../application/backup_actions.dart';
 import '../application/backup_labels.dart';
 import '../application/backup_providers.dart';
 import '../data/backup_location.dart';
-import '../data/local_database_backup.dart';
+import '../domain/restored_data_exception.dart';
 
 /// Where a picked file is copied before it is opened.
 final restoreScratchFileProvider = Provider<Future<File>>((ref) async {
@@ -78,10 +78,7 @@ Future<void> _unlockAndRestore(
   if (manifest == null) return;
   // Checks once whether a payment between spaces lost a side (decision
   // 0027, section 7).
-  await RestoreCheck.mark(
-    () => ref.read(appDatabaseProvider),
-    manifest.createdAt,
-  );
+  await markRestoreCheck(ref, manifest.createdAt);
   if (!context.mounted) return;
   final when = backupTimeLabel(manifest.createdAt, ref.read(clockProvider)());
   showNote(context, 'Restored. Your data is from $when.');
@@ -171,7 +168,7 @@ class _BackupListSheetState extends ConsumerState<_BackupListSheet> {
   Future<List<BackupEntry>> _load() => widget.location.list().then(
     (all) => [
       for (final e in all)
-        if (e.space == ref.read(activeSpaceIdProvider)) e,
+        if (e.space == ref.read(openSpaceIdProvider)) e,
     ],
   );
 

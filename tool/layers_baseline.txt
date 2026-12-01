@@ -25,7 +25,6 @@ lib/src/features/sms/application/sms_ingestor.dart -> package:drift/drift.dart
 lib/src/features/sms/application/transaction_mapping.dart -> package:drift/drift.dart
 lib/src/features/spaces/application/routing_providers.dart -> package:drift/drift.dart
 lib/src/features/spaces/application/space_manager.dart -> package:drift/drift.dart
-lib/src/features/statements/application/statement_importer.dart -> package:drift/drift.dart
 
 [application-imports-presentation]
 lib/src/features/backup/application/backup_labels.dart -> lib/src/shared/offline_messages.dart
@@ -83,11 +82,7 @@ lib/src/features/backup/presentation/backup_screen.dart -> lib/src/features/back
 lib/src/features/backup/presentation/backup_screen.dart -> lib/src/features/backup/data/backup_settings_repository.dart
 lib/src/features/backup/presentation/backup_setup_screen.dart -> lib/src/features/backup/data/backup_location.dart
 lib/src/features/backup/presentation/backup_setup_screen.dart -> lib/src/features/backup/data/backup_settings_repository.dart
-lib/src/features/backup/presentation/backup_setup_screen.dart -> lib/src/features/backup/data/backup_sharing.dart
-lib/src/features/backup/presentation/restore_flow.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/backup/presentation/restore_flow.dart -> lib/src/data/repositories/restore_check.dart
 lib/src/features/backup/presentation/restore_flow.dart -> lib/src/features/backup/data/backup_location.dart
-lib/src/features/backup/presentation/restore_flow.dart -> lib/src/features/backup/data/local_database_backup.dart
 lib/src/features/balances/presentation/balance_check_screen.dart -> lib/src/data/database/app_database.dart
 lib/src/features/balances/presentation/balance_text.dart -> lib/src/data/database/app_database.dart
 lib/src/features/balances/presentation/on_hand_sheet.dart -> lib/src/data/database/app_database.dart
