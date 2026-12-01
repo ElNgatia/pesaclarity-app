@@ -1,10 +1,7 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/database/app_database.dart';
-import '../../../data/repositories/payees_repository.dart';
-import '../../../data/repositories/purpose_repository.dart';
 import '../../../domain/export/export_tables.dart';
 import '../../../domain/payees/payee_identifier.dart';
 import '../../../shared/names.dart';
@@ -13,6 +10,7 @@ import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/payee_actions.dart';
 import 'category_picker.dart';
 import 'payee_numbers.dart';
 
@@ -95,25 +93,22 @@ class _PayeeSheetState extends ConsumerState<PayeeSheet> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final repo = ref.read(payeesRepositoryProvider);
     final navigator = Navigator.of(context);
     final existing = widget.payee;
     final int id;
     if (existing != null) {
-      await repo.update(
+      await updatePayee(
+        ref,
         existing.id,
         displayName: _name.text,
-        defaultCategoryId: Value(_categoryId),
+        defaultCategoryId: _categoryId,
         leakType: _leakType,
+        askPurpose: _askPurpose != existing.askPurpose ? _askPurpose : null,
       );
-      if (_askPurpose != existing.askPurpose) {
-        await ref
-            .read(purposeRepositoryProvider)
-            .setAskPurpose(existing.id, ask: _askPurpose);
-      }
       id = existing.id;
     } else {
-      id = await repo.name(
+      id = await namePayee(
+        ref,
         widget.identifier!,
         displayName: _name.text,
         defaultCategoryId: _categoryId,

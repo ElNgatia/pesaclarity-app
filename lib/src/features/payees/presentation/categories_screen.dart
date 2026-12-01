@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/database/app_database.dart';
-import '../../../data/repositories/categories_repository.dart';
 import '../../../domain/categories/default_categories.dart';
 import '../../../domain/export/export_tables.dart';
 import '../../../domain/insights/category_breakdown.dart';
@@ -16,6 +15,7 @@ import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../insights/application/insights_providers.dart';
+import '../application/payee_actions.dart';
 import '../application/payee_providers.dart';
 
 /// Profile › Categories: every top-level category by type, with how many
@@ -119,9 +119,12 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     setState(() => _adding = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
-          .read(categoriesRepositoryProvider)
-          .create(name: name, type: parent.type, parentId: parent.id);
+      await createCategory(
+        ref,
+        name: name,
+        type: parent.type,
+        parentId: parent.id,
+      );
       _name.clear();
     } on CategoryNameTaken catch (e) {
       messenger.showSnackBar(SnackBar(content: ProblemNote('$e')));
@@ -309,7 +312,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(categoriesRepositoryProvider).rename(category.id, name);
+      await renameCategory(ref, category.id, name);
     } on CategoryNameTaken catch (e) {
       messenger.showSnackBar(SnackBar(content: ProblemNote('$e')));
     }
@@ -362,9 +365,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
               'and still count there.',
         );
         if (yes) {
-          await ref
-              .read(categoriesRepositoryProvider)
-              .deleteSubcategory(sub.id);
+          await deleteSubcategory(ref, sub.id);
         }
     }
   }

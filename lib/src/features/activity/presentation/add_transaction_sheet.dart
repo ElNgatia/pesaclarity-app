@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,8 +5,6 @@ import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
 import '../../../data/database/app_database.dart';
-import '../../../data/repositories/accounts_repository.dart';
-import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/app_sheet.dart';
@@ -130,36 +127,28 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       return;
     }
     var accountId = _accountId ?? accounts.keys.firstOrNull;
-    accountId ??= await ref
-        .read(accountsRepositoryProvider)
-        .add(
-          AccountsCompanion.insert(
-            name: cashAccountName,
-            type: AccountType.cash,
-            currency: Value(currency),
-            openingDate: today.startInstant,
-          ),
-        );
+    accountId ??= await addCashAccount(
+      ref,
+      name: cashAccountName,
+      currency: currency,
+      openingDate: today.startInstant,
+    );
     final name = _name.text.trim();
-    final id = await ref
-        .read(transactionsRepositoryProvider)
-        .add(
-          TransactionsCompanion.insert(
-            accountId: accountId,
-            // A past day is placed at noon so it lands on that Nairobi day.
-            occurredAt: date == today
-                ? now
-                : date.startInstant.add(const Duration(hours: 12)),
-            amountMinor: amount,
-            // The account's currency: an M-Pesa payment is in KES whatever
-            // the base currency.
-            currency: Value(currency),
-            direction: _direction,
-            source: TransactionSource.manual,
-            counterpartyName: Value(name.isEmpty ? null : name),
-            categoryOverrideId: Value(_categoryId),
-          ),
-        );
+    final id = await addManualTransaction(
+      ref,
+      accountId: accountId,
+      // A past day is placed at noon so it lands on that Nairobi day.
+      occurredAt: date == today
+          ? now
+          : date.startInstant.add(const Duration(hours: 12)),
+      amountMinor: amount,
+      // The account's currency: an M-Pesa payment is in KES whatever the
+      // base currency.
+      currency: currency,
+      direction: _direction,
+      counterpartyName: name.isEmpty ? null : name,
+      categoryId: _categoryId,
+    );
     if (_addedBy case final by?) {
       await ref.read(shareRepositoryProvider)?.addedFor(id, by);
     }

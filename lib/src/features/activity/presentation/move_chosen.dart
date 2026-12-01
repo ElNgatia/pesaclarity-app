@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/database_providers.dart';
-import '../../../data/repositories/space_move_repository.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/states.dart';
+import '../../payees/application/payee_actions.dart';
 import '../../spaces/application/spaces_providers.dart';
+import '../application/activity_providers.dart';
 
 /// "3 chosen", with Switch to another space and Done, in place of the title
 /// while transactions are chosen.
@@ -20,7 +20,7 @@ class MoveChosenBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final activeId = ref.watch(activeSpaceIdProvider);
+    final activeId = ref.watch(openSpaceIdProvider);
     final others = [
       for (final s in ref.watch(spacesProvider).value ?? const <Space>[])
         if (s.id != activeId) s,
@@ -84,7 +84,7 @@ class _MoveSheetState extends ConsumerState<_MoveSheet> {
   late var _categories = _load();
 
   Future<List<({int id, String name})>> _load() =>
-      ref.read(spaceMoveRepositoryProvider).categoriesIn(_to.id);
+      categoriesInSpace(ref, _to.id);
 
   @override
   Widget build(BuildContext context) {
@@ -153,9 +153,8 @@ class _MoveSheetState extends ConsumerState<_MoveSheet> {
               : () async {
                   setState(() => _busy = true);
                   final navigator = Navigator.of(context);
-                  final repo = ref.read(spaceMoveRepositoryProvider);
                   for (final id in widget.ids) {
-                    await repo.move(id, _to.id, toCategoryId: _category);
+                    await moveToSpace(ref, id, _to.id, toCategoryId: _category);
                   }
                   navigator.pop(_to.name);
                 },

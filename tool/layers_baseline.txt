@@ -83,13 +83,7 @@ lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/reposi
 lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/repositories/sacco_repository.dart
 lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/repositories/transactions_repository.dart
 lib/src/features/activity/presentation/activity_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/activity/presentation/activity_screen.dart -> lib/src/data/repositories/app_settings_repository.dart
-lib/src/features/activity/presentation/activity_screen.dart -> lib/src/data/repositories/fuliza_tracking.dart
 lib/src/features/activity/presentation/add_transaction_sheet.dart -> lib/src/data/database/app_database.dart
-lib/src/features/activity/presentation/add_transaction_sheet.dart -> lib/src/data/repositories/accounts_repository.dart
-lib/src/features/activity/presentation/add_transaction_sheet.dart -> lib/src/data/repositories/transactions_repository.dart
-lib/src/features/activity/presentation/move_chosen.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/activity/presentation/move_chosen.dart -> lib/src/data/repositories/space_move_repository.dart
 lib/src/features/backup/presentation/backup_screen.dart -> lib/src/features/backup/data/backup_location.dart
 lib/src/features/backup/presentation/backup_screen.dart -> lib/src/features/backup/data/backup_settings_repository.dart
 lib/src/features/backup/presentation/backup_setup_screen.dart -> lib/src/features/backup/data/backup_location.dart
@@ -128,19 +122,8 @@ lib/src/features/home/presentation/add_menu.dart -> lib/src/features/statements/
 lib/src/features/lending/presentation/loan_from_transaction.dart -> lib/src/data/repositories/categories_repository.dart
 lib/src/features/onboarding/presentation/about_you_cards.dart -> lib/src/data/database/database_providers.dart
 lib/src/features/payees/presentation/categories_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/payees/presentation/categories_screen.dart -> lib/src/data/repositories/categories_repository.dart
 lib/src/features/payees/presentation/category_picker.dart -> lib/src/data/database/app_database.dart
-lib/src/features/payees/presentation/category_picker.dart -> lib/src/data/repositories/categories_repository.dart
-lib/src/features/payees/presentation/category_picker.dart -> lib/src/data/repositories/fuliza_tracking.dart
 lib/src/features/payees/presentation/payee_sheet.dart -> lib/src/data/database/app_database.dart
-lib/src/features/payees/presentation/payee_sheet.dart -> lib/src/data/repositories/payees_repository.dart
-lib/src/features/payees/presentation/payee_sheet.dart -> lib/src/data/repositories/purpose_repository.dart
-lib/src/features/payees/presentation/tag_editor.dart -> lib/src/data/repositories/tags_repository.dart
-lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/categories_repository.dart
-lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/documents_repository.dart
-lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/purpose_repository.dart
-lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/space_move_repository.dart
-lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/tax_repository.dart
 lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/transactions_repository.dart
 lib/src/features/people/presentation/remind_sheet.dart -> lib/src/features/lending/data/reminder_sharer.dart
 lib/src/features/printing/presentation/receipt_printer_screen.dart -> lib/src/features/printing/data/counter_printer.dart
@@ -173,6 +156,4 @@ lib/src/features/spaces/presentation/spaces_sheet.dart -> lib/src/data/database/
 lib/src/routing/app_router.dart -> lib/src/data/database/database_providers.dart
 
 [presentation-imports-drift]
-lib/src/features/activity/presentation/add_transaction_sheet.dart -> package:drift/drift.dart
 lib/src/features/balances/presentation/add_missing_sheet.dart -> package:drift/drift.dart
-lib/src/features/payees/presentation/payee_sheet.dart -> package:drift/drift.dart

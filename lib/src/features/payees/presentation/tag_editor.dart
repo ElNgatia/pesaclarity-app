@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/repositories/tags_repository.dart';
 import '../../../domain/tags/tag_totals.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/payee_actions.dart';
 import '../application/payee_providers.dart';
 
 /// The tags on one transaction: remove any, add new ones or reuse earlier
@@ -36,9 +36,7 @@ class _TransactionTagsEditorState extends ConsumerState<TransactionTagsEditor> {
 
   Future<void> _add(String name) async {
     if (cleanTagName(name) == null) return;
-    final repo = ref.read(tagsRepositoryProvider);
-    final id = await repo.findOrCreate(name);
-    await repo.tag(widget.transactionId, id);
+    await addTag(ref, widget.transactionId, name);
     _input.clear();
   }
 
@@ -51,7 +49,7 @@ class _TransactionTagsEditorState extends ConsumerState<TransactionTagsEditor> {
     final onIds = {for (final t in on) t.id};
     final typed = cleanTagName(_input.text);
     final suggestions = [
-      for (final u in ref.watch(tagUsageProvider).value ?? const <TagUse>[])
+      for (final u in [...?ref.watch(tagUsageProvider).value])
         if (!onIds.contains(u.tag.id) &&
             (typed == null || u.tag.name.contains(typed)))
           u.tag,
@@ -80,9 +78,8 @@ class _TransactionTagsEditorState extends ConsumerState<TransactionTagsEditor> {
               for (final tag in on)
                 InputChip(
                   label: Text('#${tag.name}'),
-                  onDeleted: () => ref
-                      .read(tagsRepositoryProvider)
-                      .untag(widget.transactionId, tag.id),
+                  onDeleted: () =>
+                      untagTransaction(ref, widget.transactionId, tag.id),
                   deleteButtonTooltipMessage: 'Remove #${tag.name}',
                 ),
             ],
@@ -116,9 +113,8 @@ class _TransactionTagsEditorState extends ConsumerState<TransactionTagsEditor> {
               for (final tag in suggestions)
                 ActionChip(
                   label: Text('#${tag.name}'),
-                  onPressed: () => ref
-                      .read(tagsRepositoryProvider)
-                      .tag(widget.transactionId, tag.id),
+                  onPressed: () =>
+                      tagTransaction(ref, widget.transactionId, tag.id),
                 ),
             ],
           ),
@@ -143,7 +139,7 @@ class TagFilterChips extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tags = [
-      for (final u in ref.watch(tagUsageProvider).value ?? const <TagUse>[])
+      for (final u in [...?ref.watch(tagUsageProvider).value])
         if (u.count > 0) u.tag,
     ];
     if (tags.isEmpty) return const SizedBox.shrink();

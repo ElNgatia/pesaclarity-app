@@ -2,11 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/categories_repository.dart';
-import '../../../data/repositories/documents_repository.dart';
-import '../../../data/repositories/purpose_repository.dart';
-import '../../../data/repositories/space_move_repository.dart';
-import '../../../data/repositories/tax_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/categories/default_categories.dart';
 import '../../../domain/enums.dart';
@@ -36,6 +31,7 @@ import '../../lending/application/lending_providers.dart';
 import '../../lending/presentation/loan_from_transaction.dart';
 import '../../savings/application/savings_providers.dart';
 import '../../spaces/application/spaces_providers.dart';
+import '../application/payee_actions.dart';
 import '../application/payee_providers.dart';
 import 'category_picker.dart';
 import 'payee_sheet.dart';
@@ -163,7 +159,7 @@ class _Body extends ConsumerWidget {
       selectedLink: linked?.link,
     );
     if (!context.mounted) return;
-    final repo = ref.read(categoriesRepositoryProvider);
+    final repo = ref.read(categoryEditsProvider);
     // Money lent chosen from the list is "I lent this" or "Paying me back",
     // so it is linked to its loan too.
     var picked = choice;
@@ -193,9 +189,7 @@ class _Body extends ConsumerWidget {
         final categories = ref.read(categoryListProvider).value ?? const [];
         await repo.setOverride(detail.record.id, followsPayee ? null : id);
         if (id != null) {
-          await ref
-              .read(purposeRepositoryProvider)
-              .noteChoice(detail.record.id, id);
+          await noteCategoryChoice(ref, detail.record.id, id);
         }
         // Only this transaction changes; the payee's others on a tap.
         final name = categories.where((c) => c.id == id).firstOrNull?.name;
@@ -448,7 +442,7 @@ class _MoveToSpace extends ConsumerWidget {
     if (target == null || !context.mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final navigator = Navigator.of(context);
-    await ref.read(spaceMoveRepositoryProvider).move(transactionId, target.id);
+    await moveToSpace(ref, transactionId, target.id);
     navigator.pop();
     // The sheet closes with the switch, so the note goes to the screen
     // below.
@@ -460,7 +454,7 @@ class _MoveToSpace extends ConsumerWidget {
   Future<void> _forMe(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final navigator = Navigator.of(context);
-    await ref.read(spaceMoveRepositoryProvider).forMe(transactionId);
+    await paidForMe(ref, transactionId);
     navigator.pop();
     messenger
       ?..hideCurrentSnackBar()
@@ -519,12 +513,6 @@ class _MoveToSpace extends ConsumerWidget {
   }
 }
 
-/// The sale a business's money came from, for sharing its receipt again.
-final _saleOfTransactionProvider = FutureProvider.family<int?, int>(
-  (ref, transactionId) =>
-      ref.watch(documentsRepositoryProvider).saleOf(transactionId),
-);
-
 class _ShareReceipt extends ConsumerWidget {
   const _ShareReceipt({required this.transactionId});
 
@@ -535,7 +523,7 @@ class _ShareReceipt extends ConsumerWidget {
     if (ref.watch(activeSpaceProvider).kind != SpaceKind.business) {
       return const SizedBox.shrink();
     }
-    final saleId = ref.watch(_saleOfTransactionProvider(transactionId)).value;
+    final saleId = ref.watch(saleOfTransactionProvider(transactionId)).value;
     if (saleId == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -549,12 +537,6 @@ class _ShareReceipt extends ConsumerWidget {
   }
 }
 
-/// Whether a business's cost has an eTIMS invoice, for the Tax screen.
-final _etimsProvider = FutureProvider<Set<int>>((ref) {
-  ref.watch(ledgerChangesProvider);
-  return ref.watch(taxRepositoryProvider).etimsCosts();
-});
-
 class _EtimsSwitch extends ConsumerWidget {
   const _EtimsSwitch({required this.transactionId, required this.outflow});
 
@@ -566,7 +548,7 @@ class _EtimsSwitch extends ConsumerWidget {
     if (!outflow || ref.watch(activeSpaceProvider).kind != SpaceKind.business) {
       return const SizedBox.shrink();
     }
-    final has = ref.watch(_etimsProvider).value?.contains(transactionId);
+    final has = ref.watch(etimsCostsProvider).value?.contains(transactionId);
     if (has == null) return const SizedBox.shrink();
     return SwitchListTile.adaptive(
       key: const Key('transaction-etims'),
@@ -574,8 +556,7 @@ class _EtimsSwitch extends ConsumerWidget {
       title: const Text('Has an eTIMS invoice'),
       subtitle: const Text('KRA asks for one for a cost to count for tax'),
       value: has,
-      onChanged: (on) =>
-          ref.read(taxRepositoryProvider).setEtims(transactionId, has: on),
+      onChanged: (on) => setEtims(ref, transactionId, has: on),
     );
   }
 }

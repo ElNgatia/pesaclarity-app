@@ -9,8 +9,6 @@ import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
 import '../../../data/database/app_database.dart';
-import '../../../data/repositories/app_settings_repository.dart';
-import '../../../data/repositories/fuliza_tracking.dart';
 import '../../../domain/accounts/mpesa_family.dart';
 import '../../../domain/categories/subcategories.dart';
 import '../../../domain/categoriser/suggester.dart';
@@ -51,6 +49,7 @@ import '../../categoriser/presentation/category_suggestion_sheet.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../export/presentation/export_sheet.dart';
 import '../../lending/application/lending_providers.dart';
+import '../../payees/application/payee_actions.dart';
 import '../../payees/application/tag_filter.dart';
 import '../../payees/presentation/payee_sheet.dart';
 import '../../payees/presentation/transaction_sheet.dart';
@@ -199,7 +198,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final tagId = ref.watch(activityTagFilterProvider);
     // With Fuliza not tracked, its draws and repayments leave the list; the
     // week's money in and out still counts every entry, as before.
-    final fulizaRows = ref.watch(fulizaTrackingProvider).value?.shown ?? true;
+    final fulizaRows = fulizaShown(ref, orElse: true);
     final shown = entries.where(
       (e) =>
           (fulizaRows || !isFulizaKind(e.kind)) &&
@@ -1087,9 +1086,7 @@ class _FixedNote extends ConsumerWidget {
   final ValueChanged<int> onSeeThem;
 
   Future<void> _close(WidgetRef ref) async {
-    await ref
-        .read(appSettingsRepositoryProvider)
-        .writeJson(MessageRecheck.noticeKey, const {});
+    await clearSettingNote(ref, MessageRecheck.noticeKey);
     ref.invalidate(recheckNoticeProvider);
   }
 
