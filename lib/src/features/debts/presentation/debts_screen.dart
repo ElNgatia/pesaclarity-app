@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/money/balance_visibility.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../domain/debts/check_off.dart';
@@ -23,7 +24,6 @@ import '../../../theme/app_typography.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../balances/presentation/fuliza_paid.dart';
-import '../../security/application/balance_visibility.dart';
 import '../application/debt_actions.dart';
 import '../application/debts_overview_provider.dart';
 import 'debt_row.dart';

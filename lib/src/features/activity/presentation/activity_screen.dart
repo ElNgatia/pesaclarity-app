@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/money/balance_visibility.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
@@ -55,7 +56,6 @@ import '../../payees/presentation/payee_sheet.dart';
 import '../../payees/presentation/transaction_sheet.dart';
 import '../../savings/application/savings_providers.dart';
 import '../../savings/presentation/savings_prompt_card.dart';
-import '../../security/application/balance_visibility.dart';
 import '../../settings/application/week_start_provider.dart';
 import '../../sharing/application/share_providers.dart';
 import '../../sharing/presentation/group_sync_widgets.dart';

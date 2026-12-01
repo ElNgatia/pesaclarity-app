@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/money/balance_visibility.dart';
 import '../../../core/time/clock.dart';
 import '../../../data/database/database_providers.dart';
 import '../data/biometric_authenticator.dart';
@@ -11,7 +12,6 @@ import '../data/screen_capture_blocker.dart';
 import '../data/secure_store.dart';
 import '../domain/lock_settings.dart';
 import '../domain/unlock_delay.dart';
-import 'balance_visibility.dart';
 
 enum LockStatus {
   /// Reading lock settings; nothing from the database is shown yet.

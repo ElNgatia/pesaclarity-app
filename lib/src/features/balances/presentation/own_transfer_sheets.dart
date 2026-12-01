@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/money/balance_visibility.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
@@ -25,7 +26,6 @@ import '../../activity/application/activity_providers.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../savings/application/savings_providers.dart';
 import '../../savings/presentation/savings_account_screen.dart';
-import '../../security/application/balance_visibility.dart';
 import '../application/balances_providers.dart';
 import 'balance_text.dart';
 import 'balances_screen.dart';

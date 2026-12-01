@@ -8,11 +8,11 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../config/flavor.dart';
 import '../../../core/backup/backup.dart';
-import '../../../core/integrity/app_attest.dart';
 import '../../../core/integrity/integrity_attestor.dart';
 import '../../../core/network/pinned_http_client.dart';
 import '../../../core/time/clock.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../security/data/app_attest.dart';
 import '../../security/data/secure_store.dart';
 import '../data/backup_location.dart';
 import '../data/backup_settings_repository.dart';

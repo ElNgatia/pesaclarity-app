@@ -44,13 +44,6 @@ lib/src/features/business_insights/application/report_maker.dart -> package:mate
 lib/src/features/look/application/look_providers.dart -> package:material_ui/material_ui.dart
 lib/src/features/security/application/app_lock_controller.dart -> package:flutter/widgets.dart
 
-[common-imports-feature]
-lib/src/shared/widgets/amounts_hidden.dart -> lib/src/features/security/application/balance_visibility.dart
-lib/src/shared/widgets/hero_figure_card.dart -> lib/src/features/security/application/balance_visibility.dart
-
-[core-imports-data]
-lib/src/core/integrity/app_attest.dart -> lib/src/features/security/data/secure_store.dart
-
 [core-imports-presentation]
 lib/src/core/export/pdf_encoder.dart -> lib/src/theme/pdf_palette.dart
 
