@@ -2,8 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/balances_repository.dart';
-import '../../../data/repositories/fuliza_tracking.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/app_sheet.dart';
@@ -11,6 +9,7 @@ import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/form_fields.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/balance_actions.dart';
 import '../application/balances_providers.dart';
 import 'balance_text.dart';
 
@@ -52,8 +51,7 @@ class _SetBalanceSheetState extends ConsumerState<SetBalanceSheet> {
   /// Only while the space shows Fuliza: not tracking it, M-Pesa's balance
   /// is never below zero.
   bool get _canOweFuliza =>
-      _balance.opening.canOweFuliza &&
-      (ref.read(fulizaTrackingProvider).value?.shown ?? false);
+      _balance.opening.canOweFuliza && ref.read(fulizaShownProvider);
 
   /// What the person says it holds, below zero when they owe Fuliza. Null
   /// until they type it: an empty field is not 0.
@@ -79,7 +77,7 @@ class _SetBalanceSheetState extends ConsumerState<SetBalanceSheet> {
     }
     setState(() => _saving = true);
     await ref
-        .read(balancesRepositoryProvider)
+        .read(balanceEditsProvider)
         .setBalance(
           _balance.account.id,
           statedMinor: stated,
@@ -98,7 +96,7 @@ class _SetBalanceSheetState extends ConsumerState<SetBalanceSheet> {
   @override
   Widget build(BuildContext context) {
     // Rebuilt when the space starts or stops showing Fuliza.
-    ref.watch(fulizaTrackingProvider);
+    ref.watch(fulizaShownProvider);
     final theme = Theme.of(context);
     final colors = PesaColors.of(context);
     final stated = _stated;

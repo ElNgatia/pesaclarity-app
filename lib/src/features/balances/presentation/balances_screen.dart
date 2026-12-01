@@ -3,8 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart' show AccountType;
-import '../../../data/repositories/balances_repository.dart';
+import '../../../domain/enums.dart' show AccountType;
 import '../../../domain/ledger/balance_check.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
@@ -23,6 +22,7 @@ import '../../currency/application/currency_controller.dart';
 import '../../income/application/income_providers.dart';
 import '../../savings/presentation/savings_account_screen.dart';
 import '../../spaces/application/money_between_spaces_providers.dart';
+import '../application/balance_actions.dart';
 import '../application/balances_providers.dart';
 import 'add_account_sheet.dart';
 import 'balance_text.dart';
@@ -402,9 +402,7 @@ class _AccountSheet extends ConsumerWidget {
             onPressed: () async {
               final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(context);
-              await ref
-                  .read(balancesRepositoryProvider)
-                  .undoCorrection(last.id);
+              await ref.read(balanceEditsProvider).undoCorrection(last.id);
               messenger
                 ..hideCurrentSnackBar()
                 ..showSnackBar(

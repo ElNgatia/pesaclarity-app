@@ -4,8 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../data/database/app_database.dart' show ReviewItem;
-import '../../../data/repositories/balances_repository.dart';
-import '../../../data/repositories/fuliza_tracking.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/ledger/balance_check.dart';
 import '../../../domain/ledger/fuliza_debt.dart';
@@ -28,6 +26,7 @@ import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../review/application/review_draft.dart';
 import '../../review/application/review_providers.dart';
+import '../application/balance_actions.dart';
 import '../application/balances_providers.dart';
 import 'add_missing_sheet.dart';
 import 'balance_text.dart';
@@ -119,54 +118,6 @@ String gapHeading(BuildContext context, BalanceGap gap, String account) {
   return gap.gapMinor < 0
       ? '$account · $amount more than $account says'
       : '$account · $amount short';
-}
-
-/// Applies [fix].
-Future<void> applyGapFix(WidgetRef ref, GapFix fix) {
-  final repository = ref.read(balancesRepositoryProvider);
-  return switch (fix) {
-    RemoveCopy(:final entryId, :final keptId) => repository.removeCopy(
-      entryId,
-      keptId: keptId,
-    ),
-    MoveHere(:final entryId, :final toAccountId) => repository.moveToAccount(
-      entryId,
-      toAccountId,
-    ),
-  };
-}
-
-/// Records a correction that closes [gap], just before its later balance.
-Future<void> correctGap(WidgetRef ref, BalanceGap gap, String currency) =>
-    recordGapCorrection(ref.read(balancesRepositoryProvider), gap, currency);
-
-/// [correctGap] in [repository]. Two balances printed in the same minute
-/// leave no time between them: the correction then goes with the later one
-/// and states its balance, so the balances that follow count from it.
-Future<void> recordGapCorrection(
-  BalancesRepository repository,
-  BalanceGap gap,
-  String currency,
-) {
-  final at = gap.to.occurredAt.subtract(const Duration(seconds: 1));
-  if (!identical(gap.from, gap.to) &&
-      !gap.to.occurredAt.isAfter(gap.from.occurredAt)) {
-    return repository.setBalance(
-      gap.accountId,
-      statedMinor: gap.reportedMinor,
-      differenceMinor: gap.gapMinor,
-      at: gap.to.occurredAt,
-      currency: currency,
-    );
-  }
-  return repository.addGapCorrection(
-    gap.accountId,
-    differenceMinor: gap.gapMinor,
-    at: at.isAfter(gap.from.occurredAt) || identical(gap.from, gap.to)
-        ? at
-        : gap.from.occurredAt,
-    currency: currency,
-  );
 }
 
 class _Body extends ConsumerWidget {
@@ -419,7 +370,7 @@ class GapSheet extends ConsumerWidget {
     final flagged = {for (final h in gap.hints) ...h.entries.map((e) => e.id)};
     final inGap = {for (final e in gap.between) e.id};
     // Not tracking Fuliza, nothing here is put down to it.
-    final fuliza = ref.watch(fulizaTrackingProvider).value?.shown ?? false;
+    final fuliza = ref.watch(fulizaShownProvider);
     final auto = {
       if (fuliza)
         for (final a in picture.fuliza) a.entry.id: a,
@@ -675,7 +626,7 @@ class _LeadCard extends ConsumerWidget {
         BalanceText.itWentToFuliza,
         () => act(
           () => ref
-              .read(balancesRepositoryProvider)
+              .read(balanceEditsProvider)
               .addFulizaRepayment(
                 balance.account.id,
                 amountMinor: amountMinor,
@@ -802,7 +753,7 @@ class WhereItWentLine extends ConsumerWidget {
     final colors = PesaColors.of(context);
     String money(int minor) => shownMoney(context, minor, currency: currency);
     // Not tracking Fuliza, its charges are fees like any other.
-    final fuliza = ref.watch(fulizaTrackingProvider).value?.shown ?? false;
+    final fuliza = ref.watch(fulizaShownProvider);
     final line = BalanceText.whereItWent(
       account == null ? BalanceText.thisMonth : '$account this month',
       money(fuliza ? leaks.feesMinor : leaks.feesMinor + leaks.fulizaMinor),

@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/database_providers.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
@@ -11,6 +10,8 @@ import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../theme/brand_tokens.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../activity/application/activity_providers.dart'
+    show openSpaceIdProvider;
 import '../../sms/presentation/read_again_card.dart' show countLabel;
 import '../../spaces/application/spaces_providers.dart';
 import '../application/mpesa_lines_providers.dart';
@@ -122,7 +123,7 @@ class _MpesaLinesSheetState extends ConsumerState<MpesaLinesSheet> {
       return _Sorted(lines: lines);
     }
     final spaces = ref.watch(spacesProvider).value ?? const [Space.personal];
-    final here = ref.watch(activeSpaceIdProvider);
+    final here = ref.watch(openSpaceIdProvider);
     final shown = lines.shown;
     final splitting = !lines.split;
     final destinations = lineDestinations(spaces);

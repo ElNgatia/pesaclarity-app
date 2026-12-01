@@ -1,14 +1,10 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/categories_repository.dart';
-import '../../../data/repositories/fuliza_tracking.dart';
-import '../../../data/repositories/transactions_repository.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/ledger/balance_check.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/adaptive/adaptive.dart';
@@ -17,6 +13,7 @@ import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/form_fields.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/balance_actions.dart';
 import '../application/balances_providers.dart';
 import 'balance_text.dart';
 
@@ -97,7 +94,7 @@ class _AddMissingSheetState extends ConsumerState<AddMissingSheet> {
 
   String get _currency => widget.balance.opening.currency;
 
-  bool get _fuliza => ref.read(fulizaTrackingProvider).value?.shown ?? false;
+  bool get _fuliza => ref.read(fulizaShownProvider);
 
   @override
   void initState() {
@@ -123,31 +120,21 @@ class _AddMissingSheetState extends ConsumerState<AddMissingSheet> {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
-    final key = _kind.categoryKey;
-    final categoryId = key == null
-        ? null
-        : (await ref.read(categoriesRepositoryProvider).byKey(key))?.id;
     final who = _who.text.trim();
     final fee = _kind == MissingKind.fees;
-    await ref
-        .read(transactionsRepositoryProvider)
-        .add(
-          TransactionsCompanion.insert(
-            accountId: widget.gap.accountId,
-            occurredAt: missingAt(widget.gap),
-            amountMinor: amount,
-            direction: _out
-                ? TransactionDirection.outflow
-                : TransactionDirection.inflow,
-            kind: Value(_kind.kind),
-            currency: Value(_currency),
-            source: TransactionSource.manual,
-            counterpartyName: Value(
-              who.isEmpty ? (fee ? BalanceText.missingFees : null) : who,
-            ),
-            categoryOverrideId: Value(categoryId),
-          ),
-        );
+    await addMissingEntry(
+      ref,
+      accountId: widget.gap.accountId,
+      at: missingAt(widget.gap),
+      amountMinor: amount,
+      out: _out,
+      kind: _kind.kind,
+      currency: _currency,
+      counterpartyName: who.isEmpty
+          ? (fee ? BalanceText.missingFees : null)
+          : who,
+      categoryKey: _kind.categoryKey,
+    );
     navigator.pop();
     messenger.showSnackBar(
       const SnackBar(content: Text(BalanceText.missingAdded)),
@@ -157,7 +144,7 @@ class _AddMissingSheetState extends ConsumerState<AddMissingSheet> {
   @override
   Widget build(BuildContext context) {
     // Rebuilt when the space starts or stops showing Fuliza.
-    ref.watch(fulizaTrackingProvider);
+    ref.watch(fulizaShownProvider);
     final theme = Theme.of(context);
     final today = CalendarDate.local(ref.watch(clockProvider)());
     final gap = widget.gap;

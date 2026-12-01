@@ -2,14 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/space_databases.dart';
-import '../../../data/repositories/institutions_repository.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/semantic_ids.dart';
 import '../../../shared/widgets/states.dart';
 import '../../spaces/application/spaces_providers.dart';
+import '../application/account_actions.dart';
 import '../application/my_accounts_providers.dart';
 import '../domain/institution.dart';
 
@@ -51,9 +50,11 @@ class InstitutionList extends ConsumerWidget {
                 context,
                 value
                     ? _switchOn(context, ref, institution)
-                    : ref
-                          .read(institutionsRepositoryProvider)
-                          .setSelected(institution.id, selected: false),
+                    : setInstitutionSelected(
+                        ref,
+                        institution.id,
+                        selected: false,
+                      ),
               ),
             ),
           ],
@@ -84,13 +85,9 @@ Future<void> _switchOn(
   WidgetRef ref,
   Institution institution,
 ) async {
-  final reader = await ref
-      .read(spaceDatabasesProvider)
-      .readerOf(institution.id);
+  final reader = await institutionReader(ref, institution.id);
   if (reader == null) {
-    await ref
-        .read(institutionsRepositoryProvider)
-        .setSelected(institution.id, selected: true);
+    await setInstitutionSelected(ref, institution.id, selected: true);
     return;
   }
   if (!context.mounted) return;
