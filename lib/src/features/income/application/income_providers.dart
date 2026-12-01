@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/time/clock.dart';
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/app_settings_repository.dart';
+import '../../../data/repositories/daily_amounts_repository.dart';
 import '../../../data/repositories/journal_repository.dart';
 import '../../../data/repositories/plan_repository.dart';
 import '../../../data/repositories/purpose_repository.dart';
@@ -275,7 +276,7 @@ final untilNextMoneyProvider = FutureProvider<UntilNextMoney?>((ref) async {
     historyFrom: CalendarDate.local(opened),
   );
 
-  return UntilNextMoney.calculate(
+  final result = UntilNextMoney.calculate(
     today: today,
     basis: basis,
     // Money in the rainy day fund stays in the accounts but is not for spending.
@@ -293,6 +294,12 @@ final untilNextMoneyProvider = FutureProvider<UntilNextMoney?>((ref) async {
         ? pin.dailyMinor
         : null,
   );
+  // Kept so a day can later be judged against its own amount; the last
+  // value of the day wins.
+  await ref
+      .read(dailyAmountsRepositoryProvider)
+      .record(today, result.dailyMinor);
+  return result;
 });
 
 /// Money in from people whose money has meant different things, waiting to

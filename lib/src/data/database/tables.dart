@@ -1575,3 +1575,17 @@ class ShareFiles extends Table {
   @override
   Set<Column> get primaryKey => {fileId};
 }
+
+/// Each day's daily amount, as Home worked it out: written the first time
+/// it is worked out on a day and kept up to date with the day's last value.
+/// Days within the daily amount are judged against it. There are no rows
+/// from before this table existed: nothing is estimated for those days.
+@DataClassName('DailyAmountRecord')
+class DailyAmounts extends Table {
+  /// The start of the day, one row per day.
+  DateTimeColumn get day => dateTime()();
+  IntColumn get dailyMinor => integer()();
+
+  @override
+  Set<Column> get primaryKey => {day};
+}
