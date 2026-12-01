@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/export/pdf_palette.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../data/repositories/invoices_repository.dart';
@@ -15,7 +16,6 @@ import '../../../domain/hours/hours.dart';
 import '../../../domain/tax/tax_pack.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_formats.dart';
-import '../../../theme/pdf_palette.dart';
 
 /// Everything an invoice's PDF shows.
 class InvoiceDoc {

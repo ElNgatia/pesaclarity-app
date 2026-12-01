@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/export/pdf_palette.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
@@ -12,7 +13,6 @@ import '../../../domain/books/business_report.dart'
 import '../../../domain/documents/document_settings.dart';
 import '../../../domain/people/people.dart';
 import '../../../domain/time/calendar.dart';
-import '../../../theme/pdf_palette.dart';
 import '../../documents/application/document_providers.dart';
 import '../../insights/application/report_sharer.dart';
 import '../../spaces/application/spaces_providers.dart';

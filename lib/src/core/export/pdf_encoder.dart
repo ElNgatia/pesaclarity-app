@@ -3,10 +3,10 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-import '../../theme/pdf_palette.dart';
 import '../money/money.dart';
 import '../money/money_format.dart';
 import 'export_table.dart';
+import 'pdf_palette.dart';
 
 /// Writes [workbook] as a landscape A4 PDF, each table under its own heading
 /// and starting on a new page. Long tables run on over as many pages as they
