@@ -16,6 +16,7 @@ class AppRoute extends GoRoute {
     required super.path,
     required GoRouterWidgetBuilder builder,
     super.routes,
+    super.redirect,
   }) : super(
          pageBuilder: (context, state) =>
              appPage(state, builder(context, state)),

@@ -419,6 +419,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                           ),
                           AppRoute(
                             path: 'join',
+                            redirect: (context, state) =>
+                                state.extra is String ? null : AppRoutes.spaces,
                             builder: (context, state) =>
                                 JoinSpaceScreen(invite: state.extra! as String),
                           ),

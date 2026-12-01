@@ -30,6 +30,7 @@ import '../../../domain/time/date_formats.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../home/application/safe_to_spend_provider.dart';
 import '../../income/application/income_providers.dart';
+import '../../security/application/app_lock_controller.dart';
 import '../../settings/application/week_start_provider.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../../tax/application/tax_providers.dart';
@@ -38,9 +39,12 @@ import '../data/reminder_sources.dart';
 import 'business_reminders.dart';
 
 /// Whether reminder notifications may show amounts. False keeps amounts off
-/// the lock screen.
-// TODO(hide-balances): derive from the "Hide balances on open" setting.
-final notificationAmountsVisibleProvider = Provider<bool>((ref) => true);
+/// the lock screen, and follows the "Hide balances on open" setting.
+final notificationAmountsVisibleProvider = Provider<bool>(
+  (ref) => !ref.watch(
+    appLockControllerProvider.select((s) => s.settings.hideBalancesOnOpen),
+  ),
+);
 
 /// The saved reminder settings. Every change reschedules the reminders.
 class RemindersController extends AsyncNotifier<ReminderSettings> {

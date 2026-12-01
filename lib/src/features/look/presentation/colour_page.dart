@@ -204,33 +204,36 @@ class _Preview extends StatelessWidget {
         key: const Key('colour-preview'),
         child: Padding(
           padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Preview', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 16),
-              ExcludeFocus(
-                child: SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 0, label: Text('Week')),
-                    ButtonSegment(value: 1, label: Text('Month')),
-                  ],
-                  selected: const {1},
-                  onSelectionChanged: (_) {},
+          // The preview only shows how the colours look, so it takes no taps.
+          child: IgnorePointer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Preview', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 16),
+                ExcludeFocus(
+                  child: SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('Week')),
+                      ButtonSegment(value: 1, label: Text('Month')),
+                    ],
+                    selected: const {1},
+                    onSelectionChanged: (_) {},
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  style: TextButton.styleFrom(foregroundColor: link),
-                  onPressed: () {},
-                  child: const Text('See all spending'),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    style: TextButton.styleFrom(foregroundColor: link),
+                    onPressed: () {},
+                    child: const Text('See all spending'),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              FilledButton(onPressed: () {}, child: const Text('Save goal')),
-            ],
+                const SizedBox(height: 8),
+                FilledButton(onPressed: () {}, child: const Text('Save goal')),
+              ],
+            ),
           ),
         ),
       ),
