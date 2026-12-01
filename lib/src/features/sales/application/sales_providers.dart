@@ -15,6 +15,7 @@ import '../../../data/repositories/tax_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/sales/sale_matching.dart';
+import '../../../domain/sales/sale_parts.dart';
 import '../../../domain/sales/sales_summary.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/spaces/space_categories.dart';
@@ -53,6 +54,10 @@ class SalesController {
   QuickRecordsRepository get _records =>
       _ref.read(quickRecordsRepositoryProvider);
   AppDatabase get _db => _ref.read(appDatabaseProvider);
+
+  /// The id of the stock category, made from its seed when the space has
+  /// none yet.
+  Future<int> stockCategoryId() => ensureCategory(_db, stockSeed);
 
   Future<int> _cashAccount() => _ref
       .read(accountsRepositoryProvider)

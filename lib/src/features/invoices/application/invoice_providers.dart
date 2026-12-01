@@ -14,6 +14,7 @@ import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/documents/invoice.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/hours/hours.dart';
+import '../../../domain/sales/sale_parts.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/calendar.dart';
 import '../../documents/application/document_providers.dart';

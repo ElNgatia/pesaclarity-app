@@ -6,7 +6,6 @@ import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
 import '../../../data/repositories/stock_repository.dart';
-import '../../../data/repositories/tabs_repository.dart';
 import '../../../domain/stock/measure.dart';
 import '../../../domain/stock/stock.dart';
 import '../../../routing/app_routes.dart';
@@ -490,7 +489,7 @@ class _TilesSellState extends ConsumerState<_TilesSell> {
     final String? name;
     if (tab != null) {
       await ref
-          .read(tabsRepositoryProvider)
+          .read(tabActionsProvider)
           .add(tab.id, lines, at: ref.read(clockProvider)());
       name = tab.name;
     } else {

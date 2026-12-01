@@ -24,6 +24,7 @@ import 'package:pesaclarity/src/domain/ledger/ledger_totals.dart';
 import 'package:pesaclarity/src/domain/ledger/row_origin.dart';
 import 'package:pesaclarity/src/domain/ledger/transaction_changes.dart';
 import 'package:pesaclarity/src/domain/plan/month_snapshot.dart';
+import 'package:pesaclarity/src/domain/sales/sale_parts.dart';
 import 'package:pesaclarity/src/domain/spaces/space_categories.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 
