@@ -295,10 +295,14 @@ final untilNextMoneyProvider = FutureProvider<UntilNextMoney?>((ref) async {
         : null,
   );
   // Kept so a day can later be judged against its own amount; the last
-  // value of the day wins.
-  await ref
-      .read(dailyAmountsRepositoryProvider)
-      .record(today, result.dailyMinor);
+  // value of the day wins. Someone on Home's monthly figure keeps that
+  // figure's daily amount instead (`monthlyDailyAmountProvider`).
+  final monthlyBudget = await plans.dayToDayBudgetMinor(today.yearMonth);
+  if (!monthlyPlanFits(sources, hasBudget: monthlyBudget > 0)) {
+    await ref
+        .read(dailyAmountsRepositoryProvider)
+        .record(today, result.dailyMinor);
+  }
   return result;
 });
 
