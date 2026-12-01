@@ -189,7 +189,9 @@ void main() {
     });
   });
 
-  testWidgets('Home shows what is safe to spend today', (tester) async {
+  testWidgets('Your month shows what is left, not safe to spend', (
+    tester,
+  ) async {
     final result = SafeToSpend(
       today: CalendarDate(2026, 10, 26),
       budgetMinor: 3000000,
@@ -218,14 +220,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('KES 600'), findsOneWidget);
-    expect(find.text('Safe to spend today · Weekday'), findsOneWidget);
-    expect(find.text('Weekend days get 1,000'), findsOneWidget);
-    expect(find.text("81% of this month's spending plan used"), findsOneWidget);
+    // Safe to spend today is Home's; Your month keeps what is left.
+    expect(find.text('Safe to spend today · Weekday'), findsNothing);
     expect(find.text('5,600'), findsOneWidget);
   });
 
-  testWidgets('before there is anything to count, Home says when it will', (
+  testWidgets('before there is anything to count, Your month says when', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -247,22 +247,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Safe to spend today'), findsOneWidget);
+    expect(find.text('Safe to spend today'), findsNothing);
+    expect(find.text('Soon'), findsNWidgets(2));
     expect(
-      find.text(
-        'Shows once your messages have been read and Plan has a '
-        'day-to-day budget.',
-      ),
+      find.text('Shows once Plan has a day-to-day budget'),
       findsOneWidget,
     );
-    expect(find.text('Soon'), findsNWidgets(2));
-    expect(find.text('Shows once Plan has a budget'), findsOneWidget);
+    // Not a dead end: a way to Plan.
+    expect(find.byKey(const Key('month-open-plan')), findsOneWidget);
     expect(find.text('Shows after two weeks of records'), findsOneWidget);
     expect(find.textContaining('—'), findsNothing);
     expect(find.textContaining('KES'), findsNothing);
   });
 
-  testWidgets('Home plans until the next money for a student', (tester) async {
+  testWidgets('Your month shows On hand for a student', (tester) async {
     final until = UntilNextMoney.calculate(
       today: CalendarDate(2026, 11, 14),
       basis: NextMoneyBasis.rhythm,
@@ -328,17 +326,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('until-next-money')), findsOneWidget);
-    // 5,000 less a 500 buffer and 1,500 of rent, over 10 days.
-    expect(find.text('KES 300'), findsOneWidget);
-    // The red card's caption: its parts on one line, between dots.
-    expect(
-      find.text(
-        'Until about Tue 24 Nov, when money usually comes · '
-        '5,000 on hand · 1,500 for bills',
-      ),
-      findsOneWidget,
-    );
+    // Safe to spend until the next money is Home's.
+    expect(find.byKey(const Key('until-next-money')), findsNothing);
     // On hand also has its own tile, beside the runway.
     expect(
       find.descendant(
@@ -350,22 +339,7 @@ void main() {
     // Not enough history for a pace yet.
     expect(find.text('Shows after two weeks of records'), findsOneWidget);
     expect(find.text('—'), findsNothing);
-    // Only the red card's figure carries the currency code.
-    expect(find.textContaining('KES'), findsOneWidget);
-
-    // The eye on the card hides every amount.
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const Key('until-next-money')),
-        matching: find.byKey(const Key('amounts-eye')),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('KES 300'), findsNothing);
-    expect(
-      find.textContaining('••••• on hand · ••••• for bills'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('KES'), findsNothing);
   });
 }
 

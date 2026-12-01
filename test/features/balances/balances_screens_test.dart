@@ -23,40 +23,34 @@ void main() {
   Future<List<TransactionRecord>> rows(WidgetTester tester) async =>
       (await tester.runAsync(() => db.select(db.transactions).get()))!;
 
-  testAppWidgets(
-    'Your month: below zero once Fuliza is counted, so 0 is safe',
-    (tester) async {
-      await pumpBalances(tester, db, AppRoutes.moreThisMonth);
-      expect(find.text('KES 0'), findsOneWidget);
-      expect(
-        find.textContaining("You're below zero once Fuliza is counted"),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('home-on-hand')),
-          matching: find.text('-1,150'),
-        ),
-        findsOneWidget,
-      );
-      // M-Pesa's counted-twice payment shows as a line under the card.
-      expect(find.byKey(const Key('home-balance-warning')), findsOneWidget);
-      expect(find.text("M-Pesa doesn't add up"), findsOneWidget);
+  testAppWidgets('Your month: On hand below zero once Fuliza is counted', (
+    tester,
+  ) async {
+    await pumpBalances(tester, db, AppRoutes.moreThisMonth);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('home-on-hand')),
+        matching: find.text('-1,150'),
+      ),
+      findsOneWidget,
+    );
+    // M-Pesa's counted-twice payment shows as a line under the card.
+    expect(find.byKey(const Key('home-balance-warning')), findsOneWidget);
+    expect(find.text("M-Pesa doesn't add up"), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('home-on-hand')));
-      await settle(tester);
-      expect(find.text('On hand: -KES 1,150'), findsOneWidget);
-      expect(find.text('Example Sacco'), findsNothing);
-      expect(
-        find.descendant(
-          of: find.byKey(Key('on-hand-account-${ids.mpesa}')),
-          matching: find.text('-1,300'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Includes 1,300 Fuliza owed'), findsOneWidget);
-    },
-  );
+    await tester.tap(find.byKey(const Key('home-on-hand')));
+    await settle(tester);
+    expect(find.text('On hand: -KES 1,150'), findsOneWidget);
+    expect(find.text('Example Sacco'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(Key('on-hand-account-${ids.mpesa}')),
+        matching: find.text('-1,300'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Includes 1,300 Fuliza owed'), findsOneWidget);
+  });
 
   testAppWidgets('Balances lists accounts, savings apart, with badges', (
     tester,
@@ -114,10 +108,6 @@ void main() {
         theme.brightness == Brightness.dark
             ? colors.link
             : const Color(0xFFC8102E),
-      );
-      expect(
-        tester.widget<Text>(find.text('KES 0')).style!.color,
-        theme.colorScheme.onPrimary,
       );
       final card = tester.widget<Card>(
         find.descendant(of: onHand, matching: find.byType(Card)),

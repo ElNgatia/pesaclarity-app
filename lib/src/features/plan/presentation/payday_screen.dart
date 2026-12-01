@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/plan/payday.dart';
+import '../../../routing/app_routes.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/hero_figure_card.dart';
 import '../../../shared/widgets/sections.dart';
@@ -23,12 +25,22 @@ class PaydayScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Payday')),
       body: switch (proposal) {
         AsyncData(value: final p?) => _Checklist(p),
-        AsyncData() => const Padding(
-          padding: EdgeInsets.symmetric(horizontal: Layout.gutter),
-          child: EmptyNote(
-            'Your payday checklist shows here when your salary lands, or '
-            'on the day Plan expects it.',
-          ),
+        AsyncData() => ListView(
+          padding: const EdgeInsets.symmetric(horizontal: Layout.gutter),
+          children: [
+            const EmptyNote(
+              'Your payday checklist shows here when your salary lands, or '
+              'on the day Plan expects it.',
+            ),
+            // Payday is the date of an income line in Plan.
+            Center(
+              child: OutlinedButton(
+                key: const Key('payday-set'),
+                onPressed: () => context.go(AppRoutes.plan),
+                child: const Text('Set payday'),
+              ),
+            ),
+          ],
         ),
         AsyncError() => ErrorView(
           'Your payday checklist could not load.',

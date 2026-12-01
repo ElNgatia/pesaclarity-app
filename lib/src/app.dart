@@ -10,6 +10,7 @@ import 'features/crash_reports/presentation/crash_reports_on_start.dart';
 import 'features/firefly/presentation/firefly_when_online.dart';
 import 'features/look/application/look_providers.dart';
 import 'features/look/presentation/field_style_theme.dart';
+import 'features/reminders/presentation/reminder_taps_on_start.dart';
 import 'features/security/presentation/lock_screen.dart';
 import 'features/sharing/presentation/group_sync_when_open.dart';
 import 'routing/app_router.dart';
@@ -51,7 +52,9 @@ class PesaClarityApp extends ConsumerWidget {
                       child: GroupSyncWhenOpen(
                         child: LearnWhenDue(
                           child: AskBeforeUpdateCheck(
-                            child: CrashReportsOnStart(child: child!),
+                            child: CrashReportsOnStart(
+                              child: ReminderTapsOnStart(child: child!),
+                            ),
                           ),
                         ),
                       ),

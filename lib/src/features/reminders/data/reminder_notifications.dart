@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +21,12 @@ abstract interface class ReminderNotifications {
   /// Shows [reminder] now, apart from the scheduled ones, such as a budget
   /// alert.
   Future<void> show(Reminder reminder);
+
+  /// The payload of each reminder tapped while the app runs.
+  Stream<String> get taps;
+
+  /// The payload of the reminder whose tap started the app, if one did.
+  Future<String?> launchPayload();
 }
 
 /// [ReminderNotifications] on flutter_local_notifications, with inexact
@@ -40,6 +48,7 @@ class LocalReminderNotifications implements ReminderNotifications {
 
   final FlutterLocalNotificationsPlugin _plugin;
   Future<bool>? _ready;
+  final _taps = StreamController<String>.broadcast();
 
   bool get _supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -49,6 +58,10 @@ class LocalReminderNotifications implements ReminderNotifications {
         settings: const InitializationSettings(
           android: AndroidInitializationSettings(_icon),
         ),
+        onDidReceiveNotificationResponse: (response) {
+          final payload = response.payload;
+          if (payload != null) _taps.add(payload);
+        },
       )
       .then((ok) => ok ?? false);
 
@@ -77,6 +90,7 @@ class LocalReminderNotifications implements ReminderNotifications {
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         title: reminder.title,
         body: reminder.body,
+        payload: reminder.payload,
       );
     }
   }
@@ -90,7 +104,24 @@ class LocalReminderNotifications implements ReminderNotifications {
       title: reminder.title,
       body: reminder.body,
       notificationDetails: _details,
+      payload: reminder.payload,
     );
+  }
+
+  @override
+  Stream<String> get taps {
+    // Registers the tap handler, even before anything is scheduled.
+    if (_supported) unawaited(_initialise());
+    return _taps.stream;
+  }
+
+  @override
+  Future<String?> launchPayload() async {
+    if (!_supported) return null;
+    await _initialise();
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (!(details?.didNotificationLaunchApp ?? false)) return null;
+    return details?.notificationResponse?.payload;
   }
 
   @override

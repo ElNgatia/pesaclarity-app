@@ -177,19 +177,12 @@ class _InsightsTimeSheetState extends ConsumerState<InsightsTimeSheet> {
 
     final presets = [
       for (final (kind, title) in const [
+        // A single month is the arrows' job on Insights.
         (InsightsTimeKind.thisWeek, 'This week'),
-        (InsightsTimeKind.thisMonth, 'This month'),
-        (InsightsTimeKind.lastMonth, 'Last month'),
         (InsightsTimeKind.last3Months, 'Last 3 months'),
         (InsightsTimeKind.thisYear, 'This year'),
       ])
-        (
-          InsightsTime.preset(kind),
-          title,
-          kind == InsightsTimeKind.lastMonth
-              ? timeNames(InsightsTime.preset(kind), today).current
-              : range(InsightsTime.preset(kind)),
-        ),
+        (InsightsTime.preset(kind), title, range(InsightsTime.preset(kind))),
     ];
     final custom = _time.kind == InsightsTimeKind.custom;
     return SheetBody(

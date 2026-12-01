@@ -236,7 +236,7 @@ class _Body extends ConsumerWidget {
                   TextButton(
                     key: const Key('balance-check-leakage'),
                     style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                    onPressed: () => context.go(AppRoutes.insights),
+                    onPressed: () => context.go(AppRoutes.insightsLeakage),
                     child: const Text(BalanceText.seeLeakage),
                   ),
                 ],
@@ -825,7 +825,7 @@ class WhereItWentLine extends ConsumerWidget {
               onPressed: () {
                 final router = GoRouter.of(context);
                 Navigator.pop(context);
-                router.go(AppRoutes.insights);
+                router.go(AppRoutes.insightsLeakage);
               },
               child: const Text(BalanceText.seeLeakage),
             ),

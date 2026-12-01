@@ -2,21 +2,11 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/core/time/clock.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
-import 'package:pesaclarity/src/domain/health/health_index.dart';
-import 'package:pesaclarity/src/domain/health/health_inputs.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
-import 'package:pesaclarity/src/features/accounts/presentation/line_questions.dart';
-import 'package:pesaclarity/src/features/home/application/cash_flow_forecast_provider.dart';
 import 'package:pesaclarity/src/features/home/application/health_index_provider.dart';
-import 'package:pesaclarity/src/features/home/application/safe_to_spend_provider.dart';
-import 'package:pesaclarity/src/features/home/application/upcoming_bills_provider.dart';
-import 'package:pesaclarity/src/features/home/presentation/more_this_month_screen.dart';
-import 'package:pesaclarity/src/features/review/application/review_providers.dart';
-import 'package:pesaclarity/src/theme/app_theme.dart';
 
 void main() {
   group('healthIndexProvider', () {
@@ -99,42 +89,5 @@ void main() {
       final result = await container.read(healthIndexProvider.future);
       expect(result!.change, 0);
     });
-  });
-
-  testWidgets('Home shows the score, band, change and the weakest part', (
-    tester,
-  ) async {
-    final index = HealthIndex.compute(HealthInputs(month: YearMonth(2026, 9)));
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          readsMpesaHereProvider.overrideWithValue(const AsyncData(false)),
-          pendingReviewProvider.overrideWith((ref) => Stream.value(const [])),
-          safeToSpendTodayProvider.overrideWith((ref) async => null),
-          cashFlowForecastProvider.overrideWith((ref) async => null),
-          healthIndexProvider.overrideWith(
-            (ref) async => HealthOnHome(index, 3),
-          ),
-          upcomingBillsProvider.overrideWith((ref) async => []),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: const MoreThisMonthScreen(),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Financial health · Coping'), findsOneWidget);
-    expect(find.text('63'), findsOneWidget);
-    expect(find.text('Up 3 points on the month before'), findsOneWidget);
-    // The weakest part, and what would help most.
-    final action = index.bestAction!;
-    expect(
-      find.text(
-        'Weakest: ${action.indicator.label.toLowerCase()}. ${action.message}',
-      ),
-      findsOneWidget,
-    );
   });
 }

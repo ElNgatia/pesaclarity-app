@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,7 +44,10 @@ String _amountOr(bool hidden, int minor) =>
 
 /// Insights tab: what should I change?
 class InsightsScreen extends ConsumerStatefulWidget {
-  const InsightsScreen({super.key});
+  const InsightsScreen({this.show, super.key});
+
+  /// The card to scroll to once the figures are in: `leakage` or `health`.
+  final String? show;
 
   @override
   ConsumerState<InsightsScreen> createState() => _InsightsScreenState();
@@ -49,6 +55,64 @@ class InsightsScreen extends ConsumerStatefulWidget {
 
 class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   var _sharing = false;
+  final _scroll = ScrollController();
+  final _leakageKey = GlobalKey();
+  final _healthKey = GlobalKey();
+
+  /// The [InsightsScreen.show] still to scroll to.
+  String? _toShow;
+
+  @override
+  void initState() {
+    super.initState();
+    _toShow = widget.show;
+  }
+
+  @override
+  void didUpdateWidget(InsightsScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.show != old.show) _toShow = widget.show;
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls to the card asked for. The list builds lazily, so it steps
+  /// down a screen at a time until the card is built.
+  Future<void> _reveal() async {
+    final key = switch (_toShow) {
+      'leakage' => _leakageKey,
+      'health' => _healthKey,
+      _ => null,
+    };
+    _toShow = null;
+    if (key == null) return;
+    for (var step = 0; step < 20 && mounted; step++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final card = key.currentContext;
+      if (card != null && card.mounted) {
+        await Scrollable.ensureVisible(
+          card,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+        return;
+      }
+      if (!_scroll.hasClients) continue;
+      final position = _scroll.position;
+      if (position.pixels >= position.maxScrollExtent) return;
+      _scroll.jumpTo(
+        math.min(
+          position.pixels + position.viewportDimension,
+          position.maxScrollExtent,
+        ),
+      );
+    }
+  }
 
   Future<void> _shareReport() async {
     setState(() => _sharing = true);
@@ -90,6 +154,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
+          controller: _scroll,
           padding: const EdgeInsets.fromLTRB(
             Layout.gutter,
             16,
@@ -144,19 +209,20 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   }
 
   List<Widget> _insights(InsightsSummary summary) {
+    if (_toShow != null && summary.hasData) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_reveal()));
+    }
     // With no data and the filter as it opens, the setup card leads; once
     // the time has been stepped, the arrows stay so it can step back.
     final stepped = ref.watch(insightsFilterProvider) != const InsightsFilter();
     return [
-      // Until next money, runway, the month-end forecast and financial
-      // health: Home's old cards, now here.
+      // On hand, runway and the month-end forecast: Home's old cards, now
+      // here.
       Card(
         child: ListTile(
           key: const Key('insights-this-month'),
           title: const Text('Your month'),
-          subtitle: const Text(
-            'Until next money, runway, month-end forecast, financial health',
-          ),
+          subtitle: const Text('On hand, runway, month-end forecast'),
           trailing: Icon(
             Icons.chevron_right,
             color: PesaColors.of(context).textMuted,
@@ -183,8 +249,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
         SpendingChartsSection(trend: summary.trend),
         const MonthLookBackLists(),
         const SizedBox(height: Layout.cardGap),
-        _LeakageCard(summary),
-        const SectionTitle('Financial Health Index'),
+        KeyedSubtree(key: _leakageKey, child: _LeakageCard(summary)),
+        SectionTitle('Financial Health Index', key: _healthKey),
         const _HealthCard(),
       ],
       const TagTotalsSection(),

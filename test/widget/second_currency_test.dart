@@ -66,11 +66,10 @@ void main() {
       await tapText(tester, 'Go to Home');
       await openYourMonth(tester);
 
-      // In Insights › Your month: safe to spend and On hand, each with its
-      // dollars under it.
+      // In Insights › Your month: On hand with its dollars under it (safe
+      // to spend is Home's).
       final dollars = find.textContaining(RegExp(r'^≈ USD \d+\.\d\d$'));
-      expect(find.byKey(const Key('hero-second-figure')), findsOneWidget);
-      expect(dollars, findsNWidgets(2));
+      expect(dollars, findsOneWidget);
       // KES 3,685 on hand is USD 28.52 at 129.2.
       expect(find.text('≈ USD 28.52'), findsOneWidget);
       await backToHome(tester);

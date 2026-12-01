@@ -27,17 +27,13 @@ import 'pay_sheet.dart';
 /// Sell: tiles of what the business sells, or a number pad for the amount
 /// when it has no items yet; then Pay.
 class SellScreen extends ConsumerWidget {
-  const SellScreen({this.billed = false, this.tab, super.key});
-
-  /// Work done for a client to pay later: Billed, with credit to start.
-  final bool billed;
+  const SellScreen({this.tab, super.key});
 
   /// The open tab a round goes on, instead of paying now.
   final ({int id, String name})? tab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (billed) return const AmountPadScreen(billed: true);
     final items = ref.watch(itemsProvider);
     final measures = ref.watch(measuresProvider).value ?? const {};
     final held = ref.watch(heldOnTabsProvider).value ?? const {};
@@ -91,14 +87,8 @@ typedef TypedAmount = ({int amountMinor, String? note});
 /// A number pad for the amount of a sale. With [pick], it returns the
 /// amount for a Sell line instead of going on to Pay.
 class AmountPadScreen extends StatefulWidget {
-  const AmountPadScreen({
-    this.billed = false,
-    this.pick = false,
-    this.title,
-    super.key,
-  });
+  const AmountPadScreen({this.pick = false, this.title, super.key});
 
-  final bool billed;
   final bool pick;
 
   /// What it is, such as an item whose price varies.
@@ -123,8 +113,7 @@ class _AmountPadScreenState extends State<AmountPadScreen> {
 
   int get _minor => _digits.isEmpty ? 0 : int.parse(_digits) * 100;
 
-  String get _what =>
-      widget.title ?? (widget.billed ? 'Work done' : 'Other sale');
+  String get _what => widget.title ?? 'Other sale';
 
   void _press(String key) => setState(() {
     if (key == '⌫') {
@@ -150,7 +139,6 @@ class _AmountPadScreenState extends State<AmountPadScreen> {
       context,
       totalMinor: _minor,
       note: note.isEmpty ? null : note,
-      initialWay: widget.billed ? PayWay.credit : PayWay.cash,
     );
     if (saved == true && mounted) Navigator.of(context).pop();
   }
@@ -162,13 +150,7 @@ class _AmountPadScreenState extends State<AmountPadScreen> {
     final amount = formatMoney(Money(_minor));
 
     return Scaffold(
-      appBar: SellAppBar(
-        widget.pick
-            ? _what
-            : widget.billed
-            ? 'Billed'
-            : 'Sell',
-      ),
+      appBar: SellAppBar(widget.pick ? _what : 'Sell'),
       body: SafeArea(
         bottom: false,
         child: ListView(

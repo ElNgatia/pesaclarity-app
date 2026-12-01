@@ -127,6 +127,10 @@ abstract final class AppRoutes {
   static const lending = '/goals/lending';
   static const insights = '/insights';
 
+  /// Insights scrolled to its leakage card, and to its health index.
+  static const insightsLeakage = '/insights?show=leakage';
+  static const insightsHealth = '/insights?show=health';
+
   /// A business's profit and loss, cash book, customers and suppliers.
   static const fullRecords = '/insights/records';
 
@@ -213,7 +217,4 @@ abstract final class AppRoutes {
   static const askConversations = '/ask/conversations';
   static String askConversation(int id) => '/ask/conversations/$id';
   static const askSettings = '/ask/settings';
-
-  /// A services business: work done, billed to pay later.
-  static const billed = '/people/invoices/new';
 }

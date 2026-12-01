@@ -269,7 +269,7 @@ class _QuickButtons extends StatelessWidget {
             _QuickButton(
               'Billed',
               'Make an invoice',
-              () => context.push(AppRoutes.billed),
+              () => context.push(AppRoutes.newInvoice()),
             ),
           ]
         : [

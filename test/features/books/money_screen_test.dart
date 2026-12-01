@@ -235,7 +235,7 @@ void main() {
   test('the full Activity list shows as Money in a business', () {
     expect(selectedTabOf(businessTabs, ShellBranch.money), 1);
     expect(selectedTabOf(businessTabs, ShellBranch.activity), 1);
-    expect(selectedTabOf(businessTabs, ShellBranch.plan), -1);
+    expect(selectedTabOf(businessTabs, ShellBranch.plan), 0);
     expect(selectedTabOf(personalTabs, ShellBranch.activity), 1);
     expect(selectedTabOf(personalTabs, ShellBranch.money), -1);
     // Lent and borrowed sits under Goals; a business finds it in People.

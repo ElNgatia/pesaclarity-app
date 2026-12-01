@@ -143,7 +143,11 @@ class _AskScreenState extends ConsumerState<AskScreen> {
       AskLink.insights || AskLink.businessInsights => AppRoutes.insights,
       AskLink.debts => AppRoutes.debts,
       AskLink.goals => AppRoutes.goals,
-      AskLink.bills => AppRoutes.plan,
+      // Plan is not among a business's tabs.
+      AskLink.bills =>
+        ref.read(activeSpaceProvider).kind == SpaceKind.business
+            ? null
+            : AppRoutes.plan,
       AskLink.stock => AppRoutes.stock,
       null => null,
     };

@@ -170,8 +170,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       AppRoute(
         path: AppRoutes.sell,
-        builder: (context, state) =>
-            SellScreen(billed: state.uri.queryParameters['for'] == 'billed'),
+        builder: (context, state) => const SellScreen(),
       ),
       AppRoute(
         path: AppRoutes.onboarding,
@@ -547,7 +546,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               AppRoute(
                 path: AppRoutes.insights,
-                builder: (context, state) => const InsightsTab(),
+                builder: (context, state) =>
+                    InsightsTab(show: state.uri.queryParameters['show']),
                 routes: [
                   AppRoute(
                     path: 'month',

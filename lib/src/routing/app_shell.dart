@@ -141,13 +141,16 @@ List<PillDestination> tabsFor(SpaceKind kind, {bool services = false}) =>
 
 /// Which of [tabs] to show as current while [branch] is open: its own tab,
 /// or the tab it opens from (a business's full Activity list opens from
-/// Money, and Lent and borrowed from People). -1 when none fits.
+/// Money, Lent and borrowed from People, and Plan falls back to Home). -1
+/// when none fits.
 int selectedTabOf(List<PillDestination> tabs, ShellBranch branch) {
   final own = tabs.indexWhere((t) => t.branch == branch);
   if (own >= 0) return own;
   final parent = switch (branch) {
     ShellBranch.activity => ShellBranch.money,
     ShellBranch.goals => ShellBranch.people,
+    // A tab set without Plan shows Home rather than no tab.
+    ShellBranch.plan => ShellBranch.home,
     _ => null,
   };
   return tabs.indexWhere((t) => t.branch == parent);

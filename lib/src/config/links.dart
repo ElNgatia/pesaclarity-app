@@ -17,3 +17,9 @@ const downloadPageUrl = String.fromEnvironment(
   'PESACLARITY_DOWNLOAD_URL',
   defaultValue: 'https://pesaclarity.github.io/install/#download',
 );
+
+/// The project's website, where giving is when the build has no giving page.
+const websiteUrl = String.fromEnvironment(
+  'PESACLARITY_WEBSITE_URL',
+  defaultValue: 'https://pesaclarity.github.io/',
+);
