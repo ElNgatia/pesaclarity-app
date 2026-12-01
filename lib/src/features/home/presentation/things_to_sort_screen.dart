@@ -72,7 +72,6 @@ class ThingsToSortScreen extends ConsumerWidget {
             const LineQuestionRows(),
             if (later) const SectionLabel('When you have time'),
             const SundayCheckInCard(),
-            const NoSpendCard(),
             const ReadAgainHomeCard(),
             const AboutYouHomeCard(),
             SupportHomeCard(moneyTight: ref.watch(homeMoneyTightProvider)),

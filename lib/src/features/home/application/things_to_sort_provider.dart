@@ -119,14 +119,6 @@ final thingsToSortProvider = Provider<List<SortThing>>((ref) {
       isCheckInDay(week.end, ref.watch(weekStartsOnProvider))) {
     things.add(const SortThing(later, 'weekly check-in'));
   }
-  final noSpend = ref.watch(noSpendDaysProvider).value;
-  if (personal &&
-      habits != null &&
-      habits.noSpendOnHome &&
-      noSpend != null &&
-      noSpend.weekCount > 0) {
-    things.add(const SortThing(later, 'no-spend days'));
-  }
   if (ref.watch(readAgainNoticeProvider).value != null) {
     things.add(const SortThing(later, 'read again'));
   }

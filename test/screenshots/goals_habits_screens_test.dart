@@ -1,4 +1,4 @@
-// Keeping a goal aside, no-spend days and the Sunday check-in, for the
+// Keeping a goal aside, days within the daily amount and the Sunday check-in, for the
 // accessibility check (tool/accessibility.sh): each sheet and card at every
 // text size, in light and dark. Not marketing screenshots, so
 // tool/screenshots.sh skips them. Every name and amount is made up.
@@ -15,6 +15,7 @@ import 'package:pesaclarity/src/domain/goals/goals_aside.dart';
 import 'package:pesaclarity/src/domain/goals/savings_goal.dart';
 import 'package:pesaclarity/src/domain/habits/no_spend_days.dart';
 import 'package:pesaclarity/src/domain/habits/week_check_in.dart';
+import 'package:pesaclarity/src/domain/habits/within_daily_amount.dart';
 import 'package:pesaclarity/src/domain/ledger/on_hand.dart';
 import 'package:pesaclarity/src/domain/spaces/space.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
@@ -28,6 +29,7 @@ import 'package:pesaclarity/src/features/habits/application/habits_providers.dar
 import 'package:pesaclarity/src/features/habits/presentation/habits_home_cards.dart';
 import 'package:pesaclarity/src/features/habits/presentation/habits_settings_card.dart';
 import 'package:pesaclarity/src/features/habits/presentation/habits_sheets.dart';
+import 'package:pesaclarity/src/features/habits/presentation/within_daily_amount_widgets.dart';
 import 'package:pesaclarity/src/features/home/application/goal_dips_provider.dart';
 import 'package:pesaclarity/src/features/home/presentation/goal_dip_cards.dart';
 import 'package:pesaclarity/src/features/insights/application/insights_providers.dart';
@@ -74,7 +76,15 @@ WeekCheckIn _checkIn() => WeekCheckIn(
   usualMinor: kes(1500),
 );
 
+WithinDailyAmount _within() => WithinDailyAmount.of(
+  today: _today,
+  from: CalendarDate(2026, 11, 1),
+  spent: {CalendarDate(2026, 11, 17): kes(1480)},
+  amounts: {for (var d = 1; d <= 30; d++) CalendarDate(2026, 11, d): kes(1250)},
+);
+
 List<Override> _data() => [
+  withinDailyAmountProvider.overrideWith((ref) async => _within()),
   noSpendDaysProvider.overrideWith((ref) async => _week()),
   weekCheckInProvider.overrideWith((ref) async => _checkIn()),
   categoryNamesProvider.overrideWith(
@@ -189,10 +199,10 @@ void main() {
   _shot(
     'home-goals-habits-cards',
     body: const Column(
-      children: [GoalDipCards(), SundayCheckInCard(), NoSpendCard()],
+      children: [GoalDipCards(), SundayCheckInCard(), WithinDailyAmountCard()],
     ),
   );
-  _shot('no-spend-week', open: (c) => showNoSpendWeekSheet(c, _week()));
+  _shot('within-daily-amount', open: showWithinDailyAmountSheet);
   _shot('week-check-in', open: (c) => showWeekCheckInSheet(c, _checkIn()));
   _shot('profile-habits', body: const HabitsSettingsCard());
 }

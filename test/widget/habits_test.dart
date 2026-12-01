@@ -7,10 +7,12 @@ import 'package:pesaclarity/src/data/repositories/app_settings_repository.dart';
 import 'package:pesaclarity/src/domain/habits/habit_settings.dart';
 import 'package:pesaclarity/src/domain/habits/no_spend_days.dart';
 import 'package:pesaclarity/src/domain/habits/week_check_in.dart';
+import 'package:pesaclarity/src/domain/habits/within_daily_amount.dart';
 import 'package:pesaclarity/src/domain/reminders/reminder_schedule.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/habits/application/habits_providers.dart';
 import 'package:pesaclarity/src/features/habits/presentation/habits_home_cards.dart';
+import 'package:pesaclarity/src/features/habits/presentation/within_daily_amount_widgets.dart';
 import 'package:pesaclarity/src/features/insights/application/insights_providers.dart';
 import 'package:pesaclarity/src/theme/app_theme.dart';
 
@@ -22,6 +24,15 @@ import '../helpers/test_app.dart';
 final _sunday = CalendarDate(2026, 11, 22);
 
 /// Mon 1,240; Tue none; Wed 380; Thu 2,100; Fri a KPLC bill; Sat none.
+/// Every day of November has KES 1,000; Tuesday 17 November went over
+/// with KES 1,480, so the run now is Wednesday to Saturday.
+WithinDailyAmount _within(CalendarDate today) => WithinDailyAmount.of(
+  today: today,
+  from: CalendarDate(2026, 11, 1),
+  spent: {CalendarDate(2026, 11, 17): kes(1480), CalendarDate(2026, 11, 18): 0},
+  amounts: {for (var d = 1; d <= 30; d++) CalendarDate(2026, 11, d): kes(1000)},
+);
+
 NoSpendDays _week(CalendarDate today) => NoSpendDays.of(
   [
     entry(at: eat(2026, 11, 16), amount: kes(1240)),
@@ -51,12 +62,16 @@ Future<void> _pumpCards(
   required AppDatabase db,
   required NoSpendDays days,
   WeekCheckIn? week,
+  WithinDailyAmount? within,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         noSpendDaysProvider.overrideWith((ref) async => days),
+        withinDailyAmountProvider.overrideWith(
+          (ref) async => within ?? _within(_sunday),
+        ),
         weekCheckInProvider.overrideWith((ref) async => week),
         categoryNamesProvider.overrideWith(
           (ref) => Stream.value(const {1: 'Eating out', 2: 'Transport'}),
@@ -66,7 +81,9 @@ Future<void> _pumpCards(
         theme: AppTheme.light,
         home: const Scaffold(
           body: SingleChildScrollView(
-            child: Column(children: [SundayCheckInCard(), NoSpendCard()]),
+            child: Column(
+              children: [SundayCheckInCard(), WithinDailyAmountCard()],
+            ),
           ),
         ),
       ),
@@ -76,32 +93,99 @@ Future<void> _pumpCards(
 }
 
 void main() {
-  testAppWidgets('the no-spend card opens the week', (tester) async {
+  testAppWidgets('the daily amount card opens the run, week and month', (
+    tester,
+  ) async {
     final db = openTestDatabase();
     await _pumpCards(tester, db: db, days: _week(_sunday));
-    expect(find.text('3 no-spend days this week'), findsOneWidget);
+    expect(find.text('4 days within your daily amount'), findsOneWidget);
+    expect(find.text('20 of 21 this month'), findsOneWidget);
     expect(
-      find.text('Streak: 2 days · bills, moves and savings do not count'),
+      _said('4-day streak within your daily amount. 20 of 21 this month.'),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const Key('home-no-spend')));
+    await tester.tap(find.byKey(const Key('home-within')));
     await tester.pumpAndSettle();
-    expect(find.text('None'), findsNWidgets(3));
-    expect(find.text('1,240'), findsOneWidget);
-    expect(find.text('Today'), findsOneWidget);
-    expect(find.text('Streak now'), findsOneWidget);
-    expect(find.text('No-spend days in Nov'), findsOneWidget);
-    expect(
-      find.text('Friday had a bill. It does not break a no-spend day.'),
-      findsOneWidget,
-    );
+    expect(_said('4-day streak within your daily amount'), findsOneWidget);
+    // Tuesday shows what was spent; today has its ring and is not judged.
+    expect(_said('Tue: spent 1,480'), findsOneWidget);
+    expect(_said('Sun: today'), findsOneWidget);
+    expect(_said('Wed: within'), findsNWidgets(2));
+    expect(find.text('None'), findsNothing);
+    expect(find.text('20 of 21'), findsOneWidget);
+    expect(find.text('16 days'), findsOneWidget);
+    expect(find.text('No-spend days this month'), findsOneWidget);
+    // No milestone yet, and the run has not ended.
+    expect(find.byKey(const Key('within-milestone')), findsNothing);
+    expect(find.byKey(const Key('within-run-ended')), findsNothing);
   });
 
-  testAppWidgets('no card until the week has a no-spend day', (tester) async {
+  testAppWidgets('a run of 0 is faded and says today can start one', (
+    tester,
+  ) async {
     final db = openTestDatabase();
-    // Monday: nothing is counted yet.
-    await _pumpCards(tester, db: db, days: _week(CalendarDate(2026, 11, 16)));
-    expect(find.byKey(const Key('home-no-spend')), findsNothing);
+    final within = WithinDailyAmount.of(
+      today: _sunday,
+      from: CalendarDate(2026, 11, 1),
+      spent: {CalendarDate(2026, 11, 21): kes(1480)},
+      amounts: {
+        for (var d = 1; d <= 30; d++) CalendarDate(2026, 11, d): kes(1000),
+      },
+    );
+    await _pumpCards(tester, db: db, days: _week(_sunday), within: within);
+    expect(find.text('0 days within your daily amount'), findsOneWidget);
+    expect(
+      find.text('20 of 21 this month · today can start a run'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('home-within')));
+    await tester.pumpAndSettle();
+    expect(find.text('Your 20-day run ended on Saturday'), findsOneWidget);
+    expect(
+      find.text('Some days cost more. Longest this month: 20 days.'),
+      findsOneWidget,
+    );
+    // The 7-day milestone was never reached by the run now.
+    expect(find.byKey(const Key('within-milestone')), findsNothing);
+  });
+
+  testAppWidgets('a milestone shows once', (tester) async {
+    final db = openTestDatabase();
+    final within = WithinDailyAmount.of(
+      today: _sunday,
+      from: CalendarDate(2026, 11, 1),
+      spent: const {},
+      amounts: {
+        for (var d = 10; d <= 30; d++) CalendarDate(2026, 11, d): kes(1000),
+      },
+    );
+    await _pumpCards(tester, db: db, days: _week(_sunday), within: within);
+    await tester.tap(find.byKey(const Key('home-within')));
+    await tester.pumpAndSettle();
+    expect(find.text('7 days within your daily amount'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-within')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('within-milestone')), findsNothing);
+  });
+
+  testAppWidgets('no card before a day has a kept amount', (tester) async {
+    final db = openTestDatabase();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          withinDailyAmountProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(body: WithinDailyAmountCard()),
+        ),
+      ),
+    );
+    await settleFrames(tester);
+    expect(find.byKey(const Key('home-within')), findsNothing);
   });
 
   testAppWidgets('the weekly check-in shows three lines', (tester) async {
@@ -143,7 +227,7 @@ void main() {
       ),
     );
     await _pumpCards(tester, db: db, days: _week(_sunday), week: _week3);
-    expect(find.byKey(const Key('home-no-spend')), findsNothing);
+    expect(find.byKey(const Key('home-within')), findsNothing);
     expect(find.byKey(const Key('home-check-in')), findsNothing);
   });
 
@@ -167,7 +251,7 @@ void main() {
     );
 
     await scrollTo(tester, find.text('HABITS'));
-    expect(find.text('No-spend days on Home'), findsOneWidget);
+    expect(find.text('Days within your daily amount on Home'), findsOneWidget);
     expect(find.text('Sunday at 18:00'), findsOneWidget);
     await tapText(tester, 'Weekly check-in');
     await settleFrames(tester);
@@ -187,3 +271,8 @@ void main() {
     expect(saved, containsPair('noSpendOnHome', true));
   });
 }
+
+/// A [Semantics] widget saying [label], whether or not it is on screen.
+Finder _said(String label) => find.byWidgetPredicate(
+  (w) => w is Semantics && w.properties.label == label,
+);

@@ -32,28 +32,6 @@ class SundayCheckInCard extends ConsumerWidget {
   }
 }
 
-/// "3 no-spend days this week" with the streak, once the week has a
-/// no-spend day. Hidden when turned off in Profile › Habits.
-class NoSpendCard extends ConsumerWidget {
-  const NoSpendCard({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(habitSettingsProvider).value;
-    final days = ref.watch(noSpendDaysProvider).value;
-    if (settings == null || !settings.noSpendOnHome || days == null) {
-      return const SizedBox.shrink();
-    }
-    if (days.weekCount == 0) return const SizedBox.shrink();
-    return _HabitCard(
-      key: const Key('home-no-spend'),
-      title: HabitsText.weekCount(days.weekCount),
-      subtitle: HabitsText.streakLine(days.streak),
-      onTap: () => showNoSpendWeekSheet(context, days),
-    );
-  }
-}
-
 /// A plain card with a title, a line under it and a chevron.
 class _HabitCard extends StatelessWidget {
   const _HabitCard({
