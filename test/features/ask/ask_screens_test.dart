@@ -342,6 +342,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const Key('ask-about')), 200);
+    // Clear of the bottom edge: the month's look-back sits above it.
+    await Scrollable.ensureVisible(
+      tester.element(find.byKey(const Key('ask-about'))),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Ask about food this month'), findsOneWidget);
     await tester.tap(find.byKey(const Key('ask-about')));
     for (var i = 0; i < 4; i++) {

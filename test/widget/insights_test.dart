@@ -197,6 +197,11 @@ void main() {
     WidgetTester tester, {
     bool realHealth = false,
   }) async {
+    // Tall enough that every card is built and its figures read before
+    // the test scrolls: the look-back sits above them.
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -252,7 +257,8 @@ void main() {
     await tester.runAsync(() => _seed(db));
     await pumpInsights(tester);
 
-    // October to the 26th against 1-26 September.
+    // October to the 26th against 1-26 September, under the look-back.
+    await tester.scrollUntilVisible(find.text('What changed'), 200);
     expect(find.text('What changed'), findsOneWidget);
     expect(find.text('Uncategorised up 31,000 on last month'), findsOneWidget);
     expect(find.text('37,000 so far this month'), findsOneWidget);
@@ -494,6 +500,35 @@ void main() {
       find.text('Activity type=spending&from=2026-09-01&to=2026-09-30'),
       findsOneWidget,
     );
+  });
+
+  testAppWidgets('the arrows step a month and the look-back follows', (
+    tester,
+  ) async {
+    await tester.runAsync(() => _seed(db));
+    await pumpInsights(tester);
+    // This month is October 2026: no later month to step to.
+    String shown() =>
+        tester.widget<Text>(find.byKey(const Key('look-back-month'))).data!;
+    expect(shown(), 'October 2026');
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const Key('look-back-next')))
+          .onPressed,
+      isNull,
+    );
+    expect(find.byKey(const Key('look-back-spent')), findsOneWidget);
+    expect(find.text('Spent against September'), findsOneWidget);
+    expect(find.text('Average a day'), findsOneWidget);
+    expect(find.text('Biggest payments'), findsOneWidget);
+    // No row of month pills: the arrows do it.
+    expect(find.byType(ChoiceChip), findsNothing);
+
+    await tester.tap(find.byKey(const Key('look-back-previous')));
+    await settleFrames(tester);
+    expect(shown(), 'September 2026');
+    expect(find.text('Sep 2026'), findsOneWidget);
+    expect(find.text('Spent against August'), findsOneWidget);
   });
 
   testAppWidgets('money in shows income by category', (tester) async {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/time/clock.dart';
 import '../../../domain/health/health_index.dart';
 import '../../../domain/insights/findings.dart';
+import '../../../domain/insights/insights_filter.dart';
 import '../../../domain/insights/insights_summary.dart';
 import '../../../domain/insights/leakage.dart';
 import '../../../domain/insights/spending_charts.dart';
@@ -28,6 +29,7 @@ import '../application/report_sharer.dart';
 import '../application/tag_totals_provider.dart';
 import 'health_pillar_sheet.dart';
 import 'insights_filters.dart';
+import 'month_look_back.dart';
 import 'spending_charts_card.dart';
 import 'tag_totals_card.dart';
 
@@ -141,41 +143,53 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     );
   }
 
-  List<Widget> _insights(InsightsSummary summary) => [
-    const InsightsFilterBar(),
-    const SizedBox(height: Layout.cardGap),
-    // Until next money, runway, the month-end forecast and financial
-    // health: Home's old cards, now here.
-    Card(
-      child: ListTile(
-        key: const Key('insights-this-month'),
-        title: const Text('Your month'),
-        subtitle: const Text(
-          'Until next money, runway, month-end forecast, financial health',
+  List<Widget> _insights(InsightsSummary summary) {
+    // With no data and the filter as it opens, the setup card leads; once
+    // the time has been stepped, the arrows stay so it can step back.
+    final stepped = ref.watch(insightsFilterProvider) != const InsightsFilter();
+    return [
+      // Until next money, runway, the month-end forecast and financial
+      // health: Home's old cards, now here.
+      Card(
+        child: ListTile(
+          key: const Key('insights-this-month'),
+          title: const Text('Your month'),
+          subtitle: const Text(
+            'Until next money, runway, month-end forecast, financial health',
+          ),
+          trailing: Icon(
+            Icons.chevron_right,
+            color: PesaColors.of(context).textMuted,
+          ),
+          onTap: () => context.push(AppRoutes.moreThisMonth),
         ),
-        trailing: Icon(
-          Icons.chevron_right,
-          color: PesaColors.of(context).textMuted,
-        ),
-        onTap: () => context.push(AppRoutes.moreThisMonth),
       ),
-    ),
-    const SizedBox(height: Layout.cardGap),
-    if (!summary.hasData)
-      const _EmptyCard()
-    else ...[
-      const _FindingsSection(),
-      SectionTitle(
-        ref.watch(insightsFilterProvider).moneyIn ? 'Money in' : 'Spending',
-      ),
-      SpendingChartsSection(trend: summary.trend),
       const SizedBox(height: Layout.cardGap),
-      _LeakageCard(summary),
-      const SectionTitle('Financial Health Index'),
-      const _HealthCard(),
-    ],
-    const TagTotalsSection(),
-  ];
+      const InsightsFilterBar(),
+      if (summary.hasData || stepped) ...[
+        const SizedBox(height: 4),
+        const MonthArrows(),
+        const SizedBox(height: 8),
+      ] else
+        const SizedBox(height: Layout.cardGap),
+      if (!summary.hasData)
+        const _EmptyCard()
+      else ...[
+        const MonthLookBackSection(),
+        const _FindingsSection(),
+        SectionTitle(
+          ref.watch(insightsFilterProvider).moneyIn ? 'Money in' : 'Spending',
+        ),
+        SpendingChartsSection(trend: summary.trend),
+        const MonthLookBackLists(),
+        const SizedBox(height: Layout.cardGap),
+        _LeakageCard(summary),
+        const SectionTitle('Financial Health Index'),
+        const _HealthCard(),
+      ],
+      const TagTotalsSection(),
+    ];
+  }
 }
 
 /// This month's changes against the same days of last month; each opens

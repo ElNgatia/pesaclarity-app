@@ -13,6 +13,7 @@ import '../../../domain/insights/findings.dart';
 import '../../../domain/insights/first_insight.dart';
 import '../../../domain/insights/insights_filter.dart';
 import '../../../domain/insights/insights_summary.dart';
+import '../../../domain/insights/month_look_back.dart';
 import '../../../domain/insights/spending_charts.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/time/calendar.dart';
@@ -240,3 +241,25 @@ final insightsAccountsProvider = StreamProvider<List<({int id, String name})>>(
         ],
       ),
 );
+
+/// The month looked back on, when the filter shows one calendar month;
+/// null for any other time. Follows the accounts and money out or in.
+final monthLookBackProvider = FutureProvider<MonthLookBack?>((ref) async {
+  ref.watch(ledgerChangesProvider);
+  final filter = ref.watch(insightsFilterProvider);
+  final today = CalendarDate.local(ref.watch(clockProvider)());
+  final month = filter.time.shownMonth(today);
+  if (month == null) return null;
+  final (entries, journal) = await _filtered(
+    ref,
+    from: month.addMonths(-2).startInstant,
+    to: month.endInstant,
+  );
+  return MonthLookBack.of(
+    entries,
+    month: month,
+    today: today,
+    moneyIn: filter.moneyIn,
+    journal: journal,
+  );
+});
