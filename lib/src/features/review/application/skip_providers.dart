@@ -7,6 +7,7 @@ import '../../../data/repositories/skipped_items_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/ledger/ledger_role.dart';
+import 'sort_from_providers.dart';
 
 export '../../../domain/review/skipped_item.dart';
 
@@ -97,11 +98,24 @@ final keptBothProvider = AsyncNotifierProvider<KeptBothController, Set<String>>(
   KeptBothController.new,
 );
 
-/// Not yet sorted: spending with no category and money in with no name,
+/// Not yet sorted from where sorting starts (see [SortFrom]): spending
+/// with no category and money in with no name,
 /// newest first, leaving out what was skipped. Two rows on the same
 /// account, day and amount with the same name are flagged as a likely
 /// duplicate, unless the person kept both.
 final unsortedItemsProvider = FutureProvider<List<UnsortedItem>>((ref) async {
+  final from = await ref.watch(sortFromProvider.future);
+  return [
+    for (final i in await ref.watch(allUnsortedItemsProvider.future))
+      if (from.asks(i.entry.date)) i,
+  ];
+});
+
+/// Every row of Not yet sorted, before any start date (see
+/// [unsortedItemsProvider]).
+final allUnsortedItemsProvider = FutureProvider<List<UnsortedItem>>((
+  ref,
+) async {
   ref.watch(ledgerChangesProvider);
   final skipped = ref.watch(skippedKeysProvider);
   final kept = await ref.watch(keptBothProvider.future);

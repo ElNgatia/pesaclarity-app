@@ -10,6 +10,7 @@ import '../../accounts/domain/institution.dart';
 import '../../review/application/review_draft.dart';
 import '../../review/application/review_providers.dart';
 import '../../review/application/skip_providers.dart';
+import '../../review/application/sort_from_providers.dart';
 
 /// Money not yet sorted in the open space, for Home: money in from people
 /// not named yet and messages waiting to be checked. Balance gaps are not
@@ -20,13 +21,15 @@ final notYetSortedProvider = FutureProvider<NotYetSorted>((ref) async {
   ref.watch(ledgerChangesProvider);
   final items = await ref.watch(pendingReviewProvider.future);
   final skipped = ref.watch(skippedKeysProvider);
+  final from = await ref.watch(sortFromProvider.future);
   final entries = [
     for (final e in await readLedgerHistory(
       ref,
       from: DateTime.utc(1970),
       to: DateTime.utc(3000),
     ))
-      if (!skipped.contains(skippedTransactionKey(e.id))) e,
+      if (!skipped.contains(skippedTransactionKey(e.id)) && from.asks(e.date))
+        e,
   ];
   // The reader only loads when there is something for it to read.
   final reader = items.isEmpty

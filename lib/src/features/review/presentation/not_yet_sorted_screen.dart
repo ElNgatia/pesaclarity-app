@@ -12,6 +12,7 @@ import '../../activity/application/transaction_edit.dart';
 import '../../payees/presentation/transaction_sheet.dart';
 import '../application/skip_providers.dart';
 import 'skip_widgets.dart';
+import 'sort_from_widgets.dart';
 
 /// Not yet sorted: spending with no category and money in with no name,
 /// each with Skip and a swipe. A likely duplicate is never skipped: it
@@ -100,6 +101,7 @@ class _NotYetSortedState extends ConsumerState<NotYetSortedScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                const StartFromCard(),
                 Wrap(
                   spacing: 8,
                   children: [

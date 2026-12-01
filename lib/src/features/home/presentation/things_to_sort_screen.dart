@@ -17,6 +17,7 @@ import '../../habits/presentation/habits_home_cards.dart';
 import '../../onboarding/presentation/about_you_cards.dart';
 import '../../plan/presentation/budget_alert_cards.dart';
 import '../../review/presentation/skip_widgets.dart';
+import '../../review/presentation/sort_from_widgets.dart';
 import '../../settings/application/week_start_provider.dart';
 import '../../sms/application/read_again.dart';
 import '../../sms/presentation/read_again_home_card.dart';
@@ -65,6 +66,7 @@ class ThingsToSortScreen extends ConsumerWidget {
               const EmptyNote('Nothing to sort right now.'),
             ],
             if (needs) const SectionLabel('Needs you'),
+            const StartFromCard(),
             const NotYetSortedCard(),
             for (final alert in ref.watch(nearBudgetAlertsProvider))
               BudgetAlertCard(

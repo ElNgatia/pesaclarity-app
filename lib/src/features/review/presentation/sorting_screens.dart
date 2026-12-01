@@ -12,6 +12,7 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../payees/presentation/transaction_sheet.dart';
 import '../application/skip_providers.dart';
+import 'sort_from_widgets.dart';
 
 /// Profile › Sorting: what was skipped, to sort later.
 class SortingScreen extends ConsumerWidget {
@@ -25,6 +26,8 @@ class SortingScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
+          const SortFromSettings(),
+          const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

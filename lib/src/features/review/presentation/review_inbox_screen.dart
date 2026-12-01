@@ -19,6 +19,7 @@ import '../application/review_draft.dart';
 import '../application/review_providers.dart';
 import '../application/skip_providers.dart';
 import 'skip_widgets.dart';
+import 'sort_from_widgets.dart';
 
 /// Messages from the person's accounts that no parser rule read, each with
 /// what the reader suggests, then those set aside in the same words as one
@@ -93,6 +94,7 @@ class _ReviewInboxState extends ConsumerState<ReviewInboxScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            const StartFromCard(),
             const BalanceWarningCards(),
             if (_like case final like?)
               if ([
