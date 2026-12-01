@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../domain/insights/category_breakdown.dart';
-import '../../../domain/insights/spending_charts.dart';
 import '../../../domain/ledger/activity_feed.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
@@ -44,10 +43,10 @@ class CategoryBreakdownScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colors = PesaColors.of(context);
-    final period = ref.watch(chartPeriodProvider);
+    final time = ref.watch(insightsFilterProvider).time;
     final names = ref.watch(categoryNamesProvider).value ?? const {};
     final name = names[categoryId] ?? 'Category';
-    final async = ref.watch(categoryBreakdownProvider((categoryId, period)));
+    final async = ref.watch(categoryBreakdownProvider((categoryId, time)));
     final today = CalendarDate.local(ref.watch(clockProvider)());
     final appBar = AppBar(title: Text(name));
     final breakdown = async.value;
@@ -58,7 +57,7 @@ class CategoryBreakdownScreen extends ConsumerWidget {
             ? ErrorView(
                 '$name could not load.',
                 onRetry: () => ref.invalidate(
-                  categoryBreakdownProvider((categoryId, period)),
+                  categoryBreakdownProvider((categoryId, time)),
                 ),
               )
             : const LoadingView(),
@@ -88,7 +87,8 @@ class CategoryBreakdownScreen extends ConsumerWidget {
 
     final muted = theme.textTheme.bodyMedium!.copyWith(color: colors.textMuted);
     final change = breakdown.changeMinor;
-    final before = _previousName(period, breakdown.window);
+    final names2 = timeNames(time, today);
+    final before = names2.previous;
     final summary = [
       _count(breakdown.count),
       if (breakdown.previousMinor > 0 && change != 0)
@@ -101,7 +101,7 @@ class CategoryBreakdownScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         children: [
-          Text(_windowName(period, breakdown.window), style: muted),
+          Text(names2.current, style: muted),
           const SizedBox(height: 16),
           Card(
             child: Padding(
@@ -207,19 +207,3 @@ class CategoryBreakdownScreen extends ConsumerWidget {
 }
 
 String _count(int n) => n == 1 ? '1 transaction' : '$n transactions';
-
-String _windowName(ChartPeriod period, ChartWindow window) => switch (period) {
-  ChartPeriod.week =>
-    'Week from ${window.start.day} '
-        '${monthName(window.start.yearMonth)}',
-  ChartPeriod.month =>
-    '${monthName(window.start.yearMonth)} ${window.start.year}',
-  ChartPeriod.year => '${window.start.year}',
-};
-
-String _previousName(ChartPeriod period, ChartWindow window) =>
-    switch (period) {
-      ChartPeriod.week => 'last week',
-      ChartPeriod.month => monthName(window.start.yearMonth.previous),
-      ChartPeriod.year => '${window.start.year - 1}',
-    };

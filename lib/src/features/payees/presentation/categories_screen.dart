@@ -7,7 +7,7 @@ import '../../../data/repositories/categories_repository.dart';
 import '../../../domain/categories/default_categories.dart';
 import '../../../domain/export/export_tables.dart';
 import '../../../domain/insights/category_breakdown.dart';
-import '../../../domain/insights/spending_charts.dart';
+import '../../../domain/insights/insights_filter.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
@@ -155,7 +155,12 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
         if (c.parentId == category.id) c,
     ];
     final month = ref
-        .watch(categoryBreakdownProvider((category.id, ChartPeriod.month)))
+        .watch(
+          categoryBreakdownProvider((
+            category.id,
+            const InsightsTime.preset(InsightsTimeKind.thisMonth),
+          )),
+        )
         .value;
     BreakdownRow? rowOf(int? sub) =>
         month?.rows.where((r) => r.subcategoryId == sub).firstOrNull;

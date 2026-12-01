@@ -10,7 +10,6 @@ import '../../../domain/insights/spending_charts.dart';
 import '../../../domain/ledger/activity_feed.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
-import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/beside_or_under.dart';
 import '../../../theme/app_typography.dart';
@@ -36,18 +35,13 @@ List<Color> chartSeries(BuildContext context) {
   ];
 }
 
-String _periodName(ChartPeriod period) => switch (period) {
-  ChartPeriod.week => 'week',
-  ChartPeriod.month => 'month',
-  ChartPeriod.year => 'year',
-};
-
 /// Activity for the spending behind [key] in [window], up to [today].
 ActivityFilter sliceFilter(
   SliceKey key,
   ChartWindow window,
-  CalendarDate today,
-) {
+  CalendarDate today, {
+  bool moneyIn = false,
+}) {
   final last = window.end.addDays(-1);
   final range = ActivityFilter(
     from: window.start,
@@ -59,7 +53,9 @@ ActivityFilter sliceFilter(
     ),
     UncategorisedSlice() => range.copyWith(uncategorised: true),
     FeesSlice() => range.copyWith(type: ActivityType.fees),
-    OtherSlice() => range.copyWith(type: ActivityType.spending),
+    OtherSlice() => range.copyWith(
+      type: moneyIn ? ActivityType.moneyIn : ActivityType.spending,
+    ),
   };
 }
 
@@ -74,31 +70,21 @@ class SpendingChartsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final period = ref.watch(chartPeriodProvider);
+    final filter = ref.watch(insightsFilterProvider);
     final chart = ref.watch(spendingChartProvider).value;
     final names = ref.watch(categoryNamesProvider).value ?? const {};
     final subcategories = ref.watch(subcategoriesProvider).value ?? const {};
     final today = CalendarDate.local(ref.watch(clockProvider)());
+    final names2 = timeNames(filter.time, today);
+    final window = ref.watch(insightsWindowProvider).now;
+    // Spending month by month, for a time longer than a month.
+    final showTrend = !filter.moneyIn && window.days > 62 && trend.isNotEmpty;
     void open(ActivityFilter filter) =>
         context.go(AppRoutes.activityWith(filter));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AdaptiveSegmented<ChartPeriod>(
-          key: const Key('chart-period'),
-          name: 'Period',
-          showSelectedIcon: false,
-          segments: const [
-            (ChartPeriod.week, 'Week'),
-            (ChartPeriod.month, 'Month'),
-            (ChartPeriod.year, 'Year'),
-          ],
-          selected: period,
-          onChanged: (value) =>
-              ref.read(chartPeriodProvider.notifier).select(value),
-        ),
-        const SizedBox(height: 12),
         if (chart == null)
           const SizedBox(
             height: 160,
@@ -108,19 +94,22 @@ class SpendingChartsSection extends ConsumerWidget {
           _BreakdownCard(
             chart: chart,
             names: names,
-            period: period,
+            time: names2,
+            moneyIn: filter.moneyIn,
             onOpen: (key) => switch (key) {
               // A category with subcategories opens its breakdown; the
               // ring keeps it as one slice.
               CategorySlice(:final categoryId)
                   when subcategories.containsKey(categoryId) =>
                 context.go(AppRoutes.categoryBreakdown(categoryId)),
-              _ => open(sliceFilter(key, chart.window, today)),
+              _ => open(
+                sliceFilter(key, chart.window, today, moneyIn: filter.moneyIn),
+              ),
             },
           ),
           const SizedBox(height: 12),
-          _SoFarCard(chart: chart, period: period),
-          if (period == ChartPeriod.year && trend.isNotEmpty) ...[
+          _SoFarCard(chart: chart, time: names2, moneyIn: filter.moneyIn),
+          if (showTrend) ...[
             const SizedBox(height: 12),
             MonthlyTrendCard(
               trend,
@@ -150,13 +139,15 @@ class _BreakdownCard extends StatelessWidget {
   const _BreakdownCard({
     required this.chart,
     required this.names,
-    required this.period,
+    required this.time,
+    required this.moneyIn,
     required this.onOpen,
   });
 
   final SpendingChart chart;
   final Map<int, String> names;
-  final ChartPeriod period;
+  final TimeNames time;
+  final bool moneyIn;
   final void Function(SliceKey key) onOpen;
 
   @override
@@ -172,7 +163,8 @@ class _BreakdownCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(Layout.cardPadding),
           child: Text(
-            'Spending this ${_periodName(period)} shows here as it comes in.',
+            '${moneyIn ? 'Money in' : 'Spending'} for '
+            '${time.current.toLowerCase()} shows here as it comes in.',
             style: theme.textTheme.bodyMedium!.copyWith(
               color: colors.textMuted,
             ),
@@ -208,7 +200,7 @@ class _BreakdownCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Spent',
+                          moneyIn ? 'Money in' : 'Spent',
                           style: theme.textTheme.labelSmall!.copyWith(
                             color: colors.textMuted,
                           ),
@@ -330,28 +322,38 @@ class _RingPainter extends CustomPainter {
 }
 
 class _SoFarCard extends StatelessWidget {
-  const _SoFarCard({required this.chart, required this.period});
+  const _SoFarCard({
+    required this.chart,
+    required this.time,
+    required this.moneyIn,
+  });
 
   final SpendingChart chart;
-  final ChartPeriod period;
+  final TimeNames time;
+  final bool moneyIn;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = PesaColors.of(context);
-    final name = _periodName(period);
+    final before = time.previous;
     final change = chart.changeToDateMinor;
+    // Less money in is the one to watch; less spending is good.
+    final good = moneyIn ? colors.warning : colors.successText;
+    final bad = moneyIn ? colors.successText : colors.warning;
     final (changeText, changeColor) = switch (change) {
       null => (null, null),
-      0 => ('Same as last $name', colors.textMuted),
-      < 0 => (
-        '${_amount(context, -change)} under last $name',
-        colors.successText,
-      ),
-      _ => ('${_amount(context, change)} over last $name', colors.warning),
+      0 => ('Same as $before', colors.textMuted),
+      < 0 => ('${_amount(context, -change)} under $before', good),
+      _ => ('${_amount(context, change)} over $before', bad),
     };
+    final what = moneyIn ? 'Money in' : 'Spending';
 
-    final title = Text('This $name so far', style: theme.textTheme.titleSmall);
+    final ongoing = chart.cumulative.length < chart.window.days;
+    final title = Text(
+      ongoing ? '${time.current} so far' : time.current,
+      style: theme.textTheme.titleSmall,
+    );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -375,9 +377,9 @@ class _SoFarCard extends StatelessWidget {
             const SizedBox(height: 12),
             Semantics(
               label:
-                  'Spending so far this $name: '
+                  '$what so far, ${time.current.toLowerCase()}: '
                   '${_amount(context, chart.cumulative.lastOrNull ?? 0)}. '
-                  'Last $name in all: '
+                  '${_capital(before)} in all: '
                   '${_amount(context, chart.previousCumulative.lastOrNull ?? 0)}.',
               excludeSemantics: true,
               child: SizedBox(
@@ -404,10 +406,10 @@ class _SoFarCard extends StatelessWidget {
               spacing: 16,
               runSpacing: 4,
               children: [
-                _Key(color: PesaColors.of(context).link, label: 'This $name'),
+                _Key(color: PesaColors.of(context).link, label: time.current),
                 _Key(
                   color: colors.textMuted,
-                  label: 'Last $name',
+                  label: _capital(before),
                   dashed: true,
                 ),
               ],
@@ -605,3 +607,6 @@ class MonthlyTrendCard extends StatelessWidget {
     );
   }
 }
+
+String _capital(String text) =>
+    text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);

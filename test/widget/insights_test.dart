@@ -11,14 +11,12 @@ import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
 import 'package:pesaclarity/src/domain/health/health_index.dart';
 import 'package:pesaclarity/src/domain/health/health_inputs.dart';
-import 'package:pesaclarity/src/domain/insights/spending_charts.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/activity/application/activity_providers.dart';
 import 'package:pesaclarity/src/features/home/application/health_index_provider.dart';
 import 'package:pesaclarity/src/features/insights/application/insights_report.dart';
 import 'package:pesaclarity/src/features/insights/application/report_sharer.dart';
 import 'package:pesaclarity/src/features/insights/presentation/insights_screen.dart';
-import 'package:pesaclarity/src/shared/widgets/choice_menu.dart';
 import 'package:pesaclarity/src/theme/app_theme.dart';
 
 import '../domain/fixtures.dart';
@@ -451,28 +449,35 @@ void main() {
     },
   );
 
-  testAppWidgets('switches the spending charts between week, month and year', (
+  testAppWidgets('the time filter switches the charts, findings and trend', (
     tester,
   ) async {
     await tester.runAsync(() => _seed(db));
     await pumpInsights(tester);
 
-    // Three periods: a drop-down.
-    await tester.tap(find.byType(ChoiceMenu<ChartPeriod>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Week').last);
-    await tester.pumpAndSettle();
+    Future<void> pickTime(String name) async {
+      await tester.tap(find.byKey(const Key('insights-filter-time')));
+      await settleFrames(tester);
+      await tester.tap(find.byKey(Key('choice-$name')));
+      await settleFrames(tester);
+      await tester.ensureVisible(find.byKey(const Key('insights-time-show')));
+      await settleFrames(tester);
+      await tester.tap(find.byKey(const Key('insights-time-show')));
+      await settleFrames(tester);
+    }
+
+    // No Week / Month / Year switch: the time chip does it.
+    expect(find.byKey(const Key('chart-period')), findsNothing);
+    expect(find.text('This month'), findsWidgets);
+    await pickTime('This week');
     // Monday the 26th: nothing spent yet this week, nothing last week.
     expect(find.text('This week so far'), findsOneWidget);
     expect(
-      find.text('Spending this week shows here as it comes in.'),
+      find.text('Spending for this week shows here as it comes in.'),
       findsOneWidget,
     );
 
-    await tester.tap(find.byType(ChoiceMenu<ChartPeriod>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Year').last);
-    await tester.pumpAndSettle();
+    await pickTime('This year');
     expect(find.text('This year so far'), findsOneWidget);
     expect(
       find.bySemanticsLabel(RegExp('Spending by category: .*Fees 30')),
@@ -489,5 +494,20 @@ void main() {
       find.text('Activity type=spending&from=2026-09-01&to=2026-09-30'),
       findsOneWidget,
     );
+  });
+
+  testAppWidgets('money in shows income by category', (tester) async {
+    await tester.runAsync(() => _seed(db));
+    await pumpInsights(tester);
+    await tester.tap(find.byKey(const Key('insights-filter-flow')));
+    await settleFrames(tester);
+    await tester.tap(find.byKey(const Key('choice-Money in')));
+    await settleFrames(tester);
+    await tester.ensureVisible(find.byKey(const Key('insights-flow-show')));
+    await settleFrames(tester);
+    await tester.tap(find.byKey(const Key('insights-flow-show')));
+    await settleFrames(tester);
+    expect(find.text('Money in'), findsWidgets);
+    expect(find.text('This month so far'), findsOneWidget);
   });
 }

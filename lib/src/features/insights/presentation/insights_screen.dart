@@ -27,6 +27,7 @@ import '../application/month_labels.dart';
 import '../application/report_sharer.dart';
 import '../application/tag_totals_provider.dart';
 import 'health_pillar_sheet.dart';
+import 'insights_filters.dart';
 import 'spending_charts_card.dart';
 import 'tag_totals_card.dart';
 
@@ -123,8 +124,9 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                 const AmountsEye(),
               ],
             ),
+            // A new filter keeps the page as it was until its figures come.
             ...switch (summary) {
-              AsyncData(:final value) => _insights(value),
+              AsyncValue(hasValue: true, :final value?) => _insights(value),
               AsyncError() => [
                 ErrorView(
                   'Insights could not load.',
@@ -140,6 +142,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   }
 
   List<Widget> _insights(InsightsSummary summary) => [
+    const InsightsFilterBar(),
+    const SizedBox(height: Layout.cardGap),
     // Until next money, runway, the month-end forecast and financial
     // health: Home's old cards, now here.
     Card(
@@ -161,7 +165,9 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       const _EmptyCard()
     else ...[
       const _FindingsSection(),
-      const SectionTitle('Spending'),
+      SectionTitle(
+        ref.watch(insightsFilterProvider).moneyIn ? 'Money in' : 'Spending',
+      ),
       SpendingChartsSection(trend: summary.trend),
       const SizedBox(height: Layout.cardGap),
       _LeakageCard(summary),
@@ -183,6 +189,7 @@ class _FindingsSection extends ConsumerWidget {
     if (findings.isEmpty) return const SizedBox.shrink();
     final names = ref.watch(categoryNamesProvider).value ?? const {};
     final today = CalendarDate.local(ref.watch(clockProvider)());
+    final time = timeNames(ref.watch(insightsFilterProvider).time, today);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -195,12 +202,23 @@ class _FindingsSection extends ConsumerWidget {
                 ListTile(
                   key: Key('finding-$i'),
                   title: Text(
-                    findingTitle(f, names, hidden: AmountsHidden.of(context)),
+                    findingTitle(
+                      f,
+                      names,
+                      hidden: AmountsHidden.of(context),
+                      time: time,
+                    ),
                   ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(findingDetail(f, hidden: AmountsHidden.of(context))),
+                      Text(
+                        findingDetail(
+                          f,
+                          hidden: AmountsHidden.of(context),
+                          time: time,
+                        ),
+                      ),
                       if (f
                           case CategoryFinding(
                             slice: CategorySlice(:final categoryId),
@@ -226,26 +244,43 @@ class _FindingsSection extends ConsumerWidget {
   }
 }
 
-/// "Food up 2,300 on last month", "Fees 1,200 so far".
-String findingTitle(Finding f, Map<int, String> names, {bool hidden = false}) =>
-    switch (f) {
-      CategoryFinding(:final slice, :final changeMinor) =>
-        '${sliceLabel(slice, names)} ${changeMinor > 0 ? 'up' : 'down'} '
-            '${_amountOr(hidden, changeMinor.abs())} on last month',
-      FeesFinding(:final nowMinor) =>
-        'Fees ${_amountOr(hidden, nowMinor)} so far',
-      IncomeFinding(:final nowMinor) =>
-        'Money in ${_amountOr(hidden, nowMinor)} so far',
-    };
+const _thisMonth = (current: 'This month', previous: 'last month');
 
-/// "22,800 so far this month", "300 more than last month".
-String findingDetail(Finding f, {bool hidden = false}) => switch (f) {
+/// `so far` while the time is under way, `in November` once it is over.
+String _soFar(TimeNames time) =>
+    time.current.startsWith('This') ? 'so far' : 'in ${time.current}';
+
+/// "Food up 2,300 on last month", "Fees 1,200 so far", for [time].
+String findingTitle(
+  Finding f,
+  Map<int, String> names, {
+  bool hidden = false,
+  TimeNames time = _thisMonth,
+}) => switch (f) {
+  CategoryFinding(:final slice, :final changeMinor) =>
+    '${sliceLabel(slice, names)} ${changeMinor > 0 ? 'up' : 'down'} '
+        '${_amountOr(hidden, changeMinor.abs())} on ${time.previous}',
+  FeesFinding(:final nowMinor) =>
+    'Fees ${_amountOr(hidden, nowMinor)} ${_soFar(time)}',
+  IncomeFinding(:final nowMinor) =>
+    'Money in ${_amountOr(hidden, nowMinor)} ${_soFar(time)}',
+};
+
+/// "22,800 so far this month", "300 more than last month", for [time].
+String findingDetail(
+  Finding f, {
+  bool hidden = false,
+  TimeNames time = _thisMonth,
+}) => switch (f) {
   CategoryFinding(:final nowMinor) =>
-    '${_amountOr(hidden, nowMinor)} so far this month',
+    time.current.startsWith('This')
+        ? '${_amountOr(hidden, nowMinor)} so far '
+              '${time.current.toLowerCase()}'
+        : '${_amountOr(hidden, nowMinor)} in ${time.current}',
   _ => switch (f.changeMinor) {
-    0 => 'Same as last month',
-    > 0 => '${_amountOr(hidden, f.changeMinor)} more than last month',
-    _ => '${_amountOr(hidden, -f.changeMinor)} less than last month',
+    0 => 'Same as ${time.previous}',
+    > 0 => '${_amountOr(hidden, f.changeMinor)} more than ${time.previous}',
+    _ => '${_amountOr(hidden, -f.changeMinor)} less than ${time.previous}',
   },
 };
 

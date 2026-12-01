@@ -2,38 +2,98 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../data/database/app_database.dart';
+import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/categories_repository.dart';
 import '../../../data/repositories/journal_repository.dart';
 import '../../../data/repositories/tags_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
+import '../../../domain/books/journal_balances.dart';
 import '../../../domain/insights/category_breakdown.dart';
 import '../../../domain/insights/findings.dart';
 import '../../../domain/insights/first_insight.dart';
+import '../../../domain/insights/insights_filter.dart';
 import '../../../domain/insights/insights_summary.dart';
 import '../../../domain/insights/spending_charts.dart';
+import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/time/calendar.dart';
 import '../../settings/application/week_start_provider.dart';
 import '../../sms/application/scan_range_provider.dart';
 
-/// This Nairobi month's leakages, its change on last month, and the
-/// six-month spending trend. Updates as the ledger changes, so a tab opened
-/// before the first messages or statement were read fills once they are.
-final insightsSummaryProvider = FutureProvider<InsightsSummary>((ref) async {
-  ref.watch(ledgerChangesProvider);
-  final month = CalendarDate.local(ref.watch(clockProvider)()).yearMonth;
-  // A month before the trend's first month lets Fuliza repayments find their
-  // draws.
+/// What Insights shows: the time, the accounts and money out or in. The
+/// charts, breakdowns, totals, findings and the Report all follow it.
+class InsightsFilterController extends Notifier<InsightsFilter> {
+  @override
+  InsightsFilter build() => const InsightsFilter();
+
+  void setTime(InsightsTime time) => state = state.copyWith(time: time);
+
+  /// [ids], or every account when null or empty.
+  void setAccounts(Set<int>? ids) => state = state.copyWith(
+    accountIds: () => ids == null || ids.isEmpty ? null : {...ids},
+  );
+
+  void setFlow(MoneyFlow flow) => state = state.copyWith(flow: flow);
+
+  /// The month [by] months from the one shown (or the one holding the end
+  /// of the time shown).
+  void stepMonth(int by, CalendarDate today) {
+    final w = state.time.window(today);
+    final month = state.time.shownMonth(today) ?? w.end.addDays(-1).yearMonth;
+    state = state.copyWith(time: InsightsTime.month(month.addMonths(by)));
+  }
+}
+
+final insightsFilterProvider =
+    NotifierProvider<InsightsFilterController, InsightsFilter>(
+      InsightsFilterController.new,
+    );
+
+/// The days the filter shows and the days compared with, around today.
+final insightsWindowProvider =
+    Provider<({ChartWindow now, ChartWindow before})>((ref) {
+      final filter = ref.watch(insightsFilterProvider);
+      final today = CalendarDate.local(ref.watch(clockProvider)());
+      final now = filter.time.window(
+        today,
+        weekStartsOn: ref.watch(weekStartsOnProvider),
+      );
+      return (now: now, before: filter.time.previous(now));
+    });
+
+/// The entries from [from] to [to] on the accounts the filter picked (see
+/// [InsightsFilter.onPicked]), with the journal to read them by. A journal
+/// posts both sides of a move, so it is left out once accounts are picked.
+Future<(List<LedgerEntry>, JournalBalances?)> _filtered(
+  Ref ref, {
+  required DateTime from,
+  required DateTime to,
+}) async {
+  final filter = ref.watch(insightsFilterProvider);
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(
-        from: month.addMonths(-6).startInstant,
-        to: month.endInstant,
-      );
-  return InsightsSummary.of(
-    entries,
-    month: month,
-    journal: await readJournal(ref),
+      .ledgerEntries(from: from, to: to);
+  if (filter.accountIds == null) return (entries, await readJournal(ref));
+  return (filter.onPicked(entries), null);
+}
+
+/// The month the filter ends in (this month at the latest): its leakages, its change on the month
+/// before, and the six-month spending trend, on the accounts picked.
+/// Updates as the ledger changes, so a tab opened before the first messages
+/// or statement were read fills once they are.
+final insightsSummaryProvider = FutureProvider<InsightsSummary>((ref) async {
+  ref.watch(ledgerChangesProvider);
+  final today = CalendarDate.local(ref.watch(clockProvider)());
+  final last = ref.watch(insightsWindowProvider).now.end.addDays(-1);
+  // A time that runs past today ends, for the trend, this month.
+  final month = (last.isAfter(today) ? today : last).yearMonth;
+  // A month before the trend's first month lets Fuliza repayments find their
+  // draws.
+  final (entries, journal) = await _filtered(
+    ref,
+    from: month.addMonths(-6).startInstant,
+    to: month.endInstant,
   );
+  return InsightsSummary.of(entries, month: month, journal: journal);
 });
 
 /// Tag names by id.
@@ -69,40 +129,26 @@ final firstInsightProvider = FutureProvider<FirstInsight>((ref) async {
   );
 });
 
-/// The period the spending charts show.
-class ChartPeriodController extends Notifier<ChartPeriod> {
-  @override
-  ChartPeriod build() => ChartPeriod.month;
-
-  void select(ChartPeriod period) => state = period;
-}
-
-final chartPeriodProvider =
-    NotifierProvider<ChartPeriodController, ChartPeriod>(
-      ChartPeriodController.new,
-    );
-
-/// Spending by category in the chosen period, and day by day against the
-/// period before. Updates as the ledger changes.
+/// Spending (or money in) by category in the time filtered, and day by
+/// day against the time before. Updates as the ledger changes.
 final spendingChartProvider = FutureProvider<SpendingChart>((ref) async {
   ref.watch(ledgerChangesProvider);
-  final period = ref.watch(chartPeriodProvider);
+  final filter = ref.watch(insightsFilterProvider);
+  final window = ref.watch(insightsWindowProvider);
   final today = CalendarDate.local(ref.watch(clockProvider)());
-  final window = ChartWindow.of(
-    period,
-    today,
-    weekStartsOn: ref.watch(weekStartsOnProvider),
-  );
   // A month before the previous window lets Fuliza repayments find draws.
-  final from = window.previous(period).start.yearMonth.previous.startInstant;
-  final entries = await ref
-      .watch(transactionsRepositoryProvider)
-      .ledgerEntries(from: from, to: window.end.startInstant);
-  return SpendingChart.of(
+  final (entries, journal) = await _filtered(
+    ref,
+    from: window.before.start.yearMonth.previous.startInstant,
+    to: window.now.end.startInstant,
+  );
+  return SpendingChart.forWindow(
     entries,
-    period: period,
+    window: window.now,
+    previous: window.before,
     today: today,
-    journal: await readJournal(ref),
+    moneyIn: filter.moneyIn,
+    journal: journal,
   );
 });
 
@@ -114,19 +160,29 @@ final categoryNamesProvider = StreamProvider<Map<int, String>>(
       .map((all) => {for (final c in all) c.id: c.name}),
 );
 
-/// What changed this month against the same days of last month. Updates as
-/// the ledger changes.
+/// What changed in the time filtered against the same days of the time
+/// before. Updates as the ledger changes.
 final findingsProvider = FutureProvider<List<Finding>>((ref) async {
   ref.watch(ledgerChangesProvider);
+  final filter = ref.watch(insightsFilterProvider);
+  final window = ref.watch(insightsWindowProvider);
   final today = CalendarDate.local(ref.watch(clockProvider)());
-  // A month before last month lets Fuliza repayments find their draws.
-  final entries = await ref
-      .watch(transactionsRepositoryProvider)
-      .ledgerEntries(
-        from: today.yearMonth.addMonths(-2).startInstant,
-        to: today.addDays(1).startInstant,
-      );
-  return findingsFor(entries, today: today, journal: await readJournal(ref));
+  // A month before the time before lets Fuliza repayments find their draws.
+  final (entries, journal) = await _filtered(
+    ref,
+    from: window.before.start.yearMonth.previous.startInstant,
+    to: today.isBefore(window.now.end)
+        ? today.addDays(1).startInstant
+        : window.now.end.startInstant,
+  );
+  return findingsFor(
+    entries,
+    today: today,
+    journal: journal,
+    window: window.now,
+    previous: window.before,
+    moneyIn: filter.moneyIn,
+  );
 });
 
 /// Subcategories by their parent's id, in name order.
@@ -140,22 +196,21 @@ final subcategoriesProvider = StreamProvider<Map<int, List<Category>>>(
   }),
 );
 
-/// A top-level category's spending in the [ChartPeriod] holding today,
-/// split by subcategory. Updates as the ledger changes.
+/// A top-level category's spending in [InsightsTime] (Insights' filter
+/// passes its own), split by subcategory. Updates as the ledger changes.
 final categoryBreakdownProvider =
-    FutureProvider.family<CategoryBreakdown, (int, ChartPeriod)>((
+    FutureProvider.family<CategoryBreakdown, (int, InsightsTime)>((
       ref,
       key,
     ) async {
-      final (categoryId, period) = key;
+      final (categoryId, time) = key;
       ref.watch(ledgerChangesProvider);
       final today = CalendarDate.local(ref.watch(clockProvider)());
-      final window = ChartWindow.of(
-        period,
+      final window = time.window(
         today,
         weekStartsOn: ref.watch(weekStartsOnProvider),
       );
-      final previous = window.previous(period);
+      final previous = time.previous(window);
       // A month before the previous window lets Fuliza repayments find
       // their draws.
       final entries = await ref
@@ -172,3 +227,16 @@ final categoryBreakdownProvider =
         journal: await readJournal(ref),
       );
     });
+
+/// The accounts the account filter offers, by name: id and name.
+final insightsAccountsProvider = StreamProvider<List<({int id, String name})>>(
+  (ref) => ref
+      .watch(accountsRepositoryProvider)
+      .watchAll()
+      .map(
+        (list) => [
+          for (final a in list)
+            if (!a.hidden) (id: a.id, name: a.name),
+        ],
+      ),
+);

@@ -259,6 +259,54 @@ class LedgerEntry {
     hiddenFromTotals: hiddenFromTotals ?? this.hiddenFromTotals,
   );
 
+  /// This own transfer as plain money out or in, for a view of some
+  /// accounts that leaves out the account at the other end: it reads as
+  /// spending going out and income coming in.
+  LedgerEntry asMoneyOutOrIn() => LedgerEntry(
+    id: id,
+    accountId: accountId,
+    occurredAt: occurredAt,
+    amountMinor: amountMinor,
+    direction: direction,
+    kind: TransactionKind.bank,
+    currency: currency,
+    feeMinor: feeMinor,
+    payeeId: payeeId,
+    categoryId: categoryId,
+    subcategoryId: subcategoryId,
+    categoryType:
+        categoryType == CategoryType.transfer ||
+            categoryType == CategoryType.savings
+        ? null
+        : categoryType,
+    isDailySpending: isDailySpending,
+    categoryIsAuto: categoryIsAuto,
+    needsPurpose: needsPurpose,
+    source: source,
+    payeeName: payeeName,
+    leakType: leakType,
+    tagIds: tagIds,
+    counterpartyName: counterpartyName,
+    counterpartyKind: counterpartyKind,
+    counterpartyValue: counterpartyValue,
+    note: note,
+    balanceAfterMinor: balanceAfterMinor,
+    claimedBalanceMinor: claimedBalanceMinor,
+    owedAfterMinor: owedAfterMinor,
+    owedDueAt: owedDueAt,
+    originalAmountMinor: originalAmountMinor,
+    originalCurrency: originalCurrency,
+    exchangeCostMinor: exchangeCostMinor,
+    linkedSpaceId: linkedSpaceId,
+    heldForAccountId: heldForAccountId,
+    placeId: placeId,
+    lentLoanId: lentLoanId,
+    repaysFamilyLoan: repaysFamilyLoan,
+    reversedPair: reversedPair,
+    customerPaidMinor: customerPaidMinor,
+    hiddenFromTotals: hiddenFromTotals,
+  );
+
   @override
   String toString() =>
       'LedgerEntry($id, ${kind.name} ${direction.name} $amountMinor $currency)';

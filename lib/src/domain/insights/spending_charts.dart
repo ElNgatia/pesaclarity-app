@@ -108,11 +108,35 @@ class SpendingChart {
     int maxSlices = 6,
     JournalBalances? journal,
   }) {
+    final window = ChartWindow.of(period, today);
+    return SpendingChart.forWindow(
+      history,
+      window: window,
+      previous: window.previous(period),
+      today: today,
+      currency: currency,
+      maxSlices: maxSlices,
+      journal: journal,
+    );
+  }
+
+  /// Charts [window] against [previous] from [history], which should reach
+  /// back to the start of [previous] and a month before it. With
+  /// [moneyIn], income by category in place of spending.
+  factory SpendingChart.forWindow(
+    Iterable<LedgerEntry> history, {
+    required ChartWindow window,
+    required ChartWindow previous,
+    required CalendarDate today,
+    bool moneyIn = false,
+    String? currency,
+    int maxSlices = 6,
+    JournalBalances? journal,
+  }) {
     currency ??= BaseCurrency.code;
     final all = history.where((e) => e.currency == currency).toList();
     final fuliza = FulizaLedger.of(all);
-    final window = ChartWindow.of(period, today);
-    final before = window.previous(period);
+    final before = previous;
 
     final byKey = <SliceKey, int>{};
     final daily = List.filled(window.days, 0);
@@ -121,7 +145,9 @@ class SpendingChart {
       final date = entry.date;
       final inWindow = window.contains(date);
       if (!inWindow && !before.contains(date)) continue;
-      final parts = spendingPartsOf(entry, fuliza, journal: journal);
+      final parts = moneyIn
+          ? incomePartsOf(entry)
+          : spendingPartsOf(entry, fuliza, journal: journal);
       if (parts.isEmpty) continue;
       if (inWindow) {
         final day = window.start.daysUntil(date);
@@ -243,6 +269,17 @@ List<(SliceKey, int)> spendingPartsOf(
       break;
   }
   return parts;
+}
+
+/// The income in [entry], by its category: money in less money given
+/// back, as Insights counts it with money in chosen.
+List<(SliceKey, int)> incomePartsOf(LedgerEntry entry) {
+  final amount = incomeOf(entry);
+  if (amount == 0) return const [];
+  final key = entry.categoryId == null
+      ? const UncategorisedSlice()
+      : CategorySlice(entry.categoryId!);
+  return [(key, amount)];
 }
 
 List<int> _runningTotal(Iterable<int> daily) {
