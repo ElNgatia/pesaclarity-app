@@ -1,18 +1,21 @@
 version: 2
 updates:
   - package-ecosystem: pub
+    target-branch: dev
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
 
   - package-ecosystem: gradle
+    target-branch: dev
     directory: /android
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
+    target-branch: dev
     directory: /
     schedule:
       interval: monthly
