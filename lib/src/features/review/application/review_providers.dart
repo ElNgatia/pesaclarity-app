@@ -23,6 +23,7 @@ import '../../sms/application/sms_capture_providers.dart';
 import '../data/rayo_reader_runtime.dart';
 import '../data/reader_store.dart';
 import 'review_draft.dart';
+import 'skip_providers.dart';
 
 /// Opens `reader.weights` on rayo, the same in every build. Where rayo's
 /// library cannot load, the review inbox uses the rules reader. Override
@@ -66,6 +67,8 @@ final messageReaderProvider = FutureProvider<MessageReader>(
 /// item 5), never here.
 final pendingReviewProvider = StreamProvider<List<ReviewItem>>((ref) {
   final asking = ref.watch(askWhichLineProvider).value ?? true;
+  // Skipped messages wait in Profile › Sorting › Skipped instead.
+  final skipped = ref.watch(skippedKeysProvider);
   return ref
       .watch(reviewInboxRepositoryProvider)
       .watchPending()
@@ -73,7 +76,8 @@ final pendingReviewProvider = StreamProvider<List<ReviewItem>>((ref) {
         (items) => [
           for (final item in items)
             if (item.reason != pochiAskReason &&
-                (!asking || item.reason != whichLineReason))
+                (!asking || item.reason != whichLineReason) &&
+                !skipped.contains(skippedMessageKey(item.id)))
               item,
         ],
       );

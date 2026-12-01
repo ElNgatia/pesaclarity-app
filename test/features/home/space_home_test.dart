@@ -19,6 +19,7 @@ import 'package:pesaclarity/src/features/home/application/upcoming_bills_provide
 import 'package:pesaclarity/src/features/home/presentation/home_screen.dart';
 import 'package:pesaclarity/src/features/income/application/income_providers.dart';
 import 'package:pesaclarity/src/features/review/application/review_providers.dart';
+import 'package:pesaclarity/src/features/review/application/skip_providers.dart';
 import 'package:pesaclarity/src/features/sales/application/sales_providers.dart';
 import 'package:pesaclarity/src/features/spaces/application/business_setup_providers.dart';
 import 'package:pesaclarity/src/features/spaces/application/routing_providers.dart';
@@ -67,6 +68,8 @@ void main() {
             ),
           ),
           waitingPaymentsProvider.overrideWith((ref) async => waiting),
+          // Nothing skipped: no database stream left open when the test ends.
+          skippedItemsProvider.overrideWith((ref) => Stream.value(const [])),
           clockProvider.overrideWithValue(() => DateTime.utc(2026, 11, 20, 6)),
           activeSpaceProvider.overrideWithValue(
             const Space(

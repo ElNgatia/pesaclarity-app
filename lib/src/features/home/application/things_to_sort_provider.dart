@@ -18,6 +18,7 @@ import '../../income/application/income_providers.dart';
 import '../../onboarding/application/about_you_providers.dart';
 import '../../plan/application/budget_alert_providers.dart';
 import '../../review/application/review_providers.dart';
+import '../../review/application/skip_providers.dart';
 import '../../settings/application/week_start_provider.dart';
 import '../../sms/application/read_again.dart';
 import '../../spaces/application/restore_check_providers.dart';
@@ -27,6 +28,14 @@ import '../../support/domain/support.dart';
 import 'goal_dips_provider.dart';
 import 'home_safe_provider.dart';
 import 'not_yet_sorted_provider.dart';
+
+/// The names Things to sort skips its cards by (see `SkipThing`).
+const restoreCheckThing = 'restore-check';
+const readAgainThing = 'read-again';
+
+/// The weekly check-in of the week ending [end]: skipping one week's
+/// leaves the next.
+String checkInThing(CalendarDate end) => 'check-in:$end';
 
 /// Where a thing to sort is listed.
 enum SortGroup {
@@ -89,7 +98,9 @@ final thingsToSortProvider = Provider<List<SortThing>>((ref) {
   for (final dip in ref.watch(goalDipsProvider).value ?? const <GoalDip>[]) {
     if (!dip.seen) things.add(SortThing(needs, '${dip.goal.name} dipped'));
   }
-  if (ref.watch(oneSidedProvider).value != null) {
+  final skipped = ref.watch(skippedKeysProvider);
+  bool shown(String name) => !skipped.contains(skippedThingKey(name));
+  if (ref.watch(oneSidedProvider).value != null && shown(restoreCheckThing)) {
     things.add(const SortThing(needs, 'a restore check'));
   }
   if (ref.watch(readsMpesaHereProvider).value ?? false) {
@@ -116,10 +127,12 @@ final thingsToSortProvider = Provider<List<SortThing>>((ref) {
       habits != null &&
       habits.sundayCheckIn &&
       week != null &&
-      isCheckInDay(week.end, ref.watch(weekStartsOnProvider))) {
+      isCheckInDay(week.end, ref.watch(weekStartsOnProvider)) &&
+      shown(checkInThing(week.end))) {
     things.add(const SortThing(later, 'weekly check-in'));
   }
-  if (ref.watch(readAgainNoticeProvider).value != null) {
+  if (ref.watch(readAgainNoticeProvider).value != null &&
+      shown(readAgainThing)) {
     things.add(const SortThing(later, 'read again'));
   }
   final answers = ref.watch(aboutYouProvider).value;

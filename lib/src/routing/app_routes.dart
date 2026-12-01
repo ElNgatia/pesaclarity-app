@@ -46,11 +46,18 @@ abstract final class AppRoutes {
   /// Personal Home: everything that wants a moment, in one list.
   static const thingsToSort = '/home/sort';
 
+  /// Not yet sorted: spending with no category, money in with no name.
+  static const notYetSorted = '/home/sort/unsorted';
+
   /// Insights › Your month: until next money, runway, the month-end
   /// forecast and financial health.
   static const moreThisMonth = '/insights/month';
   static String reviewMessage(int id) => '/home/review/$id';
   static const profile = '/home/profile';
+
+  /// Profile › Sorting, and what was skipped.
+  static const sorting = '/home/profile/sorting';
+  static const skipped = '/home/profile/sorting/skipped';
   static const myAccounts = '/home/profile/accounts';
 
   /// Every account's balance, and the balance check.

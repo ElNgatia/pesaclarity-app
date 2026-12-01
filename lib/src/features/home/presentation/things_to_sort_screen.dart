@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
+import '../../../domain/habits/week_check_in.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
@@ -11,10 +12,15 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../accounts/presentation/line_questions.dart';
 import '../../app_status/presentation/app_notice_cards.dart';
+import '../../habits/application/habits_providers.dart';
 import '../../habits/presentation/habits_home_cards.dart';
 import '../../onboarding/presentation/about_you_cards.dart';
 import '../../plan/presentation/budget_alert_cards.dart';
+import '../../review/presentation/skip_widgets.dart';
+import '../../settings/application/week_start_provider.dart';
+import '../../sms/application/read_again.dart';
 import '../../sms/presentation/read_again_home_card.dart';
+import '../../spaces/application/restore_check_providers.dart';
 import '../../spaces/presentation/restore_check_card.dart';
 import '../../support/presentation/support_card.dart';
 import '../application/home_safe_provider.dart';
@@ -49,7 +55,7 @@ class ThingsToSortScreen extends ConsumerWidget {
           children: [
             Text(
               'Everything that wants a moment from you, in one place. Done '
-              'items leave the list.',
+              'items leave the list; skipped ones wait in Profile › Sorting.',
               style: theme.textTheme.bodyMedium!.copyWith(
                 color: PesaColors.of(context).textMuted,
               ),
@@ -68,11 +74,31 @@ class ThingsToSortScreen extends ConsumerWidget {
                 onTap: () => context.go(AppRoutes.plan),
               ),
             const GoalDipCards(),
-            const RestoreCheckCard(),
+            SkipThing(
+              name: restoreCheckThing,
+              title: 'The restore check',
+              askFirst: true,
+              shows: ref.watch(oneSidedProvider).value != null,
+              child: const RestoreCheckCard(),
+            ),
             const LineQuestionRows(),
             if (later) const SectionLabel('When you have time'),
-            const SundayCheckInCard(),
-            const ReadAgainHomeCard(),
+            if (ref.watch(weekCheckInProvider).value case final week?)
+              SkipThing(
+                name: checkInThing(week.end),
+                title: 'The weekly check-in',
+                shows:
+                    (ref.watch(habitSettingsProvider).value?.sundayCheckIn ??
+                        false) &&
+                    isCheckInDay(week.end, ref.watch(weekStartsOnProvider)),
+                child: const SundayCheckInCard(),
+              ),
+            SkipThing(
+              name: readAgainThing,
+              title: 'Read your messages again',
+              shows: ref.watch(readAgainNoticeProvider).value != null,
+              child: const ReadAgainHomeCard(),
+            ),
             const AboutYouHomeCard(),
             SupportHomeCard(moneyTight: ref.watch(homeMoneyTightProvider)),
             if (untilNext != null) ...[

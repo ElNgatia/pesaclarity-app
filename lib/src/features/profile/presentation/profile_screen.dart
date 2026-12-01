@@ -111,6 +111,14 @@ class ProfileScreen extends ConsumerWidget {
       trailing: const Icon(Icons.chevron_right),
       onTap: () => context.go(AppRoutes.categories),
     );
+    final sorting = ListTile(
+      key: const Key('profile-sorting'),
+      leading: const RowIcon(Icons.checklist_outlined),
+      title: const Text('Sorting'),
+      subtitle: const Text('What you skipped, to sort later'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.push(AppRoutes.sorting),
+    );
     final sources = ref.watch(incomeSourcesProvider).value;
     final income = ListTile(
       key: const Key('profile-income'),
@@ -329,6 +337,7 @@ class ProfileScreen extends ConsumerWidget {
       if (ref.watch(activeSpaceProvider).id == personalSpaceId) aboutYou,
       payees,
       categories,
+      sorting,
       currency,
       timezone,
       weekStarts,

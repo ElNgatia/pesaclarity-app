@@ -1589,3 +1589,23 @@ class DailyAmounts extends Table {
   @override
   Set<Column> get primaryKey => {day};
 }
+
+/// What the person skipped in Things to sort, Not yet sorted and Messages
+/// to check: it leaves those lists and their counts but stays in totals
+/// and Activity, and waits in Profile › Sorting › Skipped to be sorted
+/// later. Nothing learns from a skipped item.
+@DataClassName('SkippedItemRow')
+class SkippedItems extends Table {
+  /// `transaction:<id>`, `message:<id>` or `thing:<name>`.
+  TextColumn get key => text()();
+  DateTimeColumn get skippedAt => dateTime()();
+
+  /// How the Skipped list names it, such as `Naivas Westlands`.
+  TextColumn get title => text()();
+
+  /// The line under it, such as `KES 1,240 · no category`.
+  TextColumn get detail => text().withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}

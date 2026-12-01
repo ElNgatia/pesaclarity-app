@@ -230,7 +230,7 @@ void main() {
     final phone = await _start(tester);
     await _tap(tester, find.byKey(const Key('home-things-to-sort')));
     await _tap(tester, find.byKey(const Key('home-review')));
-    expect(_at(tester), startsWith('/activity?type=moneyIn'));
+    expect(_at(tester), AppRoutes.notYetSorted);
     await _backTo(tester, phone, AppRoutes.thingsToSort);
     await _backTo(tester, phone, AppRoutes.home);
     await _backLeaves(tester, phone);

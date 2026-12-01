@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../domain/ledger/activity_feed.dart';
 import '../../../domain/ledger/not_yet_sorted.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
@@ -44,16 +43,12 @@ class NotYetSortedCard extends ConsumerWidget {
   }
 
   /// Messages first, since checking them may name people too; otherwise
-  /// the money in that waits for a name.
+  /// Not yet sorted, with the money in that waits for a name.
   void _open(BuildContext context, NotYetSorted sorted) {
     if (sorted.messagesToCheck > 0) {
       context.push(AppRoutes.review);
       return;
     }
-    context.go(
-      AppRoutes.activityWith(
-        ActivityFilter(type: ActivityType.moneyIn, from: sorted.firstNotNamed),
-      ),
-    );
+    context.push(AppRoutes.notYetSorted);
   }
 }

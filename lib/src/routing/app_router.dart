@@ -58,8 +58,10 @@ import '../features/plan/presentation/plan_screen.dart';
 import '../features/privacy/presentation/policy_screen.dart';
 import '../features/privacy/presentation/privacy_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/review/presentation/not_yet_sorted_screen.dart';
 import '../features/review/presentation/review_inbox_screen.dart';
 import '../features/review/presentation/review_message_screen.dart';
+import '../features/review/presentation/sorting_screens.dart';
 import '../features/sales/presentation/sell_screen.dart';
 import '../features/security/application/app_lock_controller.dart';
 import '../features/sharing/presentation/approval_screens.dart';
@@ -252,6 +254,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   AppRoute(
                     path: 'sort',
                     builder: (context, state) => const ThingsToSortScreen(),
+                    routes: [
+                      AppRoute(
+                        path: 'unsorted',
+                        builder: (context, state) => const NotYetSortedScreen(),
+                      ),
+                    ],
                   ),
 
                   AppRoute(
@@ -275,6 +283,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     path: 'profile',
                     builder: (context, state) => const ProfileScreen(),
                     routes: [
+                      AppRoute(
+                        path: 'sorting',
+                        builder: (context, state) => const SortingScreen(),
+                        routes: [
+                          AppRoute(
+                            path: 'skipped',
+                            builder: (context, state) => const SkippedScreen(),
+                          ),
+                        ],
+                      ),
                       AppRoute(
                         path: 'accounts',
                         builder: (context, state) =>
