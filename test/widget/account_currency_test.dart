@@ -11,7 +11,7 @@ import 'package:pesaclarity/src/data/repositories/accounts_repository.dart';
 import 'package:pesaclarity/src/data/repositories/app_settings_repository.dart';
 import 'package:pesaclarity/src/features/accounts/presentation/my_accounts_settings_screen.dart';
 import 'package:pesaclarity/src/features/currency/application/currency_controller.dart';
-import 'package:pesaclarity/src/features/currency/data/rates_client.dart';
+import 'package:pesaclarity/src/features/currency/application/rates_settings.dart';
 import 'package:pesaclarity/src/theme/app_theme.dart';
 
 import '../helpers/test_app.dart';

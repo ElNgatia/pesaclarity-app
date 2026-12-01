@@ -19,7 +19,7 @@ import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/accounts/presentation/my_accounts_settings_screen.dart';
 import 'package:pesaclarity/src/features/activity/presentation/activity_screen.dart';
 import 'package:pesaclarity/src/features/currency/application/currency_controller.dart';
-import 'package:pesaclarity/src/features/currency/data/rates_client.dart';
+import 'package:pesaclarity/src/features/currency/application/rates_settings.dart';
 import 'package:pesaclarity/src/features/home/presentation/home_screen.dart';
 import 'package:pesaclarity/src/features/sms/application/message_recheck.dart';
 import 'package:pesaclarity/src/features/spaces/application/spaces_providers.dart';
