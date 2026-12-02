@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +8,7 @@ import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/category_seeds.dart';
+import '../../../data/repositories/manual_records.dart';
 import '../../../data/repositories/quick_records_repository.dart';
 import '../../../data/repositories/space_move_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
@@ -233,22 +233,16 @@ class PayYourselfController {
         name: cashAccountName,
         openingDate: CalendarDate.local(now).startInstant,
       );
-      await personal
-          .into(personal.transactions)
-          .insert(
-            TransactionsCompanion.insert(
-              accountId: account,
-              occurredAt: now,
-              amountMinor: amountMinor,
-              direction: TransactionDirection.inflow,
-              currency: Value(BaseCurrency.code),
-              source: TransactionSource.manual,
-              counterpartyName: Value(business),
-              categoryOverrideId: Value(
-                await ensureCategory(personal, as.seed),
-              ),
-            ),
-          );
+      await addManualRecord(
+        personal,
+        accountId: account,
+        occurredAt: now,
+        amountMinor: amountMinor,
+        direction: TransactionDirection.inflow,
+        currency: BaseCurrency.code,
+        counterpartyName: business,
+        categoryId: await ensureCategory(personal, as.seed),
+      );
       return;
     }
     final settings = _ref.read(mainSettingsRepositoryProvider);
@@ -264,22 +258,16 @@ class PayYourselfController {
         spaceId: space.id,
         spaceName: space.name,
       );
-      await personal
-          .into(personal.transactions)
-          .insert(
-            TransactionsCompanion.insert(
-              accountId: paidBy,
-              occurredAt: now,
-              amountMinor: amountMinor,
-              direction: TransactionDirection.inflow,
-              currency: Value(BaseCurrency.code),
-              source: TransactionSource.manual,
-              counterpartyName: Value(business),
-              categoryOverrideId: Value(
-                await ensureCategory(personal, as.seed),
-              ),
-            ),
-          );
+      await addManualRecord(
+        personal,
+        accountId: paidBy,
+        occurredAt: now,
+        amountMinor: amountMinor,
+        direction: TransactionDirection.inflow,
+        currency: BaseCurrency.code,
+        counterpartyName: business,
+        categoryId: await ensureCategory(personal, as.seed),
+      );
       return;
     }
     final on = lands is LandsOn
@@ -349,40 +337,30 @@ class PayYourselfController {
         account: line,
         spaceName: space.name,
       );
-      await personal
-          .into(personal.transactions)
-          .insert(
-            TransactionsCompanion.insert(
-              accountId: held,
-              occurredAt: now,
-              amountMinor: amountMinor,
-              direction: TransactionDirection.inflow,
-              currency: Value(owners.currency),
-              source: TransactionSource.manual,
-              counterpartyName: Value(space.name),
-              categoryOverrideId: Value(
-                await ensureCategory(personal, as.seed),
-              ),
-              linkId: Value(link),
-              linkedSpaceId: Value(space.id),
-            ),
-          );
+      await addManualRecord(
+        personal,
+        accountId: held,
+        occurredAt: now,
+        amountMinor: amountMinor,
+        direction: TransactionDirection.inflow,
+        currency: owners.currency,
+        counterpartyName: space.name,
+        categoryId: await ensureCategory(personal, as.seed),
+        linkId: link,
+        linkedSpaceId: space.id,
+      );
     });
-    await db
-        .into(db.transactions)
-        .insert(
-          TransactionsCompanion.insert(
-            accountId: ownersAccountId,
-            occurredAt: now,
-            amountMinor: amountMinor,
-            direction: TransactionDirection.outflow,
-            currency: Value(owners.currency),
-            source: TransactionSource.manual,
-            categoryOverrideId: Value(await ensureCategory(db, ownerPaySeed)),
-            linkId: Value(link),
-            linkedSpaceId: const Value(personalSpaceId),
-          ),
-        );
+    await addManualRecord(
+      db,
+      accountId: ownersAccountId,
+      occurredAt: now,
+      amountMinor: amountMinor,
+      direction: TransactionDirection.outflow,
+      currency: owners.currency,
+      categoryId: await ensureCategory(db, ownerPaySeed),
+      linkId: link,
+      linkedSpaceId: personalSpaceId,
+    );
     return true;
   }
 
@@ -451,11 +429,7 @@ class PayYourselfController {
     }
     if (matches.isEmpty) return 0;
     for (final MapEntry(key: w, value: transactionId) in matches.entries) {
-      await (personal.update(
-        personal.transactions,
-      )..where((t) => t.id.equals(transactionId))).write(
-        TransactionsCompanion(categoryOverrideId: Value(w.categoryId)),
-      );
+      await setCategoryOverride(personal, transactionId, w.categoryId);
     }
     final done = {for (final w in matches.keys) w.id};
     await _saveExpected(settings, [

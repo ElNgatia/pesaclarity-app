@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../data/repositories/accounts_repository.dart';
@@ -17,7 +16,6 @@ import '../../documents/application/document_providers.dart';
 import '../../insights/application/report_sharer.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../../tax/application/tax_providers.dart';
-import '../presentation/report_preview_screen.dart';
 import 'business_report_pdf.dart';
 import 'business_report_providers.dart';
 import 'report_content.dart';
@@ -43,22 +41,6 @@ final reportSettingsProvider =
     AsyncNotifierProvider<ReportSettingsController, ReportSettings>(
       ReportSettingsController.new,
     );
-
-/// Shows a finished PDF before it is shared; tests swap in a stand-in.
-typedef ReportPreviewer = Future<void> Function(
-  BuildContext context,
-  ReportDocument doc,
-  Uint8List pdf,
-);
-
-final reportPreviewerProvider = Provider<ReportPreviewer>(
-  (ref) =>
-      (context, doc, pdf) => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ReportPreviewScreen(doc: doc, pdf: pdf),
-        ),
-      ),
-);
 
 /// Makes and shares the open business's reports.
 class ReportMaker {

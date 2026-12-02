@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../domain/look/look_settings.dart';
@@ -75,13 +74,6 @@ class LookSettingsController extends AsyncNotifier<LookSettings> {
     }
   }
 }
-
-/// The app's [ThemeMode] for [choice].
-ThemeMode themeModeFor(ThemeChoice choice) => switch (choice) {
-  ThemeChoice.system => ThemeMode.system,
-  ThemeChoice.light => ThemeMode.light,
-  ThemeChoice.dark => ThemeMode.dark,
-};
 
 final lookSettingsProvider =
     AsyncNotifierProvider<LookSettingsController, LookSettings>(

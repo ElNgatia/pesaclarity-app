@@ -9,6 +9,22 @@ import '../../printing/presentation/print_sheet.dart';
 import '../application/report_content.dart';
 import '../application/report_maker.dart';
 
+/// Shows a finished PDF before it is shared; tests swap in a stand-in.
+typedef ReportPreviewer = Future<void> Function(
+  BuildContext context,
+  ReportDocument doc,
+  Uint8List pdf,
+);
+
+final reportPreviewerProvider = Provider<ReportPreviewer>(
+  (ref) =>
+      (context, doc, pdf) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ReportPreviewScreen(doc: doc, pdf: pdf),
+        ),
+      ),
+);
+
 /// The report's PDF as it will be shared, with Share and CSV under it.
 class ReportPreviewScreen extends ConsumerStatefulWidget {
   const ReportPreviewScreen({required this.doc, required this.pdf, super.key});

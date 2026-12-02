@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/money/money.dart';
@@ -7,6 +6,7 @@ import '../../../data/database/app_database.dart';
 import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/category_seeds.dart';
+import '../../../data/repositories/manual_records.dart';
 import '../../../data/repositories/quick_records_repository.dart';
 import '../../../data/repositories/space_move_repository.dart';
 import '../../../domain/spaces/money_between_spaces.dart';
@@ -201,24 +201,18 @@ class PutMoneyInController {
           account: line,
           spaceName: space.name,
         );
-        await personal
-            .into(personal.transactions)
-            .insert(
-              TransactionsCompanion.insert(
-                accountId: held,
-                occurredAt: now,
-                amountMinor: amountMinor,
-                direction: TransactionDirection.outflow,
-                currency: Value(line.currency),
-                source: TransactionSource.manual,
-                counterpartyName: Value(space.name),
-                categoryOverrideId: Value(
-                  await ensureCategory(personal, putIntoBusinessSeed),
-                ),
-                linkId: Value(link),
-                linkedSpaceId: Value(space.id),
-              ),
-            );
+        await addManualRecord(
+          personal,
+          accountId: held,
+          occurredAt: now,
+          amountMinor: amountMinor,
+          direction: TransactionDirection.outflow,
+          currency: line.currency,
+          counterpartyName: space.name,
+          categoryId: await ensureCategory(personal, putIntoBusinessSeed),
+          linkId: link,
+          linkedSpaceId: space.id,
+        );
       });
       final owners = await ensureOwnersAccount(
         db,
@@ -226,23 +220,17 @@ class PutMoneyInController {
         account: line,
         spaceName: 'Personal',
       );
-      await db
-          .into(db.transactions)
-          .insert(
-            TransactionsCompanion.insert(
-              accountId: owners,
-              occurredAt: now,
-              amountMinor: amountMinor,
-              direction: TransactionDirection.inflow,
-              currency: Value(line.currency),
-              source: TransactionSource.manual,
-              categoryOverrideId: Value(
-                await ensureCategory(db, ownerCapitalSeed),
-              ),
-              linkId: Value(link),
-              linkedSpaceId: const Value(personalSpaceId),
-            ),
-          );
+      await addManualRecord(
+        db,
+        accountId: owners,
+        occurredAt: now,
+        amountMinor: amountMinor,
+        direction: TransactionDirection.inflow,
+        currency: line.currency,
+        categoryId: await ensureCategory(db, ownerCapitalSeed),
+        linkId: link,
+        linkedSpaceId: personalSpaceId,
+      );
       return true;
     }
 
@@ -276,20 +264,16 @@ class PutMoneyInController {
             name: cashAccountName,
             openingDate: CalendarDate.local(now).startInstant,
           );
-      await personal
-          .into(personal.transactions)
-          .insert(
-            TransactionsCompanion.insert(
-              accountId: cash,
-              occurredAt: now,
-              amountMinor: amountMinor,
-              direction: TransactionDirection.outflow,
-              currency: Value(BaseCurrency.code),
-              source: TransactionSource.manual,
-              counterpartyName: Value(space.name),
-              categoryOverrideId: Value(category),
-            ),
-          );
+      await addManualRecord(
+        personal,
+        accountId: cash,
+        occurredAt: now,
+        amountMinor: amountMinor,
+        direction: TransactionDirection.outflow,
+        currency: BaseCurrency.code,
+        counterpartyName: space.name,
+        categoryId: category,
+      );
       return true;
     }
     await _ref

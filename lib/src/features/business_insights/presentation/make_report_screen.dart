@@ -15,6 +15,7 @@ import '../../../theme/pesa_colors.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../application/report_maker.dart';
 import 'business_insights_screen.dart';
+import 'report_preview_screen.dart';
 
 /// Make a report: who it is for, the period, what goes in, the cover, its
 /// style, and a name to make it again in one tap.

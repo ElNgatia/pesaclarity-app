@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +7,7 @@ import '../../../data/database/app_database.dart';
 import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/category_seeds.dart';
+import '../../../data/repositories/manual_records.dart';
 import '../../../data/repositories/quick_records_repository.dart';
 import '../../../data/repositories/sales_repository.dart';
 import '../../../data/repositories/stock_repository.dart';
@@ -402,32 +402,24 @@ class SalesController {
   /// [e] is other income, neither a sale nor a customer paying.
   Future<void> otherIncome(LedgerEntry e) async {
     final category = await ensureCategory(_db, otherBusinessIncomeSeed);
-    await (_db.update(_db.transactions)..where((t) => t.id.equals(e.id))).write(
-      TransactionsCompanion(categoryOverrideId: Value(category)),
-    );
+    await setCategoryOverride(_db, e.id, category);
   }
 
   /// Books a drawer difference at Close the day: cash up for more than the
   /// records, down for less.
   Future<void> bookCashDifference(int differenceMinor) async {
     if (differenceMinor == 0) return;
-    await _db
-        .into(_db.transactions)
-        .insert(
-          TransactionsCompanion.insert(
-            accountId: await _cashAccount(),
-            occurredAt: _now(),
-            amountMinor: differenceMinor.abs(),
-            direction: differenceMinor > 0
-                ? TransactionDirection.inflow
-                : TransactionDirection.outflow,
-            source: TransactionSource.manual,
-            item: const Value('Close the day'),
-            categoryOverrideId: Value(
-              await ensureCategory(_db, cashDifferenceSeed),
-            ),
-          ),
-        );
+    await addManualRecord(
+      _db,
+      accountId: await _cashAccount(),
+      occurredAt: _now(),
+      amountMinor: differenceMinor.abs(),
+      direction: differenceMinor > 0
+          ? TransactionDirection.inflow
+          : TransactionDirection.outflow,
+      item: 'Close the day',
+      categoryId: await ensureCategory(_db, cashDifferenceSeed),
+    );
   }
 
   /// A waiting record was paid in cash after all.

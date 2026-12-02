@@ -15,21 +15,14 @@ lib/src/features/balances/application/balances_providers.dart -> package:drift/d
 lib/src/features/categoriser/application/auto_categoriser.dart -> package:drift/drift.dart
 lib/src/features/review/application/review_draft.dart -> package:drift/drift.dart
 lib/src/features/review/application/review_providers.dart -> package:drift/drift.dart
-lib/src/features/sales/application/pay_yourself.dart -> package:drift/drift.dart
-lib/src/features/sales/application/put_money_in.dart -> package:drift/drift.dart
-lib/src/features/sales/application/sales_providers.dart -> package:drift/drift.dart
 lib/src/features/sms/application/message_recheck.dart -> package:drift/drift.dart
 lib/src/features/sms/application/sms_ingestor.dart -> package:drift/drift.dart
 lib/src/features/sms/application/transaction_mapping.dart -> package:drift/drift.dart
 
 [application-imports-presentation]
 lib/src/features/backup/application/backup_labels.dart -> lib/src/shared/offline_messages.dart
-lib/src/features/business_insights/application/report_content.dart -> lib/src/shared/format/ledger_labels.dart
-lib/src/features/business_insights/application/report_maker.dart -> lib/src/features/business_insights/presentation/report_preview_screen.dart
 
 [application-imports-widgets]
-lib/src/features/business_insights/application/report_maker.dart -> package:material_ui/material_ui.dart
-lib/src/features/look/application/look_providers.dart -> package:material_ui/material_ui.dart
 lib/src/features/security/application/app_lock_controller.dart -> package:flutter/widgets.dart
 
 [domain-not-pure]
@@ -53,7 +46,5 @@ lib/src/features/ask/model/slm_model_licence.dart
 lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/database/database_providers.dart
 lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/repositories/fuliza_tracking.dart
 lib/src/features/backup/presentation/restore_flow.dart -> lib/src/features/backup/data/backup_location.dart
-lib/src/features/books/presentation/money_screen.dart -> lib/src/data/database/app_database.dart
 lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/database/app_database.dart
-lib/src/features/home/presentation/add_menu.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
 lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/transactions_repository.dart

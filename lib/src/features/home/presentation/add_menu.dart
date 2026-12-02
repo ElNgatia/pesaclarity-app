@@ -9,7 +9,7 @@ import '../../../theme/pesa_colors.dart';
 import '../../activity/presentation/add_transaction_sheet.dart';
 import '../../sales/presentation/records_sheets.dart';
 import '../../spaces/application/spaces_providers.dart';
-import '../../statements/data/pdf_text_extractor.dart';
+import '../../statements/application/statement_import_available.dart';
 
 /// Add a transaction or import a statement; a business can also pay its
 /// owner. Without a PDF engine (the F-Droid build) there is no import.
@@ -17,7 +17,7 @@ Future<void> showAddMenu(BuildContext context, {bool business = false}) async {
   final canImport = ProviderScope.containerOf(
     context,
     listen: false,
-  ).read(statementImportAvailableProvider);
+  ).read(canImportStatementsProvider);
   final choice = await showAppSheet<_AddChoice>(
     context: context,
     builder: (context) => SheetBody(
@@ -88,7 +88,7 @@ class MainAddButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final business = ref.watch(activeSpaceProvider).kind == SpaceKind.business;
-    final canImport = ref.watch(statementImportAvailableProvider);
+    final canImport = ref.watch(canImportStatementsProvider);
     // Without a PDF engine (the F-Droid build) there is only one choice.
     final tooltip = business
         ? 'Sell'
