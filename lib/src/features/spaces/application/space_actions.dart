@@ -20,6 +20,11 @@ Future<void> switchToSpace(WidgetRef ref, String spaceId) =>
 void answerSpaceQuestion(WidgetRef ref) =>
     ref.read(spaceQuestionProvider.notifier).answered();
 
+/// Whether to ask which space to open before the app opens.
+final askSpaceQuestionProvider = Provider<bool>(
+  (ref) => ref.watch(spaceQuestionProvider),
+);
+
 /// Which space the app opens in: the last one, or one chosen.
 final openSpaceSettingProvider = Provider<String>(
   (ref) => ref.watch(openSpaceChoiceProvider),

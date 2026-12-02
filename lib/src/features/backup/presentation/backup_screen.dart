@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
+import '../../../domain/backup/backup_entry.dart';
+import '../../../domain/backup/backup_settings.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/semantic_ids.dart';
@@ -13,8 +15,6 @@ import '../../../theme/pesa_colors.dart';
 import '../application/backup_labels.dart';
 import '../application/backup_providers.dart';
 import '../application/backup_service.dart';
-import '../data/backup_location.dart';
-import '../data/backup_settings_repository.dart';
 import 'restore_flow.dart';
 
 /// Backup and restore, under Profile.

@@ -27,6 +27,7 @@ import '../../categoriser/presentation/category_suggestion_sheet.dart';
 import '../../currency/presentation/payment_rate_card.dart';
 import '../../documents/presentation/receipt_sheet.dart';
 import '../../income/presentation/what_was_this_sheet.dart';
+import '../../lending/application/lending_actions.dart';
 import '../../lending/application/lending_providers.dart';
 import '../../lending/presentation/loan_from_transaction.dart';
 import '../../savings/application/savings_providers.dart';

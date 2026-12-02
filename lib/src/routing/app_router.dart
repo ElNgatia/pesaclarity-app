@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../data/database/database_providers.dart';
 import '../domain/ledger/activity_feed.dart';
 import '../domain/time/calendar.dart';
 import '../features/accounts/presentation/choose_accounts_screen.dart';
@@ -69,6 +68,7 @@ import '../features/sharing/presentation/share_screens.dart';
 import '../features/sms/presentation/connect_messages_screen.dart';
 import '../features/sms/presentation/paste_messages_screen.dart';
 import '../features/sms/presentation/sms_scan_screen.dart';
+import '../features/spaces/application/space_actions.dart';
 import '../features/spaces/application/spaces_providers.dart';
 import '../features/spaces/presentation/add_space_screen.dart';
 import '../features/spaces/presentation/business_or_personal_screen.dart';
@@ -117,7 +117,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final to = onboardingRedirect(
         onboarded.value,
         state.matchedLocation,
-        askSpace: ref.read(spaceQuestionProvider),
+        askSpace: ref.read(askSpaceQuestionProvider),
         restore: ref.read(restoreAfterSetupProvider),
       );
       if (to == AppRoutes.backup) {

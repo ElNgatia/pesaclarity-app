@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../core/backup/backup.dart';
 import '../../../core/time/clock.dart';
+import '../../../domain/backup/backup_entry.dart';
+import '../../../domain/backup/backup_settings.dart';
 import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/brand_tokens.dart';
@@ -15,8 +17,6 @@ import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/backup_actions.dart';
 import '../application/backup_providers.dart';
-import '../data/backup_location.dart';
-import '../data/backup_settings_repository.dart';
 
 /// Minimum passphrase length for new backups.
 const minPassphraseLength = 8;

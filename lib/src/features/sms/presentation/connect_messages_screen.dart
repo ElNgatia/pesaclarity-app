@@ -12,18 +12,8 @@ import '../../../shared/widgets/marks.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../onboarding/application/onboarding_controller.dart';
 import '../../onboarding/presentation/setup_parts.dart';
-import '../../statements/data/pdf_text_extractor.dart';
-import '../data/sms_source.dart';
-
-/// The Shortcuts automation that passes messages to the app on iPhone.
-final shortcutConnectionProvider = Provider<ShortcutConnection>(
-  (ref) => const ShortcutSmsSource(),
-);
-
-/// When the automation last passed a message, or null before the first.
-final lastShortcutMessageProvider = FutureProvider.autoDispose<DateTime?>(
-  (ref) => ref.watch(shortcutConnectionProvider).lastArrival(),
-);
+import '../../statements/application/statement_import_available.dart';
+import '../application/sms_actions.dart';
 
 /// `just now`, `12 min ago`, `today, 08:10`, `Yesterday, 21:05` or
 /// `Fri 23 Oct`.
@@ -175,7 +165,7 @@ class _ConnectMessagesScreenState extends ConsumerState<ConnectMessagesScreen> {
                     'Shortcuts only passes new messages. A statement, or '
                     'messages you paste, bring in the ones before.',
                 children: [
-                  if (ref.watch(statementImportAvailableProvider))
+                  if (ref.watch(canImportStatementsProvider))
                     ListTile(
                       key: const Key('connect-import-past'),
                       leading: const Icon(Icons.upload_file_outlined),

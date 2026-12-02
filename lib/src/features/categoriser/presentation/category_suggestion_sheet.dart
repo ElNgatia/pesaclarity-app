@@ -19,6 +19,7 @@ import '../../../shared/widgets/sections.dart';
 import '../../../theme/brand_tokens.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../lending/application/lending_actions.dart';
 import '../../lending/presentation/loan_from_transaction.dart';
 import '../../payees/application/payee_merge.dart';
 import '../../payees/presentation/category_picker.dart';

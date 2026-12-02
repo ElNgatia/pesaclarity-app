@@ -5,8 +5,7 @@ import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/states.dart';
 import '../application/app_lock_controller.dart';
-import '../data/biometric_authenticator.dart';
-import '../data/screen_capture_blocker.dart';
+import '../application/security_actions.dart';
 import '../domain/lock_settings.dart';
 import 'pin_entry_screens.dart';
 
@@ -22,9 +21,8 @@ class SecuritySettingsCard extends ConsumerWidget {
       appLockControllerProvider.select((state) => state.settings),
     );
     final controller = ref.read(appLockControllerProvider.notifier);
-    final biometricAvailable =
-        ref.watch(biometricAvailableProvider).value ?? false;
-    final canBlockScreenCapture = ref.watch(canBlockScreenCaptureProvider);
+    final biometricAvailable = ref.watch(fingerprintUnlockAvailableProvider);
+    final canBlockScreenCapture = ref.watch(offersScreenCaptureSettingProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
