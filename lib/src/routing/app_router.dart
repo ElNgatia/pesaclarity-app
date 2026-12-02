@@ -51,6 +51,7 @@ import '../features/payees/presentation/payees_screen.dart';
 import '../features/people/presentation/people_screen.dart';
 import '../features/people/presentation/reminder_messages_screen.dart';
 import '../features/people/presentation/statement_screen.dart';
+import '../features/plan/presentation/my_plan_screen.dart';
 import '../features/plan/presentation/payday_screen.dart';
 import '../features/plan/presentation/plan_screen.dart';
 import '../features/privacy/presentation/policy_screen.dart';
@@ -518,6 +519,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   AppRoute(
                     path: 'payday',
                     builder: (context, state) => const PaydayScreen(),
+                  ),
+                  AppRoute(
+                    path: 'my-plan',
+                    builder: (context, state) => const MyPlanScreen(),
                   ),
                 ],
               ),

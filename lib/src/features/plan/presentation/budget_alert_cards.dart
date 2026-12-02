@@ -12,7 +12,6 @@ import '../../../shared/widgets/choice_menu.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../reminders/application/reminders_controller.dart';
 import '../../reminders/presentation/budget_share.dart';
-import '../application/budget_alert_providers.dart';
 
 String _kes(BuildContext context, int minor) =>
     shownMoney(context, minor, withCurrency: true);
@@ -92,33 +91,6 @@ class BudgetAlertCard extends StatelessWidget {
           onTap: onTap,
         ),
       ),
-    );
-  }
-}
-
-/// Plan's budget alerts, at the top of this month.
-class PlanBudgetAlerts extends ConsumerWidget {
-  const PlanBudgetAlerts({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final alerts = ref.watch(budgetAlertsProvider).value ?? const [];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final alert in alerts)
-          BudgetAlertCard(
-            alert,
-            inPlan: true,
-            onTap: () => showCategoryAlertSheet(
-              context,
-              categoryId: alert.categoryId,
-              name: alert.name,
-              usedMinor: alert.usedMinor,
-              plannedMinor: alert.plannedMinor,
-            ),
-          ),
-      ],
     );
   }
 }

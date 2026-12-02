@@ -266,7 +266,26 @@ Future<void> snap(WidgetTester tester, {String? variant}) async {
   await _write(tester, variant);
 }
 
-Future<void> _write(WidgetTester tester, String? variant) async {
+/// Writes the whole of the screen's first list, however long, to
+/// `<variant>-<theme>.png`: the phone made as tall as the list needs.
+Future<void> snapFull(WidgetTester tester, {required String variant}) async {
+  final position = tester
+      .state<ScrollableState>(find.byType(Scrollable).first)
+      .position;
+  final extra = position.maxScrollExtent * phonePixelRatio;
+  final size = Size(phoneSize.width, phoneSize.height + extra);
+  tester.view.physicalSize = size;
+  await settleFrames(tester);
+  await _write(tester, variant, size: size);
+  tester.view.physicalSize = phoneSize;
+  await settleFrames(tester);
+}
+
+Future<void> _write(
+  WidgetTester tester,
+  String? variant, {
+  Size size = phoneSize,
+}) async {
   final stem = checkAccessibility
       ? '${variant ?? _name}-${_current!.substring(_name!.length + 1)}'
       : variant == null
@@ -274,7 +293,7 @@ Future<void> _write(WidgetTester tester, String? variant) async {
       : '$variant-${_dark ? 'dark' : 'light'}';
   final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
   await tester.runAsync(() async {
-    final image = await layer.toImage(Offset.zero & phoneSize);
+    final image = await layer.toImage(Offset.zero & size);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     const dir = checkAccessibility ? accessibilityDir : screenshotsDir;

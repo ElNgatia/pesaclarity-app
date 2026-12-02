@@ -154,14 +154,14 @@ void main() {
     await pumpScreen(tester, db, const PlanScreen());
 
     expect(find.text('Nov 2026'), findsOneWidget);
-    expect(find.text('Planned of expected income'), findsOneWidget);
-    expect(find.text('181,600'), findsWidgets);
-    expect(find.text('32,000'), findsOneWidget);
+    expect(find.text('32,000 planned'), findsOneWidget);
+    expect(find.text('of 181,600 income · 149,600 free'), findsOneWidget);
     expect(find.text('Living 32,000'), findsOneWidget);
 
-    expect(find.text('Done'), findsOneWidget);
-    expect(find.text('Over'), findsOneWidget);
-    expect(find.text('In progress'), findsOneWidget);
+    // Only going over is said in words; the bar shows the rest.
+    expect(find.text('Over by 1,420'), findsOneWidget);
+    expect(find.text('In progress'), findsNothing);
+    expect(find.text('Done'), findsNothing);
     expect(find.text('15,000 of 15,000'), findsOneWidget);
     expect(find.text('6,420 of 5,000'), findsOneWidget);
 
@@ -174,7 +174,7 @@ void main() {
 
     await tester.tap(find.text('Pending only'));
     await tester.pumpAndSettle();
-    expect(find.text('Done'), findsNothing);
+    expect(find.text('15,000 of 15,000'), findsNothing);
     expect(find.text('Show all'), findsOneWidget);
   });
 
@@ -260,11 +260,11 @@ void main() {
 
     expect(find.text('Gift'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('34,500'),
+      find.text('34,500 planned'),
       -200,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.text('34,500'), findsOneWidget);
+    expect(find.text('34,500 planned'), findsOneWidget);
   });
 
   testAppWidgets('closes finished months and carries unpaid bills', (
@@ -286,6 +286,8 @@ void main() {
       -200,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.ensureVisible(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
     expect(find.text('Oct 2026'), findsOneWidget);

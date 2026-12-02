@@ -119,6 +119,9 @@ abstract final class AppRoutes {
 
   static const plan = '/plan';
   static const payday = '/plan/payday';
+
+  /// Plan › My plan: how long money must last, the pace and what to protect.
+  static const myPlan = '/plan/my-plan';
   static const goals = '/goals';
   static const debts = '/goals/debts';
   static const lending = '/goals/lending';

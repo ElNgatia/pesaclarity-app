@@ -51,7 +51,7 @@ void main() {
 
     const tabs = {
       'Activity': 'Search payee, amount, note',
-      'Plan': 'Planned of expected income',
+      'Plan': 'By category',
       'Goals': 'Saving for',
       'Insights': 'Your insights show here',
       'Home': 'Safe to spend today',

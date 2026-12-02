@@ -361,3 +361,19 @@ final accountsRepositoryProvider = Provider<AccountsRepository>(
     converter: ref.watch(currencyConverterProvider),
   ),
 );
+
+/// Day-to-day accounts (everything but SACCO and money market accounts)
+/// and when the first of them opened; null without any.
+Future<({List<AccountOpening> accounts, DateTime opened})?> dayToDayOpenings(
+  AccountsRepository repository,
+) async {
+  final accounts = (await repository.openings())
+      .where((a) => !a.isSavings)
+      .toList();
+  if (accounts.isEmpty) return null;
+  var opened = accounts.first.openingDate;
+  for (final a in accounts) {
+    if (a.openingDate.isBefore(opened)) opened = a.openingDate;
+  }
+  return (accounts: accounts, opened: opened);
+}

@@ -58,6 +58,8 @@ class UntilNextMoney {
     this.pinned = false,
     this.fromUsualDay = false,
     this.fulizaOwedMinor = 0,
+    this.protectedMinor = 0,
+    this.pickedLastDay = false,
   });
 
   /// Works out today's amount.
@@ -71,6 +73,11 @@ class UntilNextMoney {
   /// history show it. [bills] itemise [billsMinor]. A [pinnedDailyMinor] is
   /// the daily amount the person chose to make it last, used instead of the
   /// worked-out one.
+  ///
+  /// A [lastDay] the person picked ends the plan there instead of the day
+  /// before the next money. [protectedDailyMinor] is the usual daily spend
+  /// of the categories the person protects: that much for each day of the
+  /// plan is set aside before the daily amount, as bills are.
   factory UntilNextMoney.calculate({
     required CalendarDate today,
     required NextMoneyBasis basis,
@@ -84,13 +91,15 @@ class UntilNextMoney {
     List<BillDue> bills = const [],
     int? pinnedDailyMinor,
     int fulizaOwedMinor = 0,
+    CalendarDate? lastDay,
+    int protectedDailyMinor = 0,
   }) {
     final onHand = onHandAtStartMinor < 0 ? 0 : onHandAtStartMinor;
     final buffer = onHand * nextMoneyBufferPercent ~/ 100;
-    final usable = onHand - buffer - billsMinor;
     final knowsUsualDay =
         historyDays >= usualDayHistoryDays && usualTodayMinor > 0;
     final planDays = switch (basis) {
+      _ when lastDay != null => _atLeastOne(today.daysUntil(lastDay) + 1),
       NextMoneyBasis.rhythm when nextMoney != null =>
         today.daysUntil(nextMoney) < 1 ? 1 : today.daysUntil(nextMoney),
       NextMoneyBasis.noDate when paceMinor > 0 => _atLeastOne(
@@ -103,9 +112,12 @@ class UntilNextMoney {
     final days =
         !knowsUsualDay &&
             basis != NextMoneyBasis.rhythm &&
+            lastDay == null &&
             planDays < newPlanDays
         ? newPlanDays
         : planDays;
+    final protected = protectedDailyMinor <= 0 ? 0 : protectedDailyMinor * days;
+    final usable = onHand - buffer - billsMinor - protected;
     final affordable = usable <= 0 ? 0 : usable ~/ days;
     final fromUsualDay = knowsUsualDay && usualTodayMinor < affordable;
     final worked = fromUsualDay ? usualTodayMinor : affordable;
@@ -114,7 +126,7 @@ class UntilNextMoney {
     final daily = usable <= 0 ? 0 : pinnedDailyMinor ?? worked;
     final lastsDays = paceMinor <= 0
         ? null
-        : (onHand - billsMinor) ~/ paceMinor;
+        : (onHand - billsMinor - protected) ~/ paceMinor;
     return UntilNextMoney(
       today: today,
       basis: basis,
@@ -132,6 +144,8 @@ class UntilNextMoney {
       pinned: pinnedDailyMinor != null && usable > 0,
       fromUsualDay: pinnedDailyMinor == null && fromUsualDay,
       fulizaOwedMinor: fulizaOwedMinor,
+      protectedMinor: protected,
+      pickedLastDay: lastDay != null,
     );
   }
 
@@ -145,10 +159,17 @@ class UntilNextMoney {
   /// Fuliza owed, already taken off [onHandMinor].
   final int fulizaOwedMinor;
 
+  /// The usual spend of protected categories, set aside for the plan's days.
+  final int protectedMinor;
+
+  /// Whether the plan ends on a day the person picked.
+  final bool pickedLastDay;
+
   /// Whether bills and the buffer leave nothing to spend, or the accounts
   /// are below zero.
   bool get nothingSafe =>
-      onHandMinor <= 0 || onHandMinor - bufferMinor - billsMinor <= 0;
+      onHandMinor <= 0 ||
+      onHandMinor - bufferMinor - billsMinor - protectedMinor <= 0;
 
   /// Whether the accounts together are below zero.
   bool get belowZero => onHandMinor < 0;
@@ -185,7 +206,7 @@ class UntilNextMoney {
 
   /// Whether the usual pace would use the money up before [lastDay].
   bool get runsOutEarly =>
-      basis != NextMoneyBasis.noDate &&
+      (basis != NextMoneyBasis.noDate || pickedLastDay) &&
       lastsUntil != null &&
       lastsUntil!.isBefore(lastDay);
 
@@ -194,6 +215,7 @@ class UntilNextMoney {
     final spare =
         (onHandMinor < 0 ? 0 : onHandMinor) -
         billsMinor -
+        protectedMinor -
         bufferMinor -
         dailyMinor * days;
     return spare < 0 ? 0 : spare;

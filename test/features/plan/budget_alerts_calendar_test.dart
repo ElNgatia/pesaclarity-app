@@ -12,18 +12,15 @@ import '../../helpers/test_app.dart';
 import 'plan_screen_test.dart' as plan;
 
 void main() {
-  testAppWidgets('a category over its plan shows a card at the top of Plan', (
+  testAppWidgets('Plan shows going over on the row, not in a card', (
     tester,
   ) async {
     final db = openTestDatabase();
     await tester.runAsync(() => plan.seedNovember(db));
     await plan.pumpScreen(tester, db, const PlanScreen());
 
-    expect(find.text('Eating out is over its plan'), findsOneWidget);
-    expect(find.textContaining('1,420 over, 5 days left'), findsOneWidget);
-    // Transport, at 58%, waits for 80%.
-    expect(find.textContaining('Transport'), findsWidgets);
-    expect(find.text('Transport is over its plan'), findsNothing);
+    expect(find.text('Eating out is over its plan'), findsNothing);
+    expect(find.text('Over by 1,420'), findsOneWidget);
   });
 
   testAppWidgets('a category gets its own share from its Plan row', (
@@ -52,10 +49,8 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Done'));
     await tester.pumpAndSettle();
 
+    // The row keeps its own share; the alert itself shows on Home.
     expect(find.textContaining('warns at 50%'), findsWidgets);
-    await tester.drag(find.byType(ListView), const Offset(0, 3000));
-    await tester.pumpAndSettle();
-    expect(find.text('Transport has used 58% of its plan'), findsOneWidget);
   });
 
   testAppWidgets('bills show as a calendar, and the choice is kept', (
@@ -67,6 +62,8 @@ void main() {
 
     final calendar = find.byKey(const Key('plan-bills-calendar'));
     await tester.scrollUntilVisible(calendar, 300);
+    await tester.ensureVisible(calendar);
+    await tester.pumpAndSettle();
     await tester.tap(calendar);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bills-calendar')), findsOneWidget);
