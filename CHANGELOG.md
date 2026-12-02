@@ -2,6 +2,28 @@
 
 All notable changes to the app. Versions follow [semantic versioning](https://semver.org): until 1.0, a `feat` bumps the minor version and a `fix` the patch. Entries from 0.2.0 on are written by release-please from commit titles (pull request titles until pull requests into `dev` were rebase-merged).
 
+## [0.5.16](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.15...v0.5.16) (2026-12-02)
+
+
+### Features
+
+* act on audit decisions for taps, links and dead ends ([#535](https://github.com/pesaclarity/pesaclarity-app/issues/535)) ([59ea2a9](https://github.com/pesaclarity/pesaclarity-app/commit/59ea2a91935031f1612ecce7cb19e97aa787ac5f))
+* **home:** days within your daily amount ([#520](https://github.com/pesaclarity/pesaclarity-app/issues/520)) ([482f760](https://github.com/pesaclarity/pesaclarity-app/commit/482f76043c6cef199c7dcb8df49c6a6591aed15d))
+* **home:** keep a daily amount for the monthly figure too ([#533](https://github.com/pesaclarity/pesaclarity-app/issues/533)) ([34025f6](https://github.com/pesaclarity/pesaclarity-app/commit/34025f6949c70d0914ea0f30137769f3f6bde430))
+* **home:** store each day's daily amount ([#519](https://github.com/pesaclarity/pesaclarity-app/issues/519)) ([97986d2](https://github.com/pesaclarity/pesaclarity-app/commit/97986d226c6d130340e868d79c3943e24223c8f7))
+* **home:** streak freezes and reminders ([#521](https://github.com/pesaclarity/pesaclarity-app/issues/521)) ([e4b116c](https://github.com/pesaclarity/pesaclarity-app/commit/e4b116c5bea4711db7ed4e730051d3f6f545f6f9))
+* **insights:** filters ([#527](https://github.com/pesaclarity/pesaclarity-app/issues/527)) ([e17c4f3](https://github.com/pesaclarity/pesaclarity-app/commit/e17c4f37c57017cb802423b956033f22fa3e85c6))
+* **insights:** merge Your month into Insights and tidy its controls ([#544](https://github.com/pesaclarity/pesaclarity-app/issues/544)) ([18ba027](https://github.com/pesaclarity/pesaclarity-app/commit/18ba027b32cf6f228132240b2d24fb9572fad3f0))
+* **insights:** monthly look-back ([#529](https://github.com/pesaclarity/pesaclarity-app/issues/529)) ([6ac64d3](https://github.com/pesaclarity/pesaclarity-app/commit/6ac64d331107d84cf46509a223051dd8da78c963))
+* make small cash that doesn't break a no-spend day a setting ([#540](https://github.com/pesaclarity/pesaclarity-app/issues/540)) ([d39694b](https://github.com/pesaclarity/pesaclarity-app/commit/d39694b97207d83ef0ea7e75f10cf6fbd8c3f38d))
+* **review:** Skip ([#531](https://github.com/pesaclarity/pesaclarity-app/issues/531)) ([41671b2](https://github.com/pesaclarity/pesaclarity-app/commit/41671b2af6f43527ea1c4dbc69a23e5cd7fb0c3f))
+* **review:** Start sorting from… ([#532](https://github.com/pesaclarity/pesaclarity-app/issues/532)) ([b0cb304](https://github.com/pesaclarity/pesaclarity-app/commit/b0cb304d675e74122bab2e0065a3e9a1f04463da))
+
+
+### Fixes
+
+* audit clear-cut fixes (links, privacy, dead code) ([#534](https://github.com/pesaclarity/pesaclarity-app/issues/534)) ([c8c0b6e](https://github.com/pesaclarity/pesaclarity-app/commit/c8c0b6ee60ad48c57dcc4ad523b4fa531f94ef92))
+
 ## [0.5.15](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.14...v0.5.15) (2026-11-30)
 
 
