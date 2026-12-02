@@ -54,8 +54,20 @@ class ShareScanScreen extends StatefulWidget {
 }
 
 class _ShareScanScreenState extends State<ShareScanScreen> {
+  // Every QR code read, as the 3.x ReaderWidget reported them, so a wrong
+  // code's problem shows again while it stays in view.
+  final _controller = ScannerController(
+    formats: {BarcodeFormat.qrCode},
+    detection: DetectionMode.continuous,
+  );
   String? _problem;
   var _done = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,16 +101,15 @@ class _ShareScanScreenState extends State<ShareScanScreen> {
               child: Text(_problem!, key: const Key('scan-problem')),
             ),
           Expanded(
-            child: ReaderWidget(
-              codeFormat: Format.qrCode,
-              showGallery: false,
-              showToggleCamera: false,
-              onScan: (code) {
+            child: BarcodeScanner(
+              controller: _controller,
+              onDetect: (capture) {
                 if (_done) return;
-                final problem = scannedProblem(code.text, widget.expect);
+                final text = capture.barcode.text;
+                final problem = scannedProblem(text, widget.expect);
                 if (problem == null) {
                   _done = true;
-                  Navigator.of(context).pop(code.text!.trim());
+                  Navigator.of(context).pop(text.trim());
                 } else {
                   setState(() => _problem = problem);
                 }
