@@ -28,19 +28,18 @@ void main() {
             file.readAsStringSync().contains('.createUnpinned('))
           file.path.replaceAll(r'\', '/'),
     ]..sort();
-    expect(users, [
-      'lib/src/features/ask/model/ask_model_controller.dart',
-      'lib/src/features/backup/application/backup_providers.dart',
-      'lib/src/features/currency/data/rates_client.dart',
-    ]);
-    final model = File(users.first).readAsStringSync();
+    const modelFile = 'lib/src/features/ask/model/ask_model_controller.dart';
+    const providersFile =
+        'lib/src/features/backup/application/backup_providers.dart';
+    const ratesFile = 'lib/src/data/currency/rates_client.dart';
+    expect(users, [ratesFile, modelFile, providersFile]);
+    final model = File(modelFile).readAsStringSync();
     expect('.createUnpinned('.allMatches(model), hasLength(1));
     expect(model, isNot(contains('Authorization')));
-    users.removeAt(0);
-    final rates = File(users.last).readAsStringSync();
+    final rates = File(ratesFile).readAsStringSync();
     expect('.createUnpinned('.allMatches(rates), hasLength(1));
     expect(rates, isNot(contains('Authorization')));
-    final providers = File(users.first).readAsStringSync();
+    final providers = File(providersFile).readAsStringSync();
     expect('.createUnpinned('.allMatches(providers), hasLength(1));
     expect(
       providers.indexOf('.createUnpinned('),

@@ -7,7 +7,7 @@ import '../../domain/accounts/account_reference.dart';
 import '../../domain/accounts/mpesa_family.dart';
 import '../../domain/accounts/mpesa_lines.dart';
 import '../../domain/ledger/balances.dart';
-import '../../features/currency/application/currency_controller.dart';
+import '../currency/currency_service.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
 

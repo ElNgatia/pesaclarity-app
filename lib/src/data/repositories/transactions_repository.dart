@@ -14,7 +14,7 @@ import '../../domain/ledger/own_accounts.dart';
 import '../../domain/ledger/own_transfers.dart';
 import '../../domain/payees/payee_directory.dart';
 import '../../domain/payees/payee_identifier.dart';
-import '../../features/currency/application/currency_controller.dart';
+import '../currency/currency_service.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
 import 'message_links.dart';
@@ -803,7 +803,7 @@ class DriftTransactionsRepository implements TransactionsRepository {
           },
           // The rates kept with the space, not [_converter]: pairing then
           // does not depend on whether the app had read them yet.
-          rateOn: dayRatesOf(await CurrencyController.storedConverter(_db)),
+          rateOn: dayRatesOf(await CurrencyService.storedConverter(_db)),
           declined: declined,
         );
         final all = [...pairs, for (final t in across) t.pair];
