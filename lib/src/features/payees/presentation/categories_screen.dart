@@ -2,8 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/app_database.dart';
+import '../../../domain/categories/category_info.dart';
 import '../../../domain/categories/default_categories.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/export/export_tables.dart';
 import '../../../domain/insights/category_breakdown.dart';
 import '../../../domain/insights/insights_filter.dart';
@@ -26,7 +27,7 @@ class CategoriesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = PesaColors.of(context);
-    final async = ref.watch(categoriesProvider);
+    final async = ref.watch(categoryInfosProvider);
     final appBar = AppBar(title: const Text('Categories'));
     final all = async.value;
     if (all == null) {
@@ -113,7 +114,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     super.dispose();
   }
 
-  Future<void> _add(Category parent) async {
+  Future<void> _add(CategoryInfo parent) async {
     final name = cleanCategoryName(_name.text);
     if (name == null) return;
     setState(() => _adding = true);
@@ -137,7 +138,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = PesaColors.of(context);
-    final all = ref.watch(categoriesProvider).value;
+    final all = ref.watch(categoryInfosProvider).value;
     final asked = all?.where((c) => c.id == widget.categoryId).firstOrNull;
     final category = asked?.parentId == null
         ? asked
@@ -279,7 +280,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     );
   }
 
-  Future<void> _rename(BuildContext context, Category category) async {
+  Future<void> _rename(BuildContext context, CategoryInfo category) async {
     final controller = TextEditingController(text: category.name);
     final name = await showAdaptiveDialog<String>(
       context: context,
@@ -320,8 +321,8 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
 
   Future<void> _subcategory(
     BuildContext context,
-    Category parent,
-    Category sub,
+    CategoryInfo parent,
+    CategoryInfo sub,
   ) async {
     final action = await showAppSheet<String>(
       context: context,

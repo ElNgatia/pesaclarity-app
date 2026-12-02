@@ -289,7 +289,7 @@ class _Body extends ConsumerWidget {
           currency: r.currency,
           occurredAt: r.occurredAt,
           outflow: !isIn,
-          onEdit: () => showEditTransactionSheet(context, r),
+          onEdit: () => showEditTransactionSheet(context, detail.manualEntry),
         ),
         const SizedBox(height: 16),
         PaymentRateCard(r),

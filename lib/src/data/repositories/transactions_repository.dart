@@ -5,18 +5,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/exchange_rates.dart';
 import '../../core/money/money.dart';
+import '../../domain/accounts/account_info.dart';
+import '../../domain/categories/category_info.dart';
 import '../../domain/categories/default_categories.dart';
 import '../../domain/ledger/balances.dart';
 import '../../domain/ledger/cross_currency_transfers.dart';
 import '../../domain/ledger/ledger_entry.dart';
+import '../../domain/ledger/manual_entry.dart';
 import '../../domain/ledger/message_identity.dart';
 import '../../domain/ledger/own_accounts.dart';
 import '../../domain/ledger/own_transfers.dart';
 import '../../domain/payees/payee_directory.dart';
 import '../../domain/payees/payee_identifier.dart';
+import '../../domain/payees/payee_info.dart';
 import '../currency/currency_service.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
+import '../mappers/account_mappers.dart';
+import '../mappers/category_mappers.dart';
+import '../mappers/payee_mappers.dart';
+import '../mappers/transaction_mappers.dart';
 import 'message_links.dart';
 import 'message_twins_store.dart';
 import 'own_moves.dart';
@@ -139,14 +147,14 @@ class TransactionDetail {
   });
 
   final TransactionRecord record;
-  final Account account;
-  final Payee? payee;
+  final AccountInfo account;
+  final PayeeInfo? payee;
 
   /// The override, or else the payee's default, or auto-category; null is Uncategorised.
-  final Category? category;
+  final CategoryInfo? category;
 
   /// The payee's default category, which applies without an override.
-  final Category? payeeCategory;
+  final CategoryInfo? payeeCategory;
 
   final bool isCategoryAuto;
 
@@ -155,6 +163,10 @@ class TransactionDetail {
   final bool needsPurpose;
 
   bool get isCategoryOverridden => record.categoryOverrideId != null;
+
+  /// The transaction as its Edit form fills in from it, when it was typed
+  /// in by hand.
+  ManualEntry get manualEntry => record.toManualEntry();
 
   /// The other party's raw identifier, for naming the payee.
   PayeeIdentifier? get counterparty {
@@ -963,14 +975,16 @@ class DriftTransactionsRepository implements TransactionsRepository {
           : null;
       return TransactionDetail(
         record: record,
-        account: row.readTable(_db.accounts),
-        payee: payee,
-        payeeCategory: payeeCategory,
-        category: isOverridden
-            ? await category(record.categoryOverrideId)
-            : needsPurpose
-            ? null
-            : (payeeCategory ?? autoCategory),
+        account: row.readTable(_db.accounts).toInfo(),
+        payee: payee?.toInfo(),
+        payeeCategory: payeeCategory?.toInfo(),
+        category:
+            (isOverridden
+                    ? await category(record.categoryOverrideId)
+                    : needsPurpose
+                    ? null
+                    : (payeeCategory ?? autoCategory))
+                ?.toInfo(),
         isCategoryAuto:
             !isOverridden && payeeCategory == null && autoCategory != null,
         needsPurpose: needsPurpose,

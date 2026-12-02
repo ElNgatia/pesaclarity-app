@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/core/time/clock.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
+import 'package:pesaclarity/src/domain/categories/category_info.dart';
 import 'package:pesaclarity/src/domain/ledger/activity_feed.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/activity/presentation/activity_screen.dart';
@@ -287,7 +288,7 @@ void main() {
 
   test('Activity filters read as an Ask bar', () {
     final today = CalendarDate(2026, 11, 13);
-    const food = Category(
+    const food = CategoryInfo(
       id: 4,
       name: 'Food',
       type: CategoryType.expense,

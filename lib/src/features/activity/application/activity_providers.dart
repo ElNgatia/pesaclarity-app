@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/time/clock.dart';
 import '../../../data/database/app_database.dart';
 import '../../../data/database/database_providers.dart';
+import '../../../data/mappers/category_mappers.dart';
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/categories_repository.dart';
 import '../../../data/repositories/journal_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/books/journal_balances.dart';
+import '../../../domain/categories/category_info.dart';
 import '../../../domain/ledger/activity_feed.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/time/calendar.dart';
@@ -57,6 +59,14 @@ final activityCategoriesProvider = StreamProvider<Map<int, Category>>(
       .watchAll()
       .map((list) => {for (final c in list) c.id: c}),
 );
+
+/// Categories by id, as the screens see them.
+final activityCategoryInfosProvider =
+    Provider<AsyncValue<Map<int, CategoryInfo>>>(
+      (ref) => ref
+          .watch(activityCategoriesProvider)
+          .whenData((all) => {for (final c in all.values) c.id: c.toInfo()}),
+    );
 
 /// Clears the app setting [key], such as a note once it is closed.
 Future<void> clearSettingNote(WidgetRef ref, String key) =>

@@ -1,14 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/database/app_database.dart';
+import '../../../data/mappers/category_mappers.dart';
 import '../../../data/repositories/categories_repository.dart';
 import '../../../data/repositories/payees_repository.dart';
 import '../../../data/repositories/tags_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
+import '../../../domain/categories/category_info.dart';
 
 /// Every category, by name.
 final categoriesProvider = StreamProvider<List<Category>>(
   (ref) => ref.watch(categoriesRepositoryProvider).watchAll(),
+);
+
+/// Every category, by name, as the screens see them.
+final categoryInfosProvider = Provider<AsyncValue<List<CategoryInfo>>>(
+  (ref) => ref
+      .watch(categoriesProvider)
+      .whenData((all) => [for (final c in all) c.toInfo()]),
 );
 
 /// Every tag with how many transactions carry it, by name.

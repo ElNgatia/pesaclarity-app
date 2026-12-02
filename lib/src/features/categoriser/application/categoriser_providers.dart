@@ -3,14 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../data/database/app_database.dart';
+import '../../../data/mappers/category_mappers.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/categories_repository.dart';
 import '../../../data/repositories/category_suggestions_repository.dart';
+import '../../../domain/categories/category_info.dart';
 import '../../../domain/categoriser/categoriser.dart';
 import '../../../domain/categoriser/learning.dart';
 import '../../../domain/categoriser/similar_payees.dart';
 import '../../../domain/categoriser/suggester.dart';
 import '../../../domain/categoriser/trainable.dart';
+import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/privacy/consent.dart';
 import '../../ask/data/ask_model_store.dart' show AssetReader;
 import '../../privacy/application/consent_controller.dart';
@@ -86,6 +89,29 @@ final loadedCategoriserProvider = FutureProvider<LoadedCategoriser>((
 final categoryListProvider = StreamProvider<List<Category>>(
   (ref) => ref.watch(categoriesRepositoryProvider).watchAll(),
 );
+
+/// The person's categories, by name, as the screens see them.
+final categoryInfoListProvider = Provider<AsyncValue<List<CategoryInfo>>>(
+  (ref) => ref
+      .watch(categoryListProvider)
+      .whenData((all) => [for (final c in all) c.toInfo()]),
+);
+
+/// Keeps that [entry] is [categoryId], and how that stood against
+/// [suggestion], so the categoriser learns from it.
+Future<void> confirmEntryCategory(
+  ProviderContainer container,
+  LedgerEntry entry, {
+  required int categoryId,
+  CategorySuggestion? suggestion,
+}) => container
+    .read(categorySuggestionsRepositoryProvider)
+    .confirm(
+      entry,
+      categoryId: categoryId,
+      at: container.read(clockProvider)(),
+      suggestion: suggestion,
+    );
 
 final _correctionsProvider = StreamProvider<Map<String, int>>(
   (ref) => ref.watch(categorySuggestionsRepositoryProvider).watchCorrections(),

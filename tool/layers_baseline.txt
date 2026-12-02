@@ -52,16 +52,8 @@ lib/src/features/ask/model/slm_model_licence.dart
 [presentation-imports-data]
 lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/database/database_providers.dart
 lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/repositories/fuliza_tracking.dart
-lib/src/features/activity/presentation/activity_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/activity/presentation/add_transaction_sheet.dart -> lib/src/data/database/app_database.dart
 lib/src/features/backup/presentation/restore_flow.dart -> lib/src/features/backup/data/backup_location.dart
 lib/src/features/books/presentation/money_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/categoriser/presentation/category_suggestion_sheet.dart -> lib/src/data/database/app_database.dart
-lib/src/features/categoriser/presentation/category_suggestion_sheet.dart -> lib/src/data/repositories/categories_repository.dart
-lib/src/features/categoriser/presentation/category_suggestion_sheet.dart -> lib/src/data/repositories/category_suggestions_repository.dart
 lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/database/app_database.dart
 lib/src/features/home/presentation/add_menu.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
-lib/src/features/payees/presentation/categories_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/payees/presentation/category_picker.dart -> lib/src/data/database/app_database.dart
-lib/src/features/payees/presentation/payee_sheet.dart -> lib/src/data/database/app_database.dart
 lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/transactions_repository.dart

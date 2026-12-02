@@ -8,10 +8,12 @@ import '../../../core/money/balance_visibility.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
+import '../../../domain/accounts/account_info.dart';
 import '../../../domain/accounts/mpesa_family.dart';
+import '../../../domain/categories/category_info.dart';
 import '../../../domain/categories/subcategories.dart';
 import '../../../domain/categoriser/suggester.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/ledger/activity_feed.dart';
 import '../../../domain/ledger/activity_lines.dart';
 import '../../../domain/ledger/fuliza_debt.dart';
@@ -36,6 +38,7 @@ import '../../../theme/app_typography.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../accounts/application/mpesa_lines_providers.dart';
+import '../../accounts/application/my_accounts_providers.dart';
 import '../../accounts/application/pochi_ask.dart';
 import '../../accounts/domain/institution.dart';
 import '../../accounts/presentation/pochi_prompt_card.dart';
@@ -63,7 +66,7 @@ import '../application/activity_providers.dart';
 import 'move_chosen.dart';
 
 /// The names of [accounts] by id.
-Map<int, String> _names(Map<int, Account> accounts) => {
+Map<int, String> _names(Map<int, AccountInfo> accounts) => {
   for (final MapEntry(:key, :value) in accounts.entries) key: value.name,
 };
 
@@ -138,7 +141,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final from = _filter.from ?? today.addDays(-activityPageDays * _pages);
     final loaded = ref.watch(activityEntriesProvider(from));
     final entries = loaded.value ?? const <LedgerEntry>[];
-    final plain = ref.watch(activityAccountsProvider).value ?? const {};
+    final plain = ref.watch(accountInfosProvider).value ?? const {};
     final addedByOnly = ref.watch(addedByLinesProvider).value ?? const {};
     final waiting = ref.watch(myWaitingLinesProvider).value ?? const {};
     // "Added by Brian · you asked to change it to 540 · Waiting for
@@ -157,7 +160,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     // The menu names each M-Pesa line; the rows do only where this space
     // reads more than one, and money between two lines is titled by their
     // names alone.
-    final named = withLineNames(plain, lineAccounts);
+    final named = withLineInfoNames(plain, lineAccounts);
     final bothLines = lineAccounts.length > 1;
     final accounts = bothLines ? named : plain;
     final transferNames = bothLines
@@ -172,7 +175,8 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
       for (final MapEntry(:key, :value) in named.entries)
         if (!hiddenLines.contains(key)) key: value,
     };
-    final categories = ref.watch(activityCategoriesProvider).value ?? const {};
+    final categories =
+        ref.watch(activityCategoryInfosProvider).value ?? const {};
     final suggester = ref.watch(categorySuggesterProvider);
     final fulizaAuto = ref.watch(fulizaAutoProvider).value ?? const {};
     final base = ref.watch(baseCurrencyProvider);
@@ -405,8 +409,8 @@ class _Filters extends StatelessWidget {
   });
 
   final ActivityFilter filter;
-  final Map<int, Account> accounts;
-  final Map<int, Category> categories;
+  final Map<int, AccountInfo> accounts;
+  final Map<int, CategoryInfo> categories;
   final void Function(ActivityFilter Function(ActivityFilter)) onChanged;
 
   @override
@@ -614,16 +618,16 @@ class _ActivityRow extends StatelessWidget {
 
   /// The base currency's code, when the list holds other currencies too.
   final String? code;
-  final Map<int, Account> accounts;
+  final Map<int, AccountInfo> accounts;
 
   /// The accounts as an own transfer's title names them: an M-Pesa line by
   /// its name alone. [accounts] when not given.
-  final Map<int, Account>? transferNames;
+  final Map<int, AccountInfo>? transferNames;
   final String? Function(LedgerEntry) categoryName;
 
   /// "Lent to Grace" for a transaction linked to a loan; null otherwise.
   final String? Function(LedgerEntry) loanLabel;
-  final Map<int, Category> categories;
+  final Map<int, CategoryInfo> categories;
   final CategorySuggestion? Function(LedgerEntry) suggest;
   final void Function(LedgerEntry, CategorySuggestion) onAccept;
 
@@ -1087,7 +1091,7 @@ class _Avatar extends StatelessWidget {
 class _FixedNote extends ConsumerWidget {
   const _FixedNote({required this.accounts, required this.onSeeThem});
 
-  final Map<int, Account> accounts;
+  final Map<int, AccountInfo> accounts;
   final ValueChanged<int> onSeeThem;
 
   Future<void> _close(WidgetRef ref) async {
@@ -1210,7 +1214,7 @@ class _Choosable extends StatelessWidget {
 /// 1 to 27 Oct", or null when nothing is filtered.
 (String, String)? askAboutFilter(
   ActivityFilter filter,
-  Map<int, Category> categories,
+  Map<int, CategoryInfo> categories,
   CalendarDate today,
 ) {
   final category = filter.categoryId == null

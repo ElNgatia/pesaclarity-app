@@ -16,6 +16,7 @@ extension AccountToInfo on Account {
     product: product,
     hidden: hidden,
     countsOnHand: countsOnHand,
+    linkedAccountId: linkedAccountId,
   );
 }
 

@@ -21,6 +21,19 @@ Future<LoanLink?> loanLinkOfCategory(
   return moneyLent?.id == categoryId ? link : null;
 }
 
+/// [loanLinkOfCategory] read with the open space's categories.
+Future<LoanLink?> loanLinkOfChosenCategory(
+  ProviderContainer container,
+  List<LoanLink> links,
+  LoanSubject subject,
+  int categoryId,
+) => loanLinkOfCategory(
+  container.read(categoriesRepositoryProvider),
+  links,
+  subject,
+  categoryId,
+);
+
 /// Hands [text] to the phone's share sheet, to send as a reminder.
 Future<void> shareReminder(WidgetRef ref, String text) =>
     ref.read(reminderSharerProvider).share(text);

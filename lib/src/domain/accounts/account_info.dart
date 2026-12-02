@@ -15,6 +15,7 @@ class AccountInfo {
     this.product,
     this.hidden = false,
     this.countsOnHand,
+    this.linkedAccountId,
   });
 
   final int id;
@@ -41,6 +42,26 @@ class AccountInfo {
   /// type.
   final bool? countsOnHand;
 
+  /// For an account kept for money between spaces: the account in the
+  /// other space it is held on; null otherwise.
+  final int? linkedAccountId;
+
+  /// This account under another [name], such as its M-Pesa line's.
+  AccountInfo copyWith({String? name}) => AccountInfo(
+    id: id,
+    name: name ?? this.name,
+    type: type,
+    currency: currency,
+    openingBalanceMinor: openingBalanceMinor,
+    openingDate: openingDate,
+    institutionId: institutionId,
+    reference: reference,
+    product: product,
+    hidden: hidden,
+    countsOnHand: countsOnHand,
+    linkedAccountId: linkedAccountId,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is AccountInfo &&
@@ -54,7 +75,8 @@ class AccountInfo {
       other.reference == reference &&
       other.product == product &&
       other.hidden == hidden &&
-      other.countsOnHand == countsOnHand;
+      other.countsOnHand == countsOnHand &&
+      other.linkedAccountId == linkedAccountId;
 
   @override
   int get hashCode => Object.hash(
@@ -69,5 +91,6 @@ class AccountInfo {
     product,
     hidden,
     countsOnHand,
+    linkedAccountId,
   );
 }

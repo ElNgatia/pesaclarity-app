@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
+import 'package:pesaclarity/src/domain/categories/category_info.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/activity/presentation/add_transaction_sheet.dart';
 import 'package:pesaclarity/src/features/payees/presentation/category_picker.dart';
@@ -13,12 +14,13 @@ import 'package:pesaclarity/src/theme/app_theme.dart';
 import '../domain/fixtures.dart';
 import '../helpers/test_app.dart';
 
-Category _category(int id, String name, {bool daily = false}) => Category(
-  id: id,
-  name: name,
-  type: CategoryType.expense,
-  isDailySpending: daily,
-);
+CategoryInfo _category(int id, String name, {bool daily = false}) =>
+    CategoryInfo(
+      id: id,
+      name: name,
+      type: CategoryType.expense,
+      isDailySpending: daily,
+    );
 
 void main() {
   group('mostUsedCategories', () {

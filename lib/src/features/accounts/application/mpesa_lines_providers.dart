@@ -784,6 +784,17 @@ Map<int, Account> withLineNames(
         : value.copyWith(name: '${value.name} · ${lines[key]!.label}'),
 };
 
+/// [withLineNames] for accounts as the screens see them.
+Map<int, AccountInfo> withLineInfoNames(
+  Map<int, AccountInfo> all,
+  Map<int, MpesaLine> lines,
+) => {
+  for (final MapEntry(:key, :value) in all.entries)
+    key: lines[key] == null
+        ? value
+        : value.copyWith(name: '${value.name} · ${lines[key]!.label}'),
+};
+
 /// Line accounts given to another space, left empty here: kept out of
 /// lists of accounts.
 final hiddenLineAccountsProvider = Provider<Set<int>>((ref) {
