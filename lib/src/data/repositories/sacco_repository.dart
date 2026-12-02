@@ -1,31 +1,14 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/accounts/sacco.dart';
 import '../../domain/time/calendar.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
 import 'sacco_links.dart';
 
-/// A SACCO's loan as the person types it.
-class SaccoLoanInput {
-  const SaccoLoanInput({
-    required this.owedMinor,
-    required this.monthlyMinor,
-    this.rateBasisPoints,
-    this.checkOff = true,
-    this.checkOffDay,
-  });
-
-  final int owedMinor;
-  final int monthlyMinor;
-  final int? rateBasisPoints;
-
-  /// Repaid by check-off from salary; otherwise by the SACCO's paybill.
-  final bool checkOff;
-
-  /// The payday the check-off is taken on, as a day of the month.
-  final int? checkOffDay;
-}
+export '../../domain/accounts/sacco.dart'
+    show SaccoActivity, SaccoActivityKind, SaccoLoanInput;
 
 /// SACCO accounts: one account each, holding deposits, shares and a loan.
 class SaccoRepository {
@@ -254,27 +237,6 @@ class SaccoRepository {
     list.sort((a, b) => b.at.compareTo(a.at));
     return list.take(limit).toList();
   }
-}
-
-enum SaccoActivityKind { deposit, takenOut, loanByPaybill, checkOff }
-
-/// One line of a SACCO's recent activity.
-class SaccoActivity {
-  const SaccoActivity({
-    required this.at,
-    required this.signedMinor,
-    required this.kind,
-    this.from,
-    this.ownTransfer = false,
-  });
-
-  final DateTime at;
-  final int signedMinor;
-  final SaccoActivityKind kind;
-
-  /// The account a deposit came from.
-  final String? from;
-  final bool ownTransfer;
 }
 
 final saccoRepositoryProvider = Provider<SaccoRepository>(

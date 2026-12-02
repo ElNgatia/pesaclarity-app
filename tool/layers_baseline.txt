@@ -56,21 +56,9 @@ lib/src/features/ask/model/slm_generator.dart
 lib/src/features/ask/model/slm_model_licence.dart
 
 [presentation-imports-data]
-lib/src/features/accounts/presentation/account_currency_screen.dart -> lib/src/data/database/app_database.dart
-lib/src/features/accounts/presentation/account_page.dart -> lib/src/data/database/app_database.dart
-lib/src/features/accounts/presentation/account_page.dart -> lib/src/data/repositories/account_edits.dart
-lib/src/features/accounts/presentation/account_page.dart -> lib/src/data/repositories/accounts_repository.dart
-lib/src/features/accounts/presentation/account_page.dart -> lib/src/data/repositories/transactions_repository.dart
 lib/src/features/accounts/presentation/line_questions.dart -> lib/src/data/database/app_database.dart
-lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/database/app_database.dart
 lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/database/database_providers.dart
 lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/repositories/fuliza_tracking.dart
-lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/database/app_database.dart
-lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/repositories/debts_repository.dart
-lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/repositories/sacco_links.dart
-lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/repositories/sacco_repository.dart
-lib/src/features/accounts/presentation/sacco_screens.dart -> lib/src/data/repositories/transactions_repository.dart
 lib/src/features/activity/presentation/activity_screen.dart -> lib/src/data/database/app_database.dart
 lib/src/features/activity/presentation/add_transaction_sheet.dart -> lib/src/data/database/app_database.dart
 lib/src/features/backup/presentation/restore_flow.dart -> lib/src/features/backup/data/backup_location.dart

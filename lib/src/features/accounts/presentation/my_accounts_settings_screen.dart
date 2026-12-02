@@ -5,11 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/currency_data.dart';
 import '../../../core/money/money.dart';
-import '../../../data/database/app_database.dart' hide Tag;
 import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/fuliza_tracking.dart';
+import '../../../domain/accounts/account_info.dart';
 import '../../../domain/accounts/account_reference.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
+import '../../../domain/accounts/sacco.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/semantic_ids.dart';
@@ -25,6 +26,8 @@ import '../../sms/presentation/paste_messages_screen.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../application/mpesa_family_providers.dart';
 import '../application/mpesa_lines_providers.dart';
+import '../application/my_accounts_providers.dart';
+import '../application/sacco_providers.dart';
 import '../domain/institution.dart';
 import 'account_page.dart';
 import 'line_questions.dart';
@@ -45,7 +48,7 @@ class MyAccountsSettingsScreen extends ConsumerWidget {
     final colors = PesaColors.of(context);
     final base =
         ref.watch(currencyControllerProvider).value?.base ?? BaseCurrency.code;
-    final loaded = ref.watch(activityAccountsProvider);
+    final loaded = ref.watch(namedAccountsProvider);
     final lineAccounts = ref.watch(readLineAccountsProvider);
     final hidden = ref.watch(hiddenLineAccountsProvider);
     final lines = ref.watch(mpesaLinesProvider).value ?? MpesaLines.empty;
@@ -68,22 +71,23 @@ class MyAccountsSettingsScreen extends ConsumerWidget {
     final saccoIds = {
       for (final (a, _)
           in ref.watch(saccosProvider).value ??
-              const <(Account, SaccoDetailsRow)>[])
+              const <(AccountInfo, SaccoDetails)>[])
         a.id,
     };
     final saccoHoldings = ref.watch(saccoHoldingsProvider);
-    final named = withLineNames({...?loaded.value}, lineAccounts);
+    final inLineOrder = loaded.value ?? const <AccountInfo>[];
+    final named = {for (final a in inLineOrder) a.id: a};
     // Savings apps, such as Chumz, have a card of their own. A line given
     // to another space leaves an empty account here, not shown.
     final accounts = [
-      for (final a in named.values)
+      for (final a in inLineOrder)
         if (a.product == null &&
             !a.hidden &&
             !saccoIds.contains(a.id) &&
             !hidden.contains(a.id) &&
             !grouped.contains(a.id))
           a,
-    ]..sort(byLineOrder(lines, lineAccounts.keys));
+    ];
     // Accounts the person hid, still in totals and history.
     final hiddenByPerson = [
       for (final a in named.values)
@@ -246,7 +250,7 @@ class MyAccountsSettingsScreen extends ConsumerWidget {
 /// SIM 1`, or by its balance where the phone reports no SIM.
 String _fromLine(
   BuildContext context,
-  Account account,
+  AccountInfo account,
   Map<String, Institution> institutions,
   MpesaLine? line,
 ) {
@@ -375,7 +379,7 @@ class _TrackFulizaRow extends ConsumerWidget {
 class _AccountRow extends StatelessWidget {
   const _AccountRow({required this.account, required this.from});
 
-  final Account account;
+  final AccountInfo account;
   final String from;
 
   @override
@@ -431,7 +435,7 @@ class HiddenAccountsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accounts = [
       for (final a
-          in (ref.watch(activityAccountsProvider).value ?? const {}).values)
+          in (ref.watch(accountInfosProvider).value ?? const {}).values)
         if (a.hidden) a,
     ];
     final institutions = {

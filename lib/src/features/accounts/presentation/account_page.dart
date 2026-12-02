@@ -3,11 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart' hide Tag;
-import '../../../data/repositories/account_edits.dart';
-import '../../../data/repositories/accounts_repository.dart';
-import '../../../data/repositories/transactions_repository.dart';
+import '../../../domain/accounts/account_info.dart';
 import '../../../domain/accounts/account_reference.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/ledger/balances.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_labels.dart';
@@ -24,6 +22,8 @@ import '../../../theme/pesa_colors.dart';
 import '../../activity/application/activity_providers.dart';
 import '../../balances/application/balances_providers.dart';
 import '../../balances/presentation/set_balance_sheet.dart';
+import '../application/account_actions.dart';
+import '../application/my_accounts_providers.dart';
 import '../domain/institution.dart';
 import 'account_currency_screen.dart';
 
@@ -154,16 +154,6 @@ Future<void> openAccountPage(BuildContext context, int accountId) =>
       ),
     );
 
-/// How many transactions an account has, and the first and last.
-final accountStatsProvider = FutureProvider.autoDispose
-    .family<({int count, DateTime? first, DateTime? last}), int>((
-      ref,
-      accountId,
-    ) {
-      ref.watch(ledgerChangesProvider);
-      return ref.watch(accountEditsProvider).stats(accountId);
-    });
-
 /// My accounts › an account: its name, type, currency, last digits,
 /// opening balance and date, whether it counts in On hand, and Hide from
 /// lists, with Set the balance and Remove. An account read from messages
@@ -182,7 +172,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   final _name = TextEditingController();
   final _digits = TextEditingController();
   final _opening = TextEditingController();
-  Account? _loaded;
+  AccountInfo? _loaded;
   late AccountType _type;
   late CalendarDate _openedOn;
   bool? _counts;
@@ -197,7 +187,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     super.dispose();
   }
 
-  void _load(Account a) {
+  void _load(AccountInfo a) {
     _loaded = a;
     _name.text = a.name;
     _digits.text = AccountReference.tryParse(a.reference)?.lastDigits ?? '';
@@ -223,9 +213,9 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     setState(() => _saving = true);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final edits = ref.read(accountEditsProvider);
     final byHand = account.institutionId == null;
-    await edits.save(
+    await saveAccount(
+      ref,
       account.id,
       name: _name.text,
       type: byHand ? _type : null,
@@ -235,7 +225,6 @@ class _AccountPageState extends ConsumerState<AccountPage> {
       setCountsOnHand: byHand,
     );
     if (byHand) {
-      final repository = ref.read(accountsRepositoryProvider);
       final opening =
           AmountField.amountFrom(_opening.text, currency: account.currency) ??
           account.openingBalanceMinor;
@@ -243,7 +232,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
           ? account.openingDate
           : _openedOn.startInstant;
       if (opening != account.openingBalanceMinor || at != account.openingDate) {
-        await repository.setOpening(account.id, opening, at);
+        await setAccountOpening(ref, account.id, opening, at);
       }
     }
     navigator.pop();
@@ -256,7 +245,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = ref.watch(activityAccountsProvider);
+    final accounts = ref.watch(accountInfosProvider);
     final account = accounts.value?[widget.accountId];
     if (account != null && _loaded?.id != account.id) _load(account);
     final balance = ref
@@ -349,7 +338,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
 
   List<Widget> _byHand(
     BuildContext context,
-    Account account,
+    AccountInfo account,
     AccountBalance? balance,
   ) {
     final theme = Theme.of(context);
@@ -492,7 +481,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
 
   List<Widget> _fromMessages(
     BuildContext context,
-    Account account,
+    AccountInfo account,
     AccountBalance? balance,
   ) {
     final theme = Theme.of(context);
@@ -579,11 +568,10 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     ];
   }
 
-  Future<void> _remove(Account account, AccountBalance? balance) async {
+  Future<void> _remove(AccountInfo account, AccountBalance? balance) async {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final edits = ref.read(accountEditsProvider);
-    final stats = await edits.stats(account.id);
+    final stats = await accountStats(ref, account.id);
     if (!mounted) return;
     void done(String text) {
       navigator.pop();
@@ -607,7 +595,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
         action: 'Remove',
       );
       if (!yes) return;
-      await edits.delete(account.id);
+      await deleteAccount(ref, account.id);
       done(AccountEditText.removed(account.name));
       return;
     }
@@ -626,7 +614,8 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     if (outcome == null || !mounted) return;
     switch (outcome) {
       case RemoveHide():
-        await edits.save(
+        await saveAccount(
+          ref,
           account.id,
           hidden: true,
           countsOnHand: false,
@@ -634,10 +623,10 @@ class _AccountPageState extends ConsumerState<AccountPage> {
         );
         done(AccountEditText.hidden(account.name));
       case RemoveMove(:final toId):
-        await edits.moveAndRemove(account.id, toId);
+        await moveAndRemoveAccount(ref, account.id, toId);
         done(AccountEditText.removed(account.name));
       case RemoveDelete():
-        await edits.delete(account.id);
+        await deleteAccount(ref, account.id);
         done(AccountEditText.removed(account.name));
     }
   }
@@ -677,7 +666,7 @@ class RemoveAccountSheet extends ConsumerStatefulWidget {
     super.key,
   });
 
-  final Account account;
+  final AccountInfo account;
   final int count;
   final DateTime? first;
   final DateTime? last;

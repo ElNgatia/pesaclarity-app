@@ -3,15 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/exchange_rates.dart';
 import '../../../core/money/money.dart';
-import '../../../data/database/app_database.dart';
+import '../../../domain/accounts/account_info.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
-import '../../activity/application/activity_providers.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../currency/presentation/base_currency_screen.dart' show formatRate;
 import '../../currency/presentation/currency_picker.dart';
 import '../application/account_actions.dart';
+import '../application/my_accounts_providers.dart';
 
 /// My accounts › the currency of an account added by hand: the one new
 /// amounts typed into it are in.
@@ -23,7 +23,7 @@ class AccountCurrencyScreen extends ConsumerWidget {
   Future<void> _choose(
     BuildContext context,
     WidgetRef ref,
-    Account account,
+    AccountInfo account,
     String code,
   ) async {
     final navigator = Navigator.of(context);
@@ -61,7 +61,7 @@ class AccountCurrencyScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final account = ref.watch(activityAccountsProvider).value?[accountId];
+    final account = ref.watch(accountInfosProvider).value?[accountId];
     final settings = ref.watch(currencyControllerProvider).value;
     final region = ref.watch(deviceRegionProvider);
     return Scaffold(
@@ -93,7 +93,7 @@ class _ChangeCurrencyDialog extends StatelessWidget {
     required this.count,
   });
 
-  final Account account;
+  final AccountInfo account;
   final String to;
   final String base;
   final int count;
