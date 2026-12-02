@@ -4,11 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
+import '../../../domain/accounts/account_info.dart';
 import '../../../domain/ledger/balances.dart';
 import '../../../domain/reader/field_values.dart';
 import '../../../domain/reader/message_reading.dart';
 import '../../../domain/reader/notice_format.dart';
+import '../../../domain/review/review_item_info.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/format/date_labels.dart';
@@ -18,8 +19,8 @@ import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/wrapping_title.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../accounts/application/my_accounts_providers.dart';
 import '../../accounts/domain/institution.dart';
-import '../../activity/application/activity_providers.dart';
 import '../../balances/application/balances_providers.dart';
 import '../../balances/presentation/add_account_sheet.dart';
 import '../../balances/presentation/balance_text.dart';
@@ -29,7 +30,7 @@ import '../application/review_providers.dart';
 /// The account a transfer message most likely names: one whose name or
 /// institution it prints, else a day-to-day account with messages, else
 /// the first.
-Account likelyOtherAccount(List<Account> others, String body) {
+AccountInfo likelyOtherAccount(List<AccountInfo> others, String body) {
   String plain(String text) =>
       text.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
   final text = plain(body);
@@ -352,13 +353,12 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
   /// when, and whether the other side is already here.
   List<Widget> _ownTransfer(
     ReviewDraft draft,
-    ReviewItem item,
+    ReviewItemInfo item,
     Institution? institution,
   ) {
     final theme = Theme.of(context);
     final colors = PesaColors.of(context);
-    final accounts = (ref.watch(activityAccountsProvider).value ?? const {})
-        .values
+    final accounts = (ref.watch(accountInfosProvider).value ?? const {}).values
         .toList();
     final currency = draft.currency ?? institution?.pack.currency ?? 'KES';
     int inCurrency(int hundredths) => rescaleMinor(
@@ -587,7 +587,7 @@ class _ReviewMessageScreenState extends ConsumerState<ReviewMessageScreen> {
   List<Widget> _rows(
     ReviewDraft draft,
     MessageReading reading,
-    ReviewItem item,
+    ReviewItemInfo item,
     Institution? institution,
   ) {
     final currency = draft.currency ?? institution?.pack.currency ?? '';

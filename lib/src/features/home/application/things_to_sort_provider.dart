@@ -11,7 +11,7 @@ import '../../../domain/income/make_it_last.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/calendar.dart';
 import '../../accounts/application/mpesa_lines_providers.dart';
-import '../../accounts/presentation/line_questions.dart';
+import '../../accounts/application/my_accounts_providers.dart';
 import '../../app_status/application/app_status_providers.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../income/application/income_providers.dart';

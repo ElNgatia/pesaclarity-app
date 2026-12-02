@@ -6,6 +6,8 @@ import '../../../data/repositories/fuliza_tracking.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/ledger/balance_check.dart';
+import '../../../domain/ledger/ledger_entry.dart';
+import '../../../domain/ledger/own_move_question.dart';
 import '../data/missing_entries.dart';
 
 /// The balances, for setting, correcting and adding to them.
@@ -97,3 +99,34 @@ Future<void> addMissingEntry(
         ),
       );
 }
+
+/// Answers "Was this a move between your accounts?" for [question].
+Future<void> answerOwnMove(
+  WidgetRef ref,
+  OwnMoveQuestion question, {
+  required bool yes,
+}) => ref
+    .read(transactionsRepositoryProvider)
+    .answerOwnMove(question.outflowId, question.inflowId, yes: yes);
+
+/// Takes [shown] out of its own transfer: unpairs it, or forgets the other
+/// account it waits for.
+Future<void> unmatchOwnTransfer(WidgetRef ref, LedgerEntry shown) {
+  final transactions = ref.read(transactionsRepositoryProvider);
+  return shown.transferPairId != null
+      ? transactions.unmatch(shown.id)
+      : transactions.setTransferAccount(shown.id, null);
+}
+
+/// Pairs money out [outflowId] with money in [inflowId] as an own transfer.
+Future<void> matchOwnTransfer(WidgetRef ref, int outflowId, int inflowId) =>
+    ref.read(transactionsRepositoryProvider).match(outflowId, inflowId);
+
+/// Marks transaction [id] as money moved to or from account [accountId],
+/// whose side can come later.
+Future<void> setTransferAccount(WidgetRef ref, int id, int accountId) =>
+    ref.read(transactionsRepositoryProvider).setTransferAccount(id, accountId);
+
+/// Removes balance correction [id].
+Future<void> undoCorrection(WidgetRef ref, int id) =>
+    ref.read(balancesRepositoryProvider).undoCorrection(id);

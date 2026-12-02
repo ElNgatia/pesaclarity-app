@@ -360,7 +360,7 @@ class _Body extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 20),
-        OwnMoneySection(r),
+        OwnMoneySection(moveEntryOf(r)),
         const SizedBox(height: 20),
         TransactionTagsEditor(transactionId: r.id),
         _ShareReceipt(transactionId: r.id),

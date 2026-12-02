@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/core/time/clock.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
+import 'package:pesaclarity/src/data/mappers/review_mappers.dart';
 import 'package:pesaclarity/src/data/repositories/review_inbox_repository.dart';
 import 'package:pesaclarity/src/domain/accounts/mpesa_family.dart'
     show pochiAskReason;
@@ -341,7 +342,7 @@ void main() {
     final review = container.read(reviewControllerProvider);
     await seed([for (var i = 0; i < 3; i++) _offer(100 + i), _outage]);
     final first = (await inbox.pending()).first;
-    expect((await review.dismiss(first)).more, 2);
+    expect((await review.dismiss(first.toInfo())).more, 2);
     expect(bodies(await inbox.pending()), [_outage]);
 
     final copy = (await inbox.setAside()).first;
@@ -349,7 +350,7 @@ void main() {
     final draft = ReviewDraft.fromReading(reading)
         .copyWith(kind: MessageKind.moneyIn, amountMinor: 50000);
     final done = await review.confirm(
-      copy,
+      copy.toInfo(),
       draft,
       reading: reading,
       sameWay: false,

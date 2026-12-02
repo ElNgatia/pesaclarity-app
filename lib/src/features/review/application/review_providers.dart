@@ -5,6 +5,7 @@ import 'package:ujumbe/ujumbe.dart' show SmsMessage;
 
 import '../../../core/ml/rayo_retry.dart';
 import '../../../data/database/app_database.dart';
+import '../../../data/mappers/review_mappers.dart';
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/reader_templates_repository.dart';
 import '../../../data/repositories/review_inbox_repository.dart';
@@ -16,6 +17,7 @@ import '../../../domain/reader/message_reading.dart';
 import '../../../domain/reader/notice_format.dart';
 import '../../../domain/reader/reader_tokens.dart';
 import '../../../domain/reader/reading_template.dart';
+import '../../../domain/review/review_item_info.dart';
 import '../../accounts/application/mpesa_lines_providers.dart';
 import '../../accounts/domain/institution.dart';
 import '../../ask/data/ask_model_store.dart' show AssetReader;
@@ -66,7 +68,7 @@ final messageReaderProvider = FutureProvider<MessageReader>(
 /// this?" instead, unless the person asked not to be asked. A message into
 /// a Pochi la Biashara not added yet waits for its question (decision 0026
 /// item 5), never here.
-final pendingReviewProvider = StreamProvider<List<ReviewItem>>((ref) {
+final pendingReviewProvider = StreamProvider<List<ReviewItemInfo>>((ref) {
   final asking = ref.watch(askWhichLineProvider).value ?? true;
   // Skipped messages wait in Profile › Sorting › Skipped instead.
   final skipped = ref.watch(skippedKeysProvider);
@@ -77,7 +79,7 @@ final pendingReviewProvider = StreamProvider<List<ReviewItem>>((ref) {
       .watchPending()
       .map(
         (items) => [
-          for (final item in items)
+          for (final item in items.map((i) => i.toInfo()))
             if (item.reason != pochiAskReason &&
                 (!asking || item.reason != whichLineReason) &&
                 !skipped.contains(skippedMessageKey(item.id)) &&
@@ -89,7 +91,7 @@ final pendingReviewProvider = StreamProvider<List<ReviewItem>>((ref) {
 
 /// Messages waiting for "Which line was this?", oldest first; none once the
 /// person asked not to be asked.
-final whichLineItemsProvider = StreamProvider<List<ReviewItem>>((ref) {
+final whichLineItemsProvider = StreamProvider<List<ReviewItemInfo>>((ref) {
   final asking = ref.watch(askWhichLineProvider).value ?? true;
   if (!asking) return Stream.value(const []);
   return ref
@@ -98,7 +100,7 @@ final whichLineItemsProvider = StreamProvider<List<ReviewItem>>((ref) {
       .map(
         (items) => [
           for (final item in items)
-            if (item.reason == whichLineReason) item,
+            if (item.reason == whichLineReason) item.toInfo(),
         ],
       );
 });
@@ -106,18 +108,21 @@ final whichLineItemsProvider = StreamProvider<List<ReviewItem>>((ref) {
 /// Messages set aside, newest first: in a format the person said is not
 /// money. One that is money can still be added, which brings the rest in
 /// its format back to check.
-final setAsideReviewProvider = StreamProvider<List<ReviewItem>>(
-  (ref) => ref.watch(reviewInboxRepositoryProvider).watchSetAside(),
+final setAsideReviewProvider = StreamProvider<List<ReviewItemInfo>>(
+  (ref) => ref
+      .watch(reviewInboxRepositoryProvider)
+      .watchSetAside()
+      .map((items) => [for (final i in items) i.toInfo()]),
 );
 
 /// Review item [id], waiting to be checked or set aside; null once it is
 /// gone or while it loads.
-final reviewItemProvider = Provider.family<ReviewItem?, int>((ref, id) {
+final reviewItemProvider = Provider.family<ReviewItemInfo?, int>((ref, id) {
   for (final items in [
     ref.watch(pendingReviewProvider).value,
     ref.watch(setAsideReviewProvider).value,
   ]) {
-    for (final item in items ?? const <ReviewItem>[]) {
+    for (final item in items ?? const <ReviewItemInfo>[]) {
       if (item.id == id) return item;
     }
   }
@@ -154,7 +159,7 @@ class ReviewController {
   /// messages set aside in it come back to check. Returns how many it read
   /// again and how many came back.
   Future<({int read, int back})> confirm(
-    ReviewItem item,
+    ReviewItemInfo item,
     ReviewDraft draft, {
     required MessageReading reading,
     required bool sameWay,
@@ -194,7 +199,7 @@ class ReviewController {
     }
     final inbox = _ref.read(reviewInboxRepositoryProvider);
     final waiting = {for (final i in await inbox.pending()) i.id};
-    await inbox.bringBack(item);
+    await inbox.bringBack(item.toRow());
     await inbox.resolve(item.id);
     final read = learned ? await readWaitingAgain(institution) : 0;
     final back = [
@@ -237,7 +242,7 @@ class ReviewController {
   }
 
   /// The account [item]'s messages feed, made the first time it is needed.
-  Future<int?> messageAccount(ReviewItem item, {String? currency}) async {
+  Future<int?> messageAccount(ReviewItemInfo item, {String? currency}) async {
     final institution = _institution(item.institutionId);
     if (institution == null) return null;
     return _ref
@@ -259,7 +264,7 @@ class ReviewController {
   /// another waits up to three days for it. Returns the new transaction's
   /// id, or null when the accounts are the same.
   Future<int?> confirmOwnTransfer(
-    ReviewItem item, {
+    ReviewItemInfo item, {
     required bool messageIsFrom,
     required int otherAccountId,
     required int amountMinor,
@@ -302,8 +307,8 @@ class ReviewController {
   /// Clears [item]: it holds no transaction. A notice sets the others
   /// waiting in the same format aside with it, and later ones. Says how many
   /// others it set aside, and how to put back exactly what it did.
-  Future<NotMoney> dismiss(ReviewItem item) =>
-      _ref.read(reviewInboxRepositoryProvider).setAsideNotice(item);
+  Future<NotMoney> dismiss(ReviewItemInfo item) =>
+      _ref.read(reviewInboxRepositoryProvider).setAsideNotice(item.toRow());
 }
 
 /// A template from the fields of [reading] whose values the person kept in

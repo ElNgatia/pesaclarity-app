@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
+import 'package:pesaclarity/src/data/mappers/review_mappers.dart';
 import 'package:pesaclarity/src/data/repositories/accounts_repository.dart';
 import 'package:pesaclarity/src/data/repositories/balances_repair.dart';
 import 'package:pesaclarity/src/data/repositories/balances_repository.dart';
@@ -236,7 +237,7 @@ void main() {
       await c
           .read(reviewControllerProvider)
           .confirmOwnTransfer(
-            item,
+            item.toInfo(),
             messageIsFrom: true,
             otherAccountId: cash,
             amountMinor: kes(3000),

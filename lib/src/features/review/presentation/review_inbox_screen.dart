@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
 import '../../../domain/reader/message_reading.dart';
+import '../../../domain/review/review_item_info.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/adaptive/adaptive.dart';
@@ -38,10 +38,10 @@ class _ReviewInboxState extends ConsumerState<ReviewInboxScreen> {
   /// Messages skipped here, gone at once while the list reads again.
   final _gone = <int>{};
 
-  static String _likeOf(ReviewItem item) =>
+  static String _likeOf(ReviewItemInfo item) =>
       '${item.institutionId}|${item.reason}';
 
-  Future<void> _skip(ReviewItem item, String name) async {
+  Future<void> _skip(ReviewItemInfo item, String name) async {
     setState(() {
       _like = _likeOf(item);
       _gone.add(item.id);
@@ -67,7 +67,7 @@ class _ReviewInboxState extends ConsumerState<ReviewInboxScreen> {
     final colors = PesaColors.of(context);
     final pending = ref.watch(pendingReviewProvider);
     final items = [
-      for (final i in pending.value ?? const <ReviewItem>[])
+      for (final i in pending.value ?? const <ReviewItemInfo>[])
         if (!_gone.contains(i.id)) i,
     ];
     final setAside = ref.watch(setAsideReviewProvider).value ?? const [];
@@ -184,7 +184,7 @@ String? suggestionLabel(ReviewDraft draft, {bool hidden = false}) {
 class _ItemTile extends ConsumerWidget {
   const _ItemTile(this.item, {required this.onSkip});
 
-  final ReviewItem item;
+  final ReviewItemInfo item;
 
   /// Skips the message, by the name of its account; null where a row is
   /// not skipped (one already set aside).

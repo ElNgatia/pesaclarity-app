@@ -4,10 +4,13 @@ import '../../domain/accounts/mpesa_lines.dart';
 import '../../domain/ledger/cross_currency_transfers.dart';
 import '../../domain/ledger/ledger_entry.dart';
 import '../../domain/ledger/own_accounts.dart';
+import '../../domain/ledger/own_move_question.dart';
 import '../../domain/ledger/own_transfers.dart';
 import '../database/app_database.dart';
 import 'app_settings_repository.dart';
 import 'savings_links.dart';
+
+export '../../domain/ledger/own_move_question.dart';
 
 /// Where a space's settings keep the person's answers to "Was this a move
 /// between your accounts?", by sender ([moveSenderKey]): true for Yes.
@@ -68,26 +71,6 @@ Future<void> rememberOwnMoveAnswer(
   final answers = await readOwnMoveAnswers(db);
   answers[senderKey] = yes;
   await DriftAppSettingsRepository(db).writeJson(ownMoveAnswersKey, answers);
-}
-
-/// A move between own accounts the app guessed from the amount and time
-/// alone, for "Was this a move between your accounts?".
-class OwnMoveQuestion {
-  const OwnMoveQuestion({
-    required this.outflowId,
-    required this.inflowId,
-    required this.senderKey,
-    this.senderName,
-  });
-
-  final int outflowId;
-  final int inflowId;
-
-  /// Who the answer is remembered for ([moveSenderKey]).
-  final String senderKey;
-
-  /// The other side's name as the messages print it, when they do.
-  final String? senderName;
 }
 
 /// [record] as matching sees it: amounts as stored, no category.

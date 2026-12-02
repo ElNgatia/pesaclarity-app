@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../data/database/app_database.dart';
 import '../../../data/repositories/ledger_history.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/ledger/not_yet_sorted.dart';
 import '../../../domain/reader/message_reading.dart';
 import '../../../domain/reader/model_reader.dart';
+import '../../../domain/review/review_item_info.dart';
 import '../../accounts/domain/institution.dart';
 import '../../review/application/review_draft.dart';
 import '../../review/application/review_providers.dart';
@@ -54,7 +54,7 @@ final notYetSortedProvider = FutureProvider<NotYetSorted>((ref) async {
 /// it would be added in: the one printed with the amount, else the
 /// institution's.
 MessageToCheck messageToCheck(
-  ReviewItem item, {
+  ReviewItemInfo item, {
   required MessageReading? reading,
   required List<Institution> institutions,
 }) {

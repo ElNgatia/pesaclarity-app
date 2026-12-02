@@ -15,7 +15,7 @@ import 'package:pesaclarity/src/domain/income/payday.dart';
 import 'package:pesaclarity/src/domain/ledger/ledger_entry.dart';
 import 'package:pesaclarity/src/domain/spaces/money_between_spaces.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
-import 'package:pesaclarity/src/features/accounts/presentation/line_questions.dart';
+import 'package:pesaclarity/src/features/accounts/application/my_accounts_providers.dart';
 import 'package:pesaclarity/src/features/home/application/cash_flow_forecast_provider.dart';
 import 'package:pesaclarity/src/features/home/application/health_index_provider.dart';
 import 'package:pesaclarity/src/features/home/application/safe_to_spend_provider.dart';

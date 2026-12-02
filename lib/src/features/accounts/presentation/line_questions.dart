@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ujumbe/ujumbe.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
+import '../../../domain/review/review_item_info.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/format/date_labels.dart';
@@ -18,14 +18,6 @@ import '../application/mpesa_lines_providers.dart';
 import '../application/my_accounts_providers.dart';
 import '../domain/institution.dart';
 import 'mpesa_lines_screen.dart' show LinesText;
-
-/// Whether the open space reads M-Pesa itself, where the offer to split and
-/// the questions about lines wait.
-final readsMpesaHereProvider = Provider<AsyncValue<bool>>(
-  (ref) => ref
-      .watch(selectedInstitutionIdsProvider)
-      .whenData((ids) => ids.contains(mpesaInstitutionId)),
-);
 
 /// `today at 13:20`, `yesterday at 08:05` or `on Thu 19 Nov at 13:20`.
 String whenLabel(DateTime at, {required CalendarDate today}) {
@@ -126,7 +118,7 @@ class _Row extends StatelessWidget {
 /// 13:20.`
 String paymentLine(
   BuildContext context,
-  ReviewItem item, {
+  ReviewItemInfo item, {
   required CalendarDate today,
 }) {
   final body = item.body ?? '';
@@ -162,7 +154,7 @@ String paymentLine(
 class WhichLineSheet extends ConsumerStatefulWidget {
   const WhichLineSheet({required this.item, super.key});
 
-  final ReviewItem item;
+  final ReviewItemInfo item;
 
   @override
   ConsumerState<WhichLineSheet> createState() => _WhichLineSheetState();

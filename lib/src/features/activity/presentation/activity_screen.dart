@@ -62,6 +62,11 @@ import '../../sms/application/message_recheck.dart';
 import '../application/activity_providers.dart';
 import 'move_chosen.dart';
 
+/// The names of [accounts] by id.
+Map<int, String> _names(Map<int, Account> accounts) => {
+  for (final MapEntry(:key, :value) in accounts.entries) key: value.name,
+};
+
 String _plain(int minor) => formatMoney(Money(minor), withCurrency: false);
 
 /// [amount] as written, or dots while amounts are hidden.
@@ -755,8 +760,8 @@ class _ActivityRow extends StatelessWidget {
       OwnTransferLine(:final shown) && final transfer => _row(
         context,
         avatar: _Avatar.icon(Icons.swap_horiz, colors: colors),
-        title: transferTitle(transfer, transferNames ?? accounts),
-        subtitle: OwnTransferSubtitle(transfer, accounts, style: muted),
+        title: transferTitle(transfer, _names(transferNames ?? accounts)),
+        subtitle: OwnTransferSubtitle(transfer, _names(accounts), style: muted),
         amount: _entryAmount(
           context,
           shown,

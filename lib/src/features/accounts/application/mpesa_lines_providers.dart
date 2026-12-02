@@ -19,8 +19,10 @@ import '../../../data/repositories/own_moves.dart';
 import '../../../data/repositories/review_inbox_repository.dart';
 import '../../../data/repositories/space_move_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
+import '../../../domain/accounts/account_info.dart';
 import '../../../domain/accounts/mpesa_family.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
+import '../../../domain/review/review_item_info.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/calendar.dart';
 import '../../activity/application/activity_providers.dart';
@@ -522,7 +524,7 @@ class MpesaLineRouting {
   /// "Which line was this?": the message waiting in [item] was on line
   /// [lineId]. It is read there, in the space that reads that line, and
   /// leaves the open space's review.
-  Future<void> answerWhichLine(ReviewItem item, String lineId) async {
+  Future<void> answerWhichLine(ReviewItemInfo item, String lineId) async {
     final body = item.body;
     if (body == null) return;
     final message = SmsMessage(
@@ -798,15 +800,39 @@ final hiddenLineAccountsProvider = Provider<Set<int>>((ref) {
 int Function(Account, Account) byLineOrder(
   MpesaLines lines,
   Iterable<int> lineIds,
-) {
+) => byLineOrderOf(
+  lines,
+  lineIds,
+  id: (a) => a.id,
+  reference: (a) => a.reference,
+);
+
+/// [byLineOrder] for accounts as the screens see them.
+int Function(AccountInfo, AccountInfo) byLineInfoOrder(
+  MpesaLines lines,
+  Iterable<int> lineIds,
+) => byLineOrderOf(
+  lines,
+  lineIds,
+  id: (a) => a.id,
+  reference: (a) => a.reference,
+);
+
+/// [byLineOrder] for any kind of account, read with [id] and [reference].
+int Function(T, T) byLineOrderOf<T>(
+  MpesaLines lines,
+  Iterable<int> lineIds, {
+  required int Function(T) id,
+  required String? Function(T) reference,
+}) {
   final ids = lineIds.toSet();
   final at = ids.isEmpty ? 0 : ids.reduce((a, b) => a < b ? a : b);
   return (a, b) {
-    int place(Account x) => ids.contains(x.id) ? at : x.id;
-    int rank(Account x) => ids.contains(x.id) ? lines.rankOf(x.reference) : 0;
+    int place(T x) => ids.contains(id(x)) ? at : id(x);
+    int rank(T x) => ids.contains(id(x)) ? lines.rankOf(reference(x)) : 0;
     final byPlace = place(a).compareTo(place(b));
     if (byPlace != 0) return byPlace;
     final byRank = rank(a).compareTo(rank(b));
-    return byRank != 0 ? byRank : a.id.compareTo(b.id);
+    return byRank != 0 ? byRank : id(a).compareTo(id(b));
   };
 }

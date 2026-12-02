@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/core/time/clock.dart';
-import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/domain/reader/review_spike.dart';
+import 'package:pesaclarity/src/domain/review/review_item_info.dart';
 import 'package:pesaclarity/src/features/accounts/domain/institution.dart';
 import 'package:pesaclarity/src/features/backup/data/key_value_store.dart';
 import 'package:pesaclarity/src/features/review/application/review_providers.dart';
@@ -23,7 +23,7 @@ List<ReviewSpikeItem> _burst(String inst, int count, {int from = 1}) => [
   for (var i = 0; i < count; i++) _item(from + i, inst, Duration(hours: 1 + i)),
 ];
 
-ReviewItem _row(ReviewSpikeItem i) => ReviewItem(
+ReviewItemInfo _row(ReviewSpikeItem i) => ReviewItemInfo(
   id: i.id,
   institutionId: i.institutionId,
   sender: 'ZEDBANK',

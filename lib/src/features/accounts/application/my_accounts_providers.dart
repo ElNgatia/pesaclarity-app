@@ -13,6 +13,14 @@ final selectedInstitutionIdsProvider = StreamProvider<Set<String>>(
   (ref) => ref.watch(institutionsRepositoryProvider).watchSelectedIds(),
 );
 
+/// Whether the open space reads M-Pesa itself, where the offer to split and
+/// the questions about lines wait.
+final readsMpesaHereProvider = Provider<AsyncValue<bool>>(
+  (ref) => ref
+      .watch(selectedInstitutionIdsProvider)
+      .whenData((ids) => ids.contains(mpesaInstitutionId)),
+);
+
 /// SMS sender IDs the capture reads; every other sender is ignored.
 final senderWatchListProvider = Provider<Set<String>>((ref) {
   final selected = ref.watch(selectedInstitutionIdsProvider).value ?? const {};

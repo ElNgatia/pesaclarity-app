@@ -25,6 +25,8 @@ import 'quiet_account_sides.dart';
 import 'sacco_links.dart';
 import 'savings_links.dart';
 
+export 'own_moves.dart' show moveEntryOf;
+
 /// The ledger of transactions from SMS, statements and manual entry.
 abstract interface class TransactionsRepository {
   /// Most recent first; only those tagged [tagId] when given.
