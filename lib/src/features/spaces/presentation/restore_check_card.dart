@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/repositories/restore_check.dart';
 import '../../../domain/spaces/money_between_spaces.dart';
+import '../../../domain/spaces/one_sided_payment.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/format/date_labels.dart';

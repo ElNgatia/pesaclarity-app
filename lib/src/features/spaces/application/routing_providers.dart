@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,6 +13,7 @@ import '../../../domain/accounts/mpesa_lines.dart';
 import '../../../domain/spaces/kept_data.dart';
 import '../../../domain/spaces/line_routing.dart';
 import '../../../domain/spaces/space.dart';
+import '../data/space_queries.dart';
 import 'space_manager.dart';
 import 'spaces_providers.dart';
 
@@ -285,8 +285,6 @@ class SharedLineRouter {
   /// first, that are not own transfers and not yet kept in Personal.
   Future<List<(SharedLineQuestion, String)>> _recent(RoutingRules rules) async {
     if (rules.sharedLines.isEmpty) return const [];
-    final t = _personal.transactions;
-    final a = _personal.accounts;
     final since = now().subtract(sharedLineLookback);
     // A shared M-Pesa line is its own account.
     final lines = [
@@ -299,23 +297,13 @@ class SharedLineRouter {
       for (final key in rules.sharedLines.keys)
         if (key == mpesaInstitutionId || lineOfSelection(key) != null) key,
     ];
-    final shared =
-        a.institutionId.isIn(rules.sharedLines.keys) |
-        (a.institutionId.equals(mpesaInstitutionId) & a.reference.isIn(lines)) |
-        (a.institutionId.equals(mpesaInstitutionId) &
-            a.reference.equals(pochiReference) &
-            Constant(mpesaShared.isNotEmpty));
-    final rows =
-        await (_personal.select(t).join([
-                innerJoin(a, a.id.equalsExp(t.accountId)),
-              ])
-              ..where(
-                shared &
-                    t.occurredAt.isBiggerOrEqualValue(since) &
-                    t.transferPairId.isNull(),
-              )
-              ..orderBy([OrderingTerm.desc(t.occurredAt)]))
-            .get();
+    final rows = await recentOnSharedLines(
+      _personal,
+      institutions: rules.sharedLines.keys,
+      lines: lines,
+      withPochi: mpesaShared.isNotEmpty,
+      since: since,
+    );
     String? ruleOf(Account account) {
       if (isPochiReference(account.reference)) {
         return rules.sharedLines.containsKey(mpesaInstitutionId)
@@ -333,13 +321,13 @@ class SharedLineRouter {
 
     final kept = (await _keptIds()).toSet();
     return [
-      for (final row in rows)
-        if (row.readTable(t) case final tx when !kept.contains(tx.id))
-          if (ruleOf(row.readTable(a)) case final rule?)
+      for (final (tx, account) in rows)
+        if (!kept.contains(tx.id))
+          if (ruleOf(account) case final rule?)
             (
               SharedLineQuestion(
                 transactionId: tx.id,
-                institutionId: row.readTable(a).institutionId!,
+                institutionId: account.institutionId!,
                 amountMinor: tx.amountMinor,
                 currency: tx.currency,
                 isInflow: tx.direction.name == 'inflow',
@@ -357,7 +345,7 @@ class SharedLineRouter {
                   counterpartyKind: tx.counterpartyKind,
                   // Money into the owner's own Pochi (decision 0026).
                   channel:
-                      isPochiReference(row.readTable(a).reference) &&
+                      isPochiReference(account.reference) &&
                           tx.direction.name == 'inflow'
                       ? const ReceivedThrough(ChannelKind.ownPochi)
                       : null,
@@ -524,40 +512,19 @@ class OwnAccountAsker {
   }
 
   Future<List<SharedLineQuestion>> _recent() async {
-    final t = _db.transactions;
-    final a = _db.accounts;
     final since = now().subtract(sharedLineLookback);
-    final rows =
-        await (_db.select(t).join([innerJoin(a, a.id.equalsExp(t.accountId))])
-              ..where(
-                t.occurredAt.isBiggerOrEqualValue(since) &
-                    t.direction.equalsValue(TransactionDirection.outflow) &
-                    t.linkId.isNull() &
-                    t.transferPairId.isNull() &
-                    t.transferAccountId.isNull() &
-                    t.categoryOverrideId.isNull() &
-                    t.autoCategoryId.isNull() &
-                    t.payeeId.isNull() &
-                    a.type.isNotInValues([
-                      AccountType.heldForSpace,
-                      AccountType.ownersAccount,
-                      AccountType.paidBySpace,
-                    ]),
-              )
-              ..orderBy([OrderingTerm.desc(t.occurredAt)]))
-            .get();
+    final rows = await recentUnsortedOutflows(_db, since: since);
     final kept = await _keptIds();
     return [
-      for (final row in rows)
-        if (row.readTable(t) case final tx
-            when !kept.contains(tx.id) &&
-                tx.kind != TransactionKind.charge &&
-                tx.kind != TransactionKind.fulizaRepayment &&
-                tx.kind != TransactionKind.loanRepayment &&
-                tx.kind != TransactionKind.correction)
+      for (final (tx, account) in rows)
+        if (!kept.contains(tx.id) &&
+            tx.kind != TransactionKind.charge &&
+            tx.kind != TransactionKind.fulizaRepayment &&
+            tx.kind != TransactionKind.loanRepayment &&
+            tx.kind != TransactionKind.correction)
           SharedLineQuestion(
             transactionId: tx.id,
-            institutionId: row.readTable(a).institutionId ?? '',
+            institutionId: account.institutionId ?? '',
             amountMinor: tx.amountMinor,
             currency: tx.currency,
             isInflow: false,

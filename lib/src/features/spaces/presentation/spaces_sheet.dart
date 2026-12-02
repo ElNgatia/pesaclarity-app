@@ -2,12 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/database_providers.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../activity/application/activity_providers.dart';
 import '../../profile/presentation/profile_photo_widgets.dart';
+import '../application/space_actions.dart';
 import '../application/spaces_providers.dart';
 
 /// Lists the spaces on this phone; tapping one opens it.
@@ -22,12 +23,12 @@ class SpacesSheet extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = PesaColors.of(context);
     final spaces = ref.watch(spacesProvider).value ?? const [Space.personal];
-    final activeId = ref.watch(activeSpaceIdProvider);
+    final activeId = ref.watch(openSpaceIdProvider);
 
     Future<void> open(Space space) async {
       final router = GoRouter.of(context);
       Navigator.of(context).pop();
-      await ref.read(activeSpaceIdProvider.notifier).switchTo(space.id);
+      await switchToSpace(ref, space.id);
       router.go(AppRoutes.home);
     }
 
@@ -75,7 +76,7 @@ class SpacesSheet extends ConsumerWidget {
               key: const Key('spaces-open-in'),
               title: const Text('Open the app in'),
               subtitle: Text(
-                openChoiceLabel(ref.watch(openSpaceChoiceProvider), spaces),
+                openChoiceLabel(ref.watch(openSpaceSettingProvider), spaces),
               ),
               onTap: () => showOpenSpaceChoice(context),
             ),
@@ -131,7 +132,7 @@ class OpenSpaceSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final spaces = ref.watch(spacesProvider).value ?? const [Space.personal];
-    final choice = ref.watch(openSpaceChoiceProvider);
+    final choice = ref.watch(openSpaceSettingProvider);
     final lastName = ref.watch(activeSpaceProvider).name;
     final options = <(String, String, String?)>[
       (openLastSpace, 'The last space you used', '$lastName right now'),
@@ -147,7 +148,7 @@ class OpenSpaceSheet extends ConsumerWidget {
             groupValue: choice,
             onChanged: (v) async {
               if (v == null) return;
-              await ref.read(openSpaceChoiceProvider.notifier).choose(v);
+              await chooseOpenSpace(ref, v);
               if (context.mounted) Navigator.of(context).pop();
             },
             child: Column(

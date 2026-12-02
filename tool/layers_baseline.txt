@@ -21,8 +21,6 @@ lib/src/features/sales/application/sales_providers.dart -> package:drift/drift.d
 lib/src/features/sms/application/message_recheck.dart -> package:drift/drift.dart
 lib/src/features/sms/application/sms_ingestor.dart -> package:drift/drift.dart
 lib/src/features/sms/application/transaction_mapping.dart -> package:drift/drift.dart
-lib/src/features/spaces/application/routing_providers.dart -> package:drift/drift.dart
-lib/src/features/spaces/application/space_manager.dart -> package:drift/drift.dart
 
 [application-imports-presentation]
 lib/src/features/backup/application/backup_labels.dart -> lib/src/shared/offline_messages.dart
@@ -110,17 +108,4 @@ lib/src/features/sms/presentation/connect_messages_screen.dart -> lib/src/featur
 lib/src/features/sms/presentation/connect_messages_screen.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
 lib/src/features/sms/presentation/paste_messages_screen.dart -> lib/src/features/statements/data/pdf_text_extractor.dart
 lib/src/features/sms/presentation/read_again_card.dart -> lib/src/features/sms/data/sms_source.dart
-lib/src/features/spaces/presentation/business_or_personal_screen.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/spaces/presentation/business_or_personal_screen.dart -> lib/src/data/repositories/institutions_repository.dart
-lib/src/features/spaces/presentation/choose_space_screen.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/spaces/presentation/manage_spaces_screens.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/spaces/presentation/manage_spaces_screens.dart -> lib/src/data/database/space_databases.dart
-lib/src/features/spaces/presentation/manage_spaces_screens.dart -> lib/src/data/repositories/category_seeds.dart
-lib/src/features/spaces/presentation/manage_spaces_screens.dart -> lib/src/data/repositories/money_repair.dart
-lib/src/features/spaces/presentation/manage_spaces_screens.dart -> lib/src/features/spaces/data/space_files.dart
-lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/database/space_databases.dart
-lib/src/features/spaces/presentation/money_repair_sheets.dart -> lib/src/data/repositories/money_repair.dart
-lib/src/features/spaces/presentation/restore_check_card.dart -> lib/src/data/repositories/restore_check.dart
-lib/src/features/spaces/presentation/spaces_sheet.dart -> lib/src/data/database/database_providers.dart
 lib/src/routing/app_router.dart -> lib/src/data/database/database_providers.dart

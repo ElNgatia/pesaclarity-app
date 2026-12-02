@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../domain/spaces/one_sided_payment.dart';
 import '../../domain/spaces/space.dart';
 import '../../domain/spaces/space_categories.dart';
 import '../database/app_database.dart';
@@ -8,6 +9,8 @@ import 'app_settings_repository.dart';
 import 'category_seeds.dart';
 import 'message_reads_repository.dart';
 import 'space_move_repository.dart';
+
+export '../../domain/spaces/one_sided_payment.dart';
 
 /// The restore check (decision 0027, section 7). A payment between spaces
 /// has two linked sides: what the space it was switched to records on the
@@ -20,66 +23,6 @@ import 'space_move_repository.dart';
 /// The restored space's own setting that says it was restored, from a
 /// backup made when, and which links the owner chose to leave apart.
 const restoreCheckKey = 'spaces.restoreCheck';
-
-/// What kind of linked pair a one-sided payment is half of.
-enum OneSidedKind {
-  /// A payment switched to the business: Personal keeps a balance record.
-  switched,
-
-  /// Pay yourself on the owner's line.
-  pay,
-
-  /// Put money in on the owner's line.
-  putIn,
-
-  /// A correction of the business's part of the line.
-  part,
-}
-
-/// One payment on one side only.
-class OneSidedPayment {
-  const OneSidedPayment({
-    required this.link,
-    required this.kind,
-    required this.at,
-    required this.amountMinor,
-    required this.inflow,
-    required this.currency,
-    required this.lineAccountId,
-    this.feeMinor = 0,
-    this.code,
-    this.name,
-    this.categoryName,
-    this.categoryKey,
-  });
-
-  /// The link both sides share.
-  final String link;
-  final OneSidedKind kind;
-  final DateTime at;
-  final int amountMinor;
-
-  /// Whether it is money in to the business.
-  final bool inflow;
-  final String currency;
-  final int feeMinor;
-
-  /// Personal's account the money is on.
-  final int lineAccountId;
-
-  /// The M-Pesa code or bank reference.
-  final String? code;
-
-  /// Who with, and what it was filed under, where the side that is left
-  /// knows (the business's side does; Personal's balance record does not).
-  final String? name;
-  final String? categoryName;
-  final String? categoryKey;
-
-  /// Money in to the business, less money out: what Personal holds for it
-  /// through this payment.
-  int get signedMinor => inflow ? amountMinor : -amountMinor;
-}
 
 OneSidedKind _kindOfLink(String link) => link.startsWith('pay:')
     ? OneSidedKind.pay

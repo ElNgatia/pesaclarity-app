@@ -1,11 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/time/clock.dart';
-import '../../../data/database/database_providers.dart';
-import '../../../data/database/space_databases.dart';
-import '../../../data/repositories/money_repair.dart';
 import '../../../domain/spaces/money_between_spaces.dart';
+import '../../../domain/spaces/money_repair_result.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/app_sheet.dart';
@@ -14,6 +11,7 @@ import '../../../shared/widgets/marks.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../balances/application/balances_providers.dart';
 import '../application/money_between_spaces_providers.dart';
+import '../application/space_actions.dart';
 import '../application/space_manager.dart';
 import '../application/spaces_providers.dart';
 
@@ -51,7 +49,7 @@ Future<void> showMoneyRepair(
   }
   _shown = true;
   final result = state.result!;
-  final store = MoneyRepairStore(ref.read(personalDatabaseProvider));
+  final save = moneyRepairShownSaver(ref);
   if (result.changedAnything) {
     await showAppSheet<void>(
       context: context,
@@ -67,7 +65,7 @@ Future<void> showMoneyRepair(
     );
     if (answered ?? false) left = left.withoutQuestion(q);
   }
-  await store.save(MoneyRepairState(ran: true, shown: true, result: left));
+  await save(left);
 }
 
 /// Whether this run of the app has shown the repair already.
@@ -182,22 +180,12 @@ class _RepairQuestionSheetState extends ConsumerState<RepairQuestionSheet> {
     setState(() => _saving = true);
     try {
       final q = widget.question;
-      final (db, close) = await ref
-          .read(spaceDatabasesProvider)
-          .open(q.spaceId);
-      try {
-        await setSpacePart(
-          personal: ref.read(personalDatabaseProvider),
-          business: db,
-          businessId: q.spaceId,
-          businessName: business,
-          ownersAccountId: q.ownersAccountId,
-          partMinor: AmountField.amountFrom(_amount.text) ?? 0,
-          at: ref.read(clockProvider)(),
-        );
-      } finally {
-        if (close) await db.close();
-      }
+      await setSpacePartFor(
+        ref,
+        q,
+        businessName: business,
+        partMinor: AmountField.amountFrom(_amount.text) ?? 0,
+      );
       navigator.pop(true);
     } finally {
       if (mounted) setState(() => _saving = false);

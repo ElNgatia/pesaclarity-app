@@ -1,8 +1,6 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:drift/drift.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -17,7 +15,6 @@ import '../../../data/repositories/journal_repository.dart';
 import '../../../data/repositories/message_reads_repository.dart';
 import '../../../data/repositories/money_repair.dart';
 import '../../../data/repositories/restore_check.dart';
-import '../../../data/repositories/savings_links.dart';
 import '../../../domain/spaces/kept_data.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/spaces/space_categories.dart';
@@ -26,6 +23,7 @@ import '../../auth/domain/auth_models.dart';
 import '../../backup/application/backup_providers.dart';
 import '../../backup/data/local_database_backup.dart';
 import '../data/space_files.dart';
+import '../data/space_queries.dart';
 import 'routing_providers.dart';
 import 'spaces_providers.dart';
 
@@ -235,11 +233,11 @@ class SpaceManager {
         }
       }
       if (range) {
-        await _clearRange(db, from, to);
+        await clearSpaceRange(db, from, to);
         if (held == HeldOnClear.apart) await keepOwnersPart(db, parts);
         return false;
       }
-      await db.customStatement('PRAGMA foreign_keys = OFF');
+      await setForeignKeys(db, on: false);
       try {
         await db.transaction(() async {
           await setAsideMessagesOf(
@@ -256,55 +254,13 @@ class SpaceManager {
           await JournalRepository.markForRebuild(db);
         });
       } finally {
-        await db.customStatement('PRAGMA foreign_keys = ON');
+        await setForeignKeys(db, on: true);
       }
     } finally {
       if (close) await db.close();
     }
     return deleteOnline && await _deleteOnline(space.id);
   }
-
-  /// Removes what happened from [from] up to [to] in [db]. Rows that point
-  /// at what goes let go of it, as the database's own rules say.
-  Future<void> _clearRange(AppDatabase db, DateTime from, DateTime to) =>
-      db.transaction(() async {
-        final ids = [
-          for (final t
-              in await (db.select(db.transactions)..where(
-                    (t) =>
-                        t.occurredAt.isBiggerOrEqualValue(from) &
-                        t.occurredAt.isSmallerThanValue(to),
-                  ))
-                  .get())
-            t.id,
-        ];
-        if (ids.isNotEmpty) {
-          await setAsideMessagesOf(db, ids);
-          await (db.update(db.transactions)
-                ..where((t) => t.transferPairId.isIn(ids)))
-              .write(const TransactionsCompanion(transferPairId: Value(null)));
-          await (db.delete(db.transactions)..where((t) => t.id.isIn(ids))).go();
-        }
-        await (db.delete(db.sales)..where(
-              (s) =>
-                  s.soldAt.isBiggerOrEqualValue(from) &
-                  s.soldAt.isSmallerThanValue(to),
-            ))
-            .go();
-        await (db.delete(db.quickRecords)..where(
-              (q) =>
-                  q.at.isBiggerOrEqualValue(from) & q.at.isSmallerThanValue(to),
-            ))
-            .go();
-        await clearSavingsRange(db, from, to);
-        // What was deleted by hand in the range goes from Recently deleted.
-        await (db.delete(db.deletedTransactions)..where(
-              (d) =>
-                  d.occurredAt.isBiggerOrEqualValue(from) &
-                  d.occurredAt.isSmallerThanValue(to),
-            ))
-            .go();
-      });
 
   /// Deletes [space] and everything in it from this phone. With [keep], a
   /// locked copy stays for 30 days. Personal is never deleted on its own.

@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/database_providers.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/space_actions.dart';
 import '../application/spaces_providers.dart';
 
 /// "Which space?": shown after unlocking when the app is set to ask.
@@ -23,8 +23,8 @@ class ChooseSpaceScreen extends ConsumerWidget {
 
     Future<void> open(Space space) async {
       final router = GoRouter.of(context);
-      await ref.read(activeSpaceIdProvider.notifier).switchTo(space.id);
-      ref.read(spaceQuestionProvider.notifier).answered();
+      await switchToSpace(ref, space.id);
+      answerSpaceQuestion(ref);
       router.go(AppRoutes.home);
     }
 
