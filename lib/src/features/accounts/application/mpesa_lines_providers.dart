@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ujumbe/ujumbe.dart';
@@ -15,6 +14,7 @@ import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/balances_repository.dart';
 import '../../../data/repositories/institutions_repository.dart';
 import '../../../data/repositories/message_reads_repository.dart';
+import '../../../data/repositories/mpesa_line_accounts.dart';
 import '../../../data/repositories/own_moves.dart';
 import '../../../data/repositories/review_inbox_repository.dart';
 import '../../../data/repositories/space_move_repository.dart';
@@ -32,7 +32,7 @@ import '../../sms/application/sms_ingestor.dart';
 import '../../sms/data/sms_source.dart';
 import '../../spaces/application/routing_providers.dart';
 import '../../spaces/application/spaces_providers.dart';
-import '../domain/institution.dart';
+import 'institution_catalogue.dart';
 
 /// Where Personal's settings keep the M-Pesa lines.
 const mpesaLinesKey = 'mpesa.lines';
@@ -305,24 +305,11 @@ class MpesaLineRouting {
       try {
         await DriftInstitutionsRepository(source)
             .setSelected(lineSelectionId(lineId), selected: false);
-        final account =
-            await (source.select(source.accounts)..where(
-                  (a) =>
-                      a.institutionId.equals(mpesaInstitutionId) &
-                      a.reference.equals(lineReference(lineId)),
-                ))
-                .get();
+        final account = await mpesaLineAccounts(source, lineId);
         if (account.isEmpty) return;
-        final ids = [
-          for (final t
-              in await (source.select(source.transactions)
-                    ..where(
-                      (t) => t.accountId.isIn([for (final a in account) a.id]),
-                    )
-                    ..orderBy([(t) => OrderingTerm.asc(t.occurredAt)]))
-                  .get())
-            t.id,
-        ];
+        final ids = await transactionIdsOn(source, [
+          for (final a in account) a.id,
+        ]);
         await DriftSpaceMoveRepository(
           source,
           spaces.open,
@@ -365,13 +352,7 @@ class MpesaLineRouting {
     final reader = lines.readerOf(line, await _listed(_ref));
     final (db, close) = await _ref.read(spaceDatabasesProvider).open(reader);
     try {
-      final account =
-          await (db.select(db.accounts)..where(
-                (a) =>
-                    a.institutionId.equals(mpesaInstitutionId) &
-                    a.reference.equals(lineReference(lineId)),
-              ))
-              .getSingleOrNull();
+      final account = await mpesaLineAccount(db, lineId);
       if (account == null) return null;
       return await work(db, account.id);
     } finally {
@@ -471,17 +452,10 @@ class MpesaLineRouting {
       );
     }
     await _onLineAccount(fromId, (db, fromAccount) async {
-      final target =
-          await (db.select(db.accounts)..where(
-                (a) =>
-                    a.institutionId.equals(mpesaInstitutionId) &
-                    a.reference.equals(lineReference(intoId)),
-              ))
-              .getSingleOrNull();
+      final target = await mpesaLineAccount(db, intoId);
       if (target == null) {
         // The kept line has no account here yet: this one becomes it.
-        await (db.update(db.accounts)..where((a) => a.id.equals(fromAccount)))
-            .write(AccountsCompanion(reference: Value(lineReference(intoId))));
+        await setLineOfAccount(db, fromAccount, intoId);
       } else {
         await AccountEdits(db).mergeLine(fromAccount, target.id);
       }
@@ -617,12 +591,7 @@ class LineSplitController extends Notifier<LineSplitState> {
               .first;
       // The one account every line was read into is now the keeper's, so
       // its names, categories and balance checks stay.
-      await (db.update(db.accounts)..where(
-            (a) =>
-                a.institutionId.equals(mpesaInstitutionId) &
-                a.reference.isNull(),
-          ))
-          .write(AccountsCompanion(reference: Value(lineReference(keeper.id))));
+      await setLineOfUnsplitMpesa(db, keeper.id);
       final selected = DriftInstitutionsRepository(db);
       for (final line in lines.lines) {
         await selected.setSelected(lineSelectionId(line.id), selected: true);
@@ -678,39 +647,27 @@ class LineSplitController extends Notifier<LineSplitState> {
   /// On iPhone no past messages are kept to read again: the stored M-Pesa
   /// transactions move to their lines by the balance each printed.
   Future<void> _sortStored(AppDatabase db, MpesaLines lines) async {
-    final t = db.transactions;
-    final a = db.accounts;
-    final rows =
-        await (db.select(t).join([innerJoin(a, a.id.equalsExp(t.accountId))])
-              ..where(
-                a.institutionId.equals(mpesaInstitutionId) &
-                    (a.reference.isNull() |
-                        a.reference.equals(pochiReference).not()),
-              )
-              ..orderBy([OrderingTerm.asc(t.occurredAt)]))
-            .get();
+    final rows = await storedMpesaTransactions(db);
     final stored = [
-      for (final row in rows)
-        if (row.readTable(t) case final tx)
-          StoredLineFacts(
-            tx.id,
-            LineFacts(
-              hash: tx.messageHash ?? 'tx:${tx.id}',
-              at: tx.occurredAt,
-              amountMinor: tx.amountMinor,
-              feeMinor: tx.feeMinor,
-              inflow: tx.direction == TransactionDirection.inflow,
-              balanceMinor: tx.balanceAfterMinor,
-            ),
+      for (final tx in rows)
+        StoredLineFacts(
+          tx.id,
+          LineFacts(
+            hash: tx.messageHash ?? 'tx:${tx.id}',
+            at: tx.occurredAt,
+            amountMinor: tx.amountMinor,
+            feeMinor: tx.feeMinor,
+            inflow: tx.direction == TransactionDirection.inflow,
+            balanceMinor: tx.balanceAfterMinor,
           ),
+        ),
     ];
     final placed = placeStored(lines, stored);
     final accounts = ref.read(accountsRepositoryProvider);
     final balances = ref.read(balancesRepositoryProvider);
     final mpesa = mpesaInstitution(ref);
     final byLine = <String, int>{};
-    for (final (i, row) in rows.indexed) {
-      final tx = row.readTable(t);
+    for (final (i, tx) in rows.indexed) {
       final lineId = placed[tx.id];
       if (lineId == null) continue;
       final accountId = byLine[lineId] ??= await accounts.accountForInstitution(

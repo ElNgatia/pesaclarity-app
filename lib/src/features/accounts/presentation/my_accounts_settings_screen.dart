@@ -5,8 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/currency_data.dart';
 import '../../../core/money/money.dart';
-import '../../../data/database/database_providers.dart';
-import '../../../data/repositories/fuliza_tracking.dart';
 import '../../../domain/accounts/account_info.dart';
 import '../../../domain/accounts/account_reference.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
@@ -20,15 +18,16 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../activity/application/activity_providers.dart';
+import '../../balances/application/balance_actions.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../savings/presentation/savings_accounts_card.dart';
 import '../../sms/presentation/paste_messages_screen.dart';
 import '../../spaces/application/spaces_providers.dart';
+import '../application/institution_catalogue.dart';
 import '../application/mpesa_family_providers.dart';
 import '../application/mpesa_lines_providers.dart';
 import '../application/my_accounts_providers.dart';
 import '../application/sacco_providers.dart';
-import '../domain/institution.dart';
 import 'account_page.dart';
 import 'mpesa_family_card.dart';
 import 'mpesa_lines_screen.dart';
@@ -52,8 +51,7 @@ class MyAccountsSettingsScreen extends ConsumerWidget {
     final hidden = ref.watch(hiddenLineAccountsProvider);
     final lines = ref.watch(mpesaLinesProvider).value ?? MpesaLines.empty;
     final readsMpesa = ref.watch(readsMpesaHereProvider).value ?? false;
-    final fuliza =
-        ref.watch(fulizaTrackingProvider).value ?? FulizaTracking.unseen;
+    final fuliza = ref.watch(fulizaTrackingNowProvider);
     // M-Pesa with linked accounts is a group of its own (decision 0026).
     final families = <MpesaFamily>[
       for (final f
@@ -329,7 +327,7 @@ class _LinesRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final spaces = ref.watch(spacesProvider).value ?? const [Space.personal];
     final names = {for (final s in spaces) s.id: s.name};
-    final here = ref.watch(activeSpaceIdProvider);
+    final here = ref.watch(openSpaceIdProvider);
     final listed = names.keys.toSet();
     final elsewhere = [
       if (lines.split)
@@ -364,8 +362,7 @@ class _TrackFulizaRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => SwitchListTile.adaptive(
     key: const Key('track-fuliza'),
     value: tracked,
-    onChanged: (track) =>
-        ref.read(fulizaTrackedProvider.notifier).setTracked(track),
+    onChanged: (track) => setFulizaTracked(ref, track),
     title: const Text('Track Fuliza'),
     subtitle: Text(
       tracked

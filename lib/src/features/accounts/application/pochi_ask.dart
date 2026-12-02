@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ujumbe/ujumbe.dart';
 
@@ -6,6 +5,8 @@ import '../../../data/database/app_database.dart';
 import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/app_settings_repository.dart';
+import '../../../data/repositories/review_inbox_repository.dart'
+    show pochiAskItems, reviewAndSettingsUpdates;
 import '../../../domain/accounts/mpesa_family.dart';
 import '../../sms/application/sms_capture_providers.dart';
 import '../../sms/application/sms_ingestor.dart';
@@ -46,16 +47,7 @@ class PochiAsk {
   /// M-Pesa, whose messages Pochi's are.
   final Institution mpesa;
 
-  Future<List<ReviewItem>> _items() =>
-      (_db.select(_db.reviewItems)
-            ..where(
-              (r) =>
-                  r.reason.equals(pochiAskReason) &
-                  r.resolvedAt.isNull() &
-                  r.body.isNotNull(),
-            )
-            ..orderBy([(r) => OrderingTerm.asc(r.receivedAt)]))
-          .get();
+  Future<List<ReviewItem>> _items() => pochiAskItems(_db);
 
   /// What waits; null when nothing does, as once Pochi is added.
   Future<PochiWaiting?> waiting() async {
@@ -124,10 +116,7 @@ final pochiAskProvider = Provider<PochiAsk>(
 final pochiWaitingProvider = StreamProvider<PochiWaiting?>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final ask = ref.watch(pochiAskProvider);
-  return db
-      .tableUpdates(
-        TableUpdateQuery.onAllTables([db.reviewItems, db.appSettings]),
-      )
+  return reviewAndSettingsUpdates(db)
       .asyncMap((_) => ask.waiting())
       .startWith(ask.waiting());
 });

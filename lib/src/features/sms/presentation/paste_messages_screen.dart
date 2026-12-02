@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ujumbe/ujumbe.dart' show Direction;
 
+import '../../../domain/reader/parsed_transactions.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/format/date_labels.dart';
@@ -19,7 +20,6 @@ import '../../balances/application/balances_providers.dart';
 import '../../statements/application/statement_import_available.dart';
 import '../application/paste_messages.dart';
 import '../application/sms_capture_providers.dart';
-import '../application/transaction_mapping.dart';
 import '../domain/pasted_messages.dart';
 
 /// Reads the clipboard's text. Tests swap in their own.

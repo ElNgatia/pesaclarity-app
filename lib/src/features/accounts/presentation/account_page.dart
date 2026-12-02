@@ -23,8 +23,8 @@ import '../../activity/application/activity_providers.dart';
 import '../../balances/application/balances_providers.dart';
 import '../../balances/presentation/set_balance_sheet.dart';
 import '../application/account_actions.dart';
+import '../application/institution_catalogue.dart';
 import '../application/my_accounts_providers.dart';
-import '../domain/institution.dart';
 import 'account_currency_screen.dart';
 
 /// The kinds an account added by hand can be, in menu order.

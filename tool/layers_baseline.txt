@@ -8,26 +8,8 @@
 # is fixed in the pull request that makes it. When a listed file is moved
 # or renamed, change its path here in the same commit.
 
-[application-imports-drift]
-lib/src/features/accounts/application/mpesa_lines_providers.dart -> package:drift/drift.dart
-lib/src/features/accounts/application/pochi_ask.dart -> package:drift/drift.dart
-lib/src/features/balances/application/balances_providers.dart -> package:drift/drift.dart
-lib/src/features/categoriser/application/auto_categoriser.dart -> package:drift/drift.dart
-lib/src/features/review/application/review_draft.dart -> package:drift/drift.dart
-lib/src/features/review/application/review_providers.dart -> package:drift/drift.dart
-lib/src/features/sms/application/message_recheck.dart -> package:drift/drift.dart
-lib/src/features/sms/application/sms_ingestor.dart -> package:drift/drift.dart
-lib/src/features/sms/application/transaction_mapping.dart -> package:drift/drift.dart
-
-[application-imports-presentation]
-lib/src/features/backup/application/backup_labels.dart -> lib/src/shared/offline_messages.dart
-
 [application-imports-widgets]
 lib/src/features/security/application/app_lock_controller.dart -> package:flutter/widgets.dart
-
-[domain-not-pure]
-lib/src/features/accounts/domain/institution.dart -> package:flutter/foundation.dart
-lib/src/features/accounts/domain/institution.dart -> package:flutter_riverpod/flutter_riverpod.dart
 
 [not-in-a-layer]
 lib/src/features/ask/model/ask_model_capability.dart
@@ -43,8 +25,4 @@ lib/src/features/ask/model/slm_generator.dart
 lib/src/features/ask/model/slm_model_licence.dart
 
 [presentation-imports-data]
-lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/database/database_providers.dart
-lib/src/features/accounts/presentation/my_accounts_settings_screen.dart -> lib/src/data/repositories/fuliza_tracking.dart
 lib/src/features/backup/presentation/restore_flow.dart -> lib/src/features/backup/data/backup_location.dart
-lib/src/features/currency/presentation/payment_rate_card.dart -> lib/src/data/database/app_database.dart
-lib/src/features/payees/presentation/transaction_sheet.dart -> lib/src/data/repositories/transactions_repository.dart

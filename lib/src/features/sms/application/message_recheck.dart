@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ujumbe/ujumbe.dart';
 
@@ -6,6 +5,8 @@ import '../../../data/database/app_database.dart';
 import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/app_settings_repository.dart';
+import '../../../data/repositories/message_reads_repository.dart'
+    show moveReadTransaction, transactionsWithMessageHashes;
 import '../../../data/repositories/sacco_links.dart';
 import '../../../data/repositories/savings_links.dart';
 import '../../../domain/accounts/mpesa_family.dart';
@@ -154,24 +155,12 @@ class MessageRecheck {
         final currencyChanged = row.currency != p.currency;
         if (!currencyChanged && row.accountId == accountId) continue;
         final fresh = transactionFromParsed(p, accountId: accountId);
-        await (_db.update(
-          _db.transactions,
-        )..where((t) => t.id.equals(row.id))).write(
-          TransactionsCompanion(
-            accountId: Value(accountId),
-            currency: fresh.currency,
-            amountMinor: fresh.amountMinor,
-            feeMinor: fresh.feeMinor,
-            balanceAfterMinor: fresh.balanceAfterMinor,
-            owedAfterMinor: fresh.owedAfterMinor,
-            // A rate got for the old currency no longer describes it.
-            fxRateCurrency: currencyChanged
-                ? const Value(null)
-                : const Value.absent(),
-            fxRateMicros: currencyChanged
-                ? const Value(null)
-                : const Value.absent(),
-          ),
+        await moveReadTransaction(
+          _db,
+          row.id,
+          accountId: accountId,
+          fresh: fresh,
+          currencyChanged: currencyChanged,
         );
         final key = (accountId, p.currency);
         final (count, changed) = moved[key] ?? (0, false);
@@ -228,9 +217,7 @@ class MessageRecheck {
         i,
         i + 500 > list.length ? list.length : i + 500,
       );
-      final rows = await (_db.select(
-        _db.transactions,
-      )..where((t) => t.messageHash.isIn(chunk))).get();
+      final rows = await transactionsWithMessageHashes(_db, chunk);
       for (final row in rows) {
         (found[row.messageHash!] ??= []).add(row);
       }

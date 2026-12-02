@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/money/exchange_rates.dart';
 import '../../../data/currency/currency_service.dart' as svc;
-import '../../../data/database/app_database.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import 'rates_settings.dart';
 
@@ -46,11 +45,17 @@ final ratesRefreshProvider = FutureProvider<bool>((ref) async {
 
 /// [record] in the base currency, or null when it is in the base already
 /// or there is no rate for it.
-Converted? baseValueOf(WidgetRef ref, TransactionRecord record) {
+Converted? baseValueOf(WidgetRef ref, TransactionInfo record) {
   final converter = ref.watch(currencyConverterProvider);
   return record.currency == converter.base
       ? null
-      : convertRecord(record, converter);
+      : converter.convert(
+          record.amountMinor,
+          record.currency,
+          record.occurredAt,
+          gotCurrency: record.fxRateCurrency,
+          gotRate: record.rateGot,
+        );
 }
 
 /// The rate the person got for payment [id], against [currency]; with no

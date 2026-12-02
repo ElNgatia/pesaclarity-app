@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/core/time/clock.dart';
 import 'package:pesaclarity/src/domain/reader/review_spike.dart';
 import 'package:pesaclarity/src/domain/review/review_item_info.dart';
-import 'package:pesaclarity/src/features/accounts/domain/institution.dart';
+import 'package:pesaclarity/src/features/accounts/application/institution_catalogue.dart';
 import 'package:pesaclarity/src/features/backup/data/key_value_store.dart';
 import 'package:pesaclarity/src/features/review/application/review_providers.dart';
 import 'package:pesaclarity/src/features/review/application/review_spike_providers.dart';

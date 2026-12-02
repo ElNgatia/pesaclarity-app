@@ -24,7 +24,7 @@ import '../../../domain/statements/reconciliation.dart';
 import '../../../domain/statements/statement_dedupe.dart';
 import '../../../domain/statements/statement_type.dart';
 import '../../../domain/time/calendar.dart';
-import '../../accounts/domain/institution.dart';
+import '../../accounts/application/institution_catalogue.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../sms/application/transaction_mapping.dart';
 import '../data/pdf_text_extractor.dart';

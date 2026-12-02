@@ -1,9 +1,9 @@
-import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/database/app_database.dart';
 import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/app_settings_repository.dart';
+import '../../../data/repositories/auto_categories.dart';
 import '../../../domain/categoriser/categoriser.dart';
 import '../../../domain/categoriser/suggester.dart';
 import '../../../domain/ledger/ledger_entry.dart';
@@ -57,39 +57,22 @@ class AutoCategoriser {
     Iterable<int>? transactionIds,
     int? payeeId,
   }) async {
-    final t = _db.transactions;
-    final p = _db.payees;
-
-    final query = _db.select(t).join([
-      leftOuterJoin(p, p.id.equalsExp(t.payeeId)),
-    ]);
-
-    final conditions = <Expression<bool>>[t.categoryOverrideId.isNull()];
-
-    if (transactionIds != null) {
-      conditions.add(t.id.isIn(transactionIds));
-    }
-    if (payeeId != null) {
-      conditions.add(t.payeeId.equals(payeeId));
-    }
-
-    query.where(conditions.reduce((a, b) => a & b));
-
     // Read before the rows, so every transaction up to it is in them or
     // has a category of its own.
     final seenUpTo = await _seenUpTo();
     final newest = await _newestId();
-    final rows = await query.get();
+    final rows = await uncategorisedWithPayees(
+      _db,
+      transactionIds: transactionIds,
+      payeeId: payeeId,
+    );
     var changed = 0;
     const batchSize = 200;
 
     for (var i = 0; i < rows.length; i += batchSize) {
       final batch = rows.skip(i).take(batchSize).toList();
       await _db.transaction(() async {
-        for (final row in batch) {
-          final tx = row.readTable(t);
-          final payee = row.readTableOrNull(p);
-
+        for (final (tx, payee) in batch) {
           // The payee's category applies, or money from them asks what it
           // was: either way no suggestion is kept.
           final asksPurpose =
@@ -99,14 +82,12 @@ class AutoCategoriser {
             if (tx.autoCategoryId != null ||
                 tx.autoCategorySource != null ||
                 tx.autoCategoryConfidence != null) {
-              await (_db.update(
-                _db.transactions,
-              )..where((tbl) => tbl.id.equals(tx.id))).write(
-                const TransactionsCompanion(
-                  autoCategoryId: Value(null),
-                  autoCategorySource: Value(null),
-                  autoCategoryConfidence: Value(null),
-                ),
+              await setAutoCategory(
+                _db,
+                tx.id,
+                categoryId: null,
+                source: null,
+                confidence: null,
               );
               changed++;
             }
@@ -157,14 +138,12 @@ class AutoCategoriser {
           if (tx.autoCategoryId != newAutoId ||
               tx.autoCategorySource != newSource ||
               tx.autoCategoryConfidence != newConfidence) {
-            await (_db.update(
-              _db.transactions,
-            )..where((tbl) => tbl.id.equals(tx.id))).write(
-              TransactionsCompanion(
-                autoCategoryId: Value(newAutoId),
-                autoCategorySource: Value(newSource),
-                autoCategoryConfidence: Value(newConfidence),
-              ),
+            await setAutoCategory(
+              _db,
+              tx.id,
+              categoryId: newAutoId,
+              source: newSource,
+              confidence: newConfidence,
             );
             changed++;
           }
@@ -189,12 +168,7 @@ class AutoCategoriser {
     return id is int ? id : null;
   }
 
-  Future<int?> _newestId() {
-    final newest = _db.transactions.id.max();
-    return (_db.selectOnly(
-      _db.transactions,
-    )..addColumns([newest])).map((row) => row.read(newest)).getSingle();
-  }
+  Future<int?> _newestId() => newestTransactionId(_db);
 
   /// Moves the mark up to [id], never back: runs can overlap.
   Future<void> _markSeen(int id) => _db.transaction(() async {

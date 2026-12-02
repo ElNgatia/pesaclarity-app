@@ -13,7 +13,7 @@ import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
-import '../../accounts/domain/institution.dart';
+import '../../accounts/application/institution_catalogue.dart';
 import '../../balances/presentation/balance_warning.dart';
 import '../application/review_draft.dart';
 import '../application/review_providers.dart';

@@ -2,11 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/categories/default_categories.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/export/export_tables.dart';
 import '../../../domain/ledger/ledger_entry.dart';
+import '../../../domain/ledger/transaction_detail.dart';
 import '../../../domain/lending/loan_link.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/calendar.dart';
@@ -360,7 +360,7 @@ class _Body extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 20),
-        OwnMoneySection(moveEntryOf(r)),
+        OwnMoneySection(r.moveEntry),
         const SizedBox(height: 20),
         TransactionTagsEditor(transactionId: r.id),
         _ShareReceipt(transactionId: r.id),

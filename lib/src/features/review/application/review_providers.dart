@@ -1,11 +1,11 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ujumbe/ujumbe.dart' show SmsMessage;
 
 import '../../../core/ml/rayo_retry.dart';
-import '../../../data/database/app_database.dart';
 import '../../../data/mappers/review_mappers.dart';
+import '../../../data/mappers/transaction_mappers.dart'
+    show ownTransferFromMessage;
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/reader_templates_repository.dart';
 import '../../../data/repositories/review_inbox_repository.dart';
@@ -18,8 +18,8 @@ import '../../../domain/reader/notice_format.dart';
 import '../../../domain/reader/reader_tokens.dart';
 import '../../../domain/reader/reading_template.dart';
 import '../../../domain/review/review_item_info.dart';
+import '../../accounts/application/institution_catalogue.dart';
 import '../../accounts/application/mpesa_lines_providers.dart';
-import '../../accounts/domain/institution.dart';
 import '../../ask/data/ask_model_store.dart' show AssetReader;
 import '../../sms/application/sms_capture_providers.dart';
 import '../data/rayo_reader_runtime.dart';
@@ -277,19 +277,15 @@ class ReviewController {
     if (own == null || own == otherAccountId) return null;
     final transactions = _ref.read(transactionsRepositoryProvider);
     final id = await transactions.add(
-      TransactionsCompanion.insert(
+      ownTransferFromMessage(
         accountId: own,
         occurredAt: at,
         amountMinor: amountMinor,
-        direction: messageIsFrom
-            ? TransactionDirection.outflow
-            : TransactionDirection.inflow,
-        kind: const Value(TransactionKind.bank),
-        feeMinor: Value(messageIsFrom ? feeMinor : 0),
-        currency: Value(currency),
-        source: TransactionSource.sms,
-        messageHash: Value(item.messageHash),
-        transferAccountId: Value(otherAccountId),
+        out: messageIsFrom,
+        feeMinor: messageIsFrom ? feeMinor : 0,
+        currency: currency,
+        messageHash: item.messageHash,
+        transferAccountId: otherAccountId,
       ),
     );
     if (partnerId != null) {

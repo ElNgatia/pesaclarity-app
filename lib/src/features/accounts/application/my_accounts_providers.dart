@@ -5,7 +5,7 @@ import '../../../data/repositories/institutions_repository.dart';
 import '../../../domain/accounts/account_info.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
 import '../../activity/application/activity_providers.dart';
-import '../domain/institution.dart';
+import 'institution_catalogue.dart';
 import 'mpesa_lines_providers.dart';
 
 /// Ids of the institutions switched on in My accounts.

@@ -20,6 +20,16 @@ final fulizaShownProvider = Provider<bool>(
   (ref) => ref.watch(fulizaTrackingProvider).value?.shown ?? false,
 );
 
+/// Whether the open space has Fuliza and the person tracks it; unseen
+/// while that loads.
+final fulizaTrackingNowProvider = Provider<FulizaTracking>(
+  (ref) => ref.watch(fulizaTrackingProvider).value ?? FulizaTracking.unseen,
+);
+
+/// Sets the open space's "Track Fuliza" switch to [track].
+Future<void> setFulizaTracked(WidgetRef ref, bool track) =>
+    ref.read(fulizaTrackedProvider.notifier).setTracked(track);
+
 /// Applies [fix].
 Future<void> applyGapFix(WidgetRef ref, GapFix fix) {
   final repository = ref.read(balancesRepositoryProvider);

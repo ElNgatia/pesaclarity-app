@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/backup/backup_settings.dart';
-import '../../../shared/offline_messages.dart';
+import '../../../domain/offline_messages.dart';
 import '../data/backup_settings_repository.dart';
 import 'backup_service.dart';
 

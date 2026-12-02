@@ -294,3 +294,34 @@ Future<void> setAsideMessagesOf(
 final messageReadsRepositoryProvider = Provider<MessageReadsRepository>(
   (ref) => MessageReadsRepository(ref.watch(appDatabaseProvider)),
 );
+
+/// Moves transaction [id] in [db] onto [accountId] with the currency and
+/// amounts of [fresh], its message read again. A rate got for the old
+/// currency no longer describes it, so with [currencyChanged] it is cleared.
+Future<void> moveReadTransaction(
+  AppDatabase db,
+  int id, {
+  required int accountId,
+  required TransactionsCompanion fresh,
+  required bool currencyChanged,
+}) => (db.update(db.transactions)..where((t) => t.id.equals(id))).write(
+  TransactionsCompanion(
+    accountId: Value(accountId),
+    currency: fresh.currency,
+    amountMinor: fresh.amountMinor,
+    feeMinor: fresh.feeMinor,
+    balanceAfterMinor: fresh.balanceAfterMinor,
+    owedAfterMinor: fresh.owedAfterMinor,
+    fxRateCurrency: currencyChanged ? const Value(null) : const Value.absent(),
+    fxRateMicros: currencyChanged ? const Value(null) : const Value.absent(),
+  ),
+);
+
+/// The transactions in [db] stored from the messages whose hashes are in
+/// [hashes]; at most 500 hashes, as SQLite caps the values in one query.
+Future<List<TransactionRecord>> transactionsWithMessageHashes(
+  AppDatabase db,
+  List<String> hashes,
+) => (db.select(
+  db.transactions,
+)..where((t) => t.messageHash.isIn(hashes))).get();

@@ -1,48 +1,17 @@
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/ledger/fuliza_tracking.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
 import 'app_settings_repository.dart';
 import 'transactions_repository.dart';
 
+export '../../domain/ledger/fuliza_tracking.dart';
+
 /// Where the space that reads M-Pesa keeps whether to track Fuliza, as it
 /// keeps "Which line was this?".
 const trackFulizaKey = 'mpesa.trackFuliza';
-
-/// Whether a space shows Fuliza. Not everyone uses Fuliza, so it shows only
-/// once a Fuliza message has been read ([seen]), and the person can stop
-/// tracking it ([tracked], on until they switch it off).
-///
-/// Hidden, nothing changes in the books: every draw, repayment and charge
-/// is still posted to Fuliza owed and Fuliza charges as before, so each
-/// reported balance still adds up and nothing lands in Not yet sorted. The
-/// screens only leave Fuliza out: M-Pesa shows its wallet, the balance
-/// M-Pesa reports, and no debt.
-@immutable
-class FulizaTracking {
-  const FulizaTracking({required this.seen, required this.tracked});
-
-  /// No Fuliza message read yet: nothing to show.
-  static const unseen = FulizaTracking(seen: false, tracked: true);
-
-  /// A Fuliza draw or repayment is among the space's records.
-  final bool seen;
-
-  /// The person's "Track Fuliza" switch, on by default.
-  final bool tracked;
-
-  /// Whether Fuliza shows anywhere in the space.
-  bool get shown => seen && tracked;
-
-  @override
-  bool operator ==(Object other) =>
-      other is FulizaTracking && other.seen == seen && other.tracked == tracked;
-
-  @override
-  int get hashCode => Object.hash(seen, tracked);
-}
 
 /// The seeded category Fuliza repayments are filed under.
 const fulizaRepaymentCategoryKey = 'fuliza_repayment';

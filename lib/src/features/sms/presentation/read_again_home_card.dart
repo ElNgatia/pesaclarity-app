@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../theme/pesa_colors.dart';
-import '../../accounts/domain/institution.dart';
+import '../../accounts/application/institution_catalogue.dart';
 import '../application/read_again.dart';
 
 /// `Equity`, `Equity and KCB`, `Equity, KCB and M-Pesa`.

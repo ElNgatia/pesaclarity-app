@@ -9,8 +9,8 @@ import '../../../shared/semantic_ids.dart';
 import '../../../shared/widgets/states.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../application/account_actions.dart';
+import '../application/institution_catalogue.dart';
 import '../application/my_accounts_providers.dart';
-import '../domain/institution.dart';
 
 /// How each institution is shown: ticked during onboarding, switched later.
 enum InstitutionControl { checkbox, toggle }

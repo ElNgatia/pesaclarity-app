@@ -269,3 +269,21 @@ bool _same(List<ReviewItem> a, List<ReviewItem> b) {
 final reviewInboxRepositoryProvider = Provider<ReviewInboxRepository>(
   (ref) => DriftReviewInboxRepository(ref.watch(appDatabaseProvider)),
 );
+
+/// The unanswered "Add Pochi la Biashara?" items in [db] that kept their
+/// text, oldest first.
+Future<List<ReviewItem>> pochiAskItems(AppDatabase db) =>
+    (db.select(db.reviewItems)
+          ..where(
+            (r) =>
+                r.reason.equals(pochiAskReason) &
+                r.resolvedAt.isNull() &
+                r.body.isNotNull(),
+          )
+          ..orderBy([(r) => OrderingTerm.asc(r.receivedAt)]))
+        .get();
+
+/// Every change to the review items or the settings in [db].
+Stream<void> reviewAndSettingsUpdates(AppDatabase db) => db.tableUpdates(
+  TableUpdateQuery.onAllTables([db.reviewItems, db.appSettings]),
+);

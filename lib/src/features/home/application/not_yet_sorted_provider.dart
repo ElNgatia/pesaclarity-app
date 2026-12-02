@@ -6,7 +6,7 @@ import '../../../domain/ledger/not_yet_sorted.dart';
 import '../../../domain/reader/message_reading.dart';
 import '../../../domain/reader/model_reader.dart';
 import '../../../domain/review/review_item_info.dart';
-import '../../accounts/domain/institution.dart';
+import '../../accounts/application/institution_catalogue.dart';
 import '../../review/application/review_draft.dart';
 import '../../review/application/review_providers.dart';
 import '../../review/application/skip_providers.dart';

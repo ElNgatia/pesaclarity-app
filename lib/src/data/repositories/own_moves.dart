@@ -202,3 +202,9 @@ Future<int> unpairRuledOutMoves(AppDatabase db) async {
   }
   return unpaired;
 }
+
+/// Every change in [db] that can change [ownMoveQuestions]: to the
+/// transactions, the accounts or the settings, where answers are kept.
+Stream<void> ownMoveTableUpdates(AppDatabase db) => db.tableUpdates(
+  TableUpdateQuery.onAllTables([db.transactions, db.accounts, db.appSettings]),
+);

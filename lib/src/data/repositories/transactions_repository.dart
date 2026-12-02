@@ -5,19 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/exchange_rates.dart';
 import '../../core/money/money.dart';
-import '../../domain/accounts/account_info.dart';
-import '../../domain/categories/category_info.dart';
 import '../../domain/categories/default_categories.dart';
 import '../../domain/ledger/balances.dart';
 import '../../domain/ledger/cross_currency_transfers.dart';
 import '../../domain/ledger/ledger_entry.dart';
-import '../../domain/ledger/manual_entry.dart';
 import '../../domain/ledger/message_identity.dart';
 import '../../domain/ledger/own_accounts.dart';
 import '../../domain/ledger/own_transfers.dart';
+import '../../domain/ledger/transaction_detail.dart';
 import '../../domain/payees/payee_directory.dart';
 import '../../domain/payees/payee_identifier.dart';
-import '../../domain/payees/payee_info.dart';
 import '../currency/currency_service.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
@@ -33,6 +30,8 @@ import 'quiet_account_sides.dart';
 import 'sacco_links.dart';
 import 'savings_links.dart';
 
+export '../../domain/ledger/transaction_detail.dart';
+export '../../domain/ledger/transaction_info.dart';
 export 'own_moves.dart' show moveEntryOf;
 
 /// The ledger of transactions from SMS, statements and manual entry.
@@ -132,50 +131,6 @@ abstract interface class TransactionsRepository {
   /// One transaction with its account, payee and category, updating as any
   /// of them change. Emits null once the transaction is gone.
   Stream<TransactionDetail?> watchDetail(int id);
-}
-
-/// A transaction as its detail sheet shows it.
-class TransactionDetail {
-  const TransactionDetail({
-    required this.record,
-    required this.account,
-    this.payee,
-    this.category,
-    this.payeeCategory,
-    this.isCategoryAuto = false,
-    this.needsPurpose = false,
-  });
-
-  final TransactionRecord record;
-  final AccountInfo account;
-  final PayeeInfo? payee;
-
-  /// The override, or else the payee's default, or auto-category; null is Uncategorised.
-  final CategoryInfo? category;
-
-  /// The payee's default category, which applies without an override.
-  final CategoryInfo? payeeCategory;
-
-  final bool isCategoryAuto;
-
-  /// Money in from a payee whose money has meant different things, waiting
-  /// for the person to say what it was.
-  final bool needsPurpose;
-
-  bool get isCategoryOverridden => record.categoryOverrideId != null;
-
-  /// The transaction as its Edit form fills in from it, when it was typed
-  /// in by hand.
-  ManualEntry get manualEntry => record.toManualEntry();
-
-  /// The other party's raw identifier, for naming the payee.
-  PayeeIdentifier? get counterparty {
-    final kind = record.counterpartyKind;
-    final value = record.counterpartyValue;
-    return kind == null || value == null
-        ? null
-        : PayeeIdentifier.stored(kind, value);
-  }
 }
 
 class DriftTransactionsRepository implements TransactionsRepository {
@@ -974,7 +929,7 @@ class DriftTransactionsRepository implements TransactionsRepository {
           ? await category(record.autoCategoryId)
           : null;
       return TransactionDetail(
-        record: record,
+        record: record.toInfo(),
         account: row.readTable(_db.accounts).toInfo(),
         payee: payee?.toInfo(),
         payeeCategory: payeeCategory?.toInfo(),

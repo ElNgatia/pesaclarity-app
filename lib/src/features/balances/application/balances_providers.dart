@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ujumbe/ujumbe.dart' show engineVersion;
 
@@ -25,8 +24,8 @@ import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/ledger/on_hand.dart';
 import '../../../domain/ledger/own_transfers.dart';
 import '../../../domain/time/calendar.dart';
+import '../../accounts/application/institution_catalogue.dart';
 import '../../accounts/application/mpesa_lines_providers.dart';
-import '../../accounts/domain/institution.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../goals/application/goals_aside_providers.dart';
 import '../../income/application/income_providers.dart';
@@ -429,13 +428,7 @@ final ownMoveQuestionsProvider = StreamProvider<Map<int, OwnMoveQuestion>>((
   final db = ref.watch(appDatabaseProvider);
   yield await ownMoveQuestions(db);
   // Answers are kept in the settings.
-  await for (final _ in db.tableUpdates(
-    TableUpdateQuery.onAllTables([
-      db.transactions,
-      db.accounts,
-      db.appSettings,
-    ]),
-  )) {
+  await for (final _ in ownMoveTableUpdates(db)) {
     yield await ownMoveQuestions(db);
   }
 });
