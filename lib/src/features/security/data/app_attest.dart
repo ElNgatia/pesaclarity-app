@@ -4,8 +4,8 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
-import '../../features/security/data/secure_store.dart';
-import 'integrity_attestor.dart';
+import '../../../core/integrity/integrity_attestor.dart';
+import 'secure_store.dart';
 
 /// Apple's App Attest on the iPhone (`AppAttestChannel.swift`).
 abstract interface class AppAttestService {

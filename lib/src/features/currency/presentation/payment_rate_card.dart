@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/exchange_rates.dart';
 import '../../../data/database/app_database.dart';
-import '../../../data/repositories/transactions_repository.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/format/date_labels.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
@@ -12,22 +11,13 @@ import '../../../shared/widgets/marks.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/currency_controller.dart';
-import '../data/rates_client.dart';
+import '../application/rates_settings.dart';
 import 'base_currency_screen.dart';
 
 /// `1 USD = 129.2 KES`, written the way round that reads as more than one.
 String ratePair(String base, String code, double baseBuys) => baseBuys >= 1
     ? '1 $base = ${formatRate(baseBuys)} $code'
     : '1 $code = ${formatRate(1 / baseBuys)} $base';
-
-/// [record] in the base currency, or null when it is in the base already
-/// or there is no rate for it.
-Converted? baseValueOf(WidgetRef ref, TransactionRecord record) {
-  final converter = ref.watch(currencyConverterProvider);
-  return record.currency == converter.base
-      ? null
-      : convertRecord(record, converter);
-}
 
 /// The base amount and rate of a payment in another currency, with a way to
 /// set the rate the person got. Nothing for a payment in the base currency.
@@ -191,13 +181,12 @@ class _RateGotDialogState extends ConsumerState<_RateGotDialog> {
     if (!_formKey.currentState!.validate()) return;
     final value = _parse(_rate.text)!;
     final navigator = Navigator.of(context);
-    await ref
-        .read(transactionsRepositoryProvider)
-        .setRateGot(
-          widget.record.id,
-          currency: widget.base,
-          rate: _baseFirst ? value : 1 / value,
-        );
+    await saveRateGot(
+      ref,
+      widget.record.id,
+      currency: widget.base,
+      rate: _baseFirst ? value : 1 / value,
+    );
     navigator.pop();
   }
 
@@ -230,9 +219,7 @@ class _RateGotDialogState extends ConsumerState<_RateGotDialog> {
             key: const Key('rate-day'),
             onPressed: () async {
               final navigator = Navigator.of(context);
-              await ref
-                  .read(transactionsRepositoryProvider)
-                  .setRateGot(widget.record.id, currency: widget.base);
+              await saveRateGot(ref, widget.record.id, currency: widget.base);
               navigator.pop();
             },
             child: const Text("Use the day's rate"),

@@ -46,11 +46,15 @@ abstract final class AppRoutes {
   /// Personal Home: everything that wants a moment, in one list.
   static const thingsToSort = '/home/sort';
 
-  /// Insights › Your month: until next money, runway, the month-end
-  /// forecast and financial health.
-  static const moreThisMonth = '/insights/month';
+  /// Not yet sorted: spending with no category, money in with no name.
+  static const notYetSorted = '/home/sort/unsorted';
+
   static String reviewMessage(int id) => '/home/review/$id';
   static const profile = '/home/profile';
+
+  /// Profile › Sorting, and what was skipped.
+  static const sorting = '/home/profile/sorting';
+  static const skipped = '/home/profile/sorting/skipped';
   static const myAccounts = '/home/profile/accounts';
 
   /// Every account's balance, and the balance check.
@@ -119,6 +123,10 @@ abstract final class AppRoutes {
   static const debts = '/goals/debts';
   static const lending = '/goals/lending';
   static const insights = '/insights';
+
+  /// Insights scrolled to its leakage card, and to its health index.
+  static const insightsLeakage = '/insights?show=leakage';
+  static const insightsHealth = '/insights?show=health';
 
   /// A business's profit and loss, cash book, customers and suppliers.
   static const fullRecords = '/insights/records';
@@ -206,7 +214,4 @@ abstract final class AppRoutes {
   static const askConversations = '/ask/conversations';
   static String askConversation(int id) => '/ask/conversations/$id';
   static const askSettings = '/ask/settings';
-
-  /// A services business: work done, billed to pay later.
-  static const billed = '/people/invoices/new';
 }

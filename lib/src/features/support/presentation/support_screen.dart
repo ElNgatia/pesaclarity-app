@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../config/links.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../routing/app_routes.dart';
@@ -61,6 +62,15 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
     }
   }
 
+  Future<void> _openWebsite() async {
+    final opened = await ref
+        .read(supportOpenerProvider)
+        .open(Uri.parse(websiteUrl));
+    if (!opened && mounted) {
+      showNote(context, 'No browser could open the page.', problem: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final config = ref.watch(supportConfigProvider);
@@ -70,9 +80,18 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
     if (config == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Support Pesa Clarity')),
-        body: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: Layout.gutter),
-          child: EmptyNote('Giving is on the website.'),
+        body: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: Layout.gutter),
+          children: [
+            const EmptyNote('Giving is on the website.'),
+            Center(
+              child: OutlinedButton(
+                key: const Key('support-website'),
+                onPressed: _openWebsite,
+                child: const Text('Open the website'),
+              ),
+            ),
+          ],
         ),
       );
     }

@@ -13,7 +13,7 @@ import 'package:pesaclarity/src/features/activity/presentation/activity_screen.d
 import 'package:pesaclarity/src/features/balances/presentation/balance_check_screen.dart';
 import 'package:pesaclarity/src/features/balances/presentation/balances_screen.dart';
 import 'package:pesaclarity/src/features/home/presentation/home_screen.dart';
-import 'package:pesaclarity/src/features/home/presentation/more_this_month_screen.dart';
+import 'package:pesaclarity/src/features/home/presentation/your_month_section.dart';
 import 'package:pesaclarity/src/features/profile/presentation/profile_screen.dart';
 import 'package:pesaclarity/src/features/review/application/review_providers.dart';
 import 'package:pesaclarity/src/features/review/presentation/review_inbox_screen.dart';
@@ -195,6 +195,9 @@ Future<ScenarioAccounts> seedScenario(AppDatabase db) async {
   return (mpesa: mpesa, kcb: kcb, cash: cash, sacco: sacco);
 }
 
+/// Insights' Your month section on a page of its own.
+const yourMonthPath = '/your-month';
+
 /// Pumps [location] on [db] with the screens this feature touches.
 Future<ProviderContainer> pumpBalances(
   WidgetTester tester,
@@ -255,8 +258,10 @@ Future<ProviderContainer> pumpBalances(
         ],
       ),
       GoRoute(
-        path: AppRoutes.moreThisMonth,
-        builder: (_, _) => const MoreThisMonthScreen(),
+        path: yourMonthPath,
+        builder: (_, _) => const Scaffold(
+          body: SingleChildScrollView(child: YourMonthSection()),
+        ),
       ),
       GoRoute(
         path: AppRoutes.activity,

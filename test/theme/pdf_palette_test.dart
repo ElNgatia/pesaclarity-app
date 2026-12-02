@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pesaclarity/src/core/export/export_table.dart';
 import 'package:pesaclarity/src/core/export/pdf_encoder.dart';
+import 'package:pesaclarity/src/core/export/pdf_palette.dart';
 import 'package:pesaclarity/src/core/money/money.dart';
 import 'package:pesaclarity/src/data/repositories/invoices_repository.dart';
 import 'package:pesaclarity/src/domain/books/business_report.dart';
@@ -22,7 +23,6 @@ import 'package:pesaclarity/src/features/documents/application/receipt_pdf.dart'
 import 'package:pesaclarity/src/features/invoices/application/invoice_pdf.dart';
 import 'package:pesaclarity/src/features/people/application/statement_pdf.dart';
 import 'package:pesaclarity/src/theme/brand_tokens.dart';
-import 'package:pesaclarity/src/theme/pdf_palette.dart';
 import 'package:pesaclarity/src/theme/pesa_colors.dart';
 
 PdfColor _pdf(int argb) => PdfColor.fromInt(argb);

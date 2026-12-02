@@ -1159,7 +1159,8 @@ class AskEngine {
             'date',
         },
       ),
-      link: AskLink.bills,
+      // Plan is not among a business's tabs.
+      link: spaceKind == SpaceKind.business ? null : AskLink.bills,
       suggestions: const ['What is safe to spend?'],
     );
   }

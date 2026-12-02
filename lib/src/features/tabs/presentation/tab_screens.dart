@@ -4,8 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/stock_repository.dart';
-import '../../../data/repositories/tabs_repository.dart';
 import '../../../domain/printing/slip.dart';
 import '../../../domain/printing/slips.dart';
 import '../../../domain/sales/tab.dart';
@@ -72,7 +70,7 @@ class _AddToTabSheetState extends ConsumerState<_AddToTabSheet> {
     setState(() => _saving = true);
     final navigator = Navigator.of(context);
     try {
-      final tabs = ref.read(tabsRepositoryProvider);
+      final tabs = ref.read(tabActionsProvider);
       final now = ref.read(clockProvider)();
       final id = tabId ?? await tabs.start(name, at: now);
       await tabs.add(id, widget.lines, at: now);
@@ -161,7 +159,7 @@ class OpenTabsScreen extends ConsumerWidget {
     );
     if (name == null) return;
     final id = await ref
-        .read(tabsRepositoryProvider)
+        .read(tabActionsProvider)
         .start(name, at: ref.read(clockProvider)());
     await navigator.push(
       MaterialPageRoute<void>(builder: (_) => TabScreen(tabId: id)),
@@ -407,7 +405,7 @@ class TabScreen extends ConsumerWidget {
     );
     if (saved != true) return;
     await ref
-        .read(tabsRepositoryProvider)
+        .read(tabActionsProvider)
         .close(tab.id, at: ref.read(clockProvider)());
     navigator.pop();
   }
@@ -539,7 +537,7 @@ class TabScreen extends ConsumerWidget {
               onPressed: () async {
                 final navigator = Navigator.of(context);
                 await ref
-                    .read(tabsRepositoryProvider)
+                    .read(tabActionsProvider)
                     .close(tab.id, at: ref.read(clockProvider)());
                 navigator.pop();
               },

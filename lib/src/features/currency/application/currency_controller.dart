@@ -12,8 +12,10 @@ import '../../../data/repositories/currency_rebase_repository.dart';
 import '../../../data/repositories/rate_history_repository.dart';
 import '../../../data/repositories/stored_currency.dart';
 import '../../../data/repositories/stored_currency.dart' as stored;
+import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/time/calendar.dart';
 import '../data/rates_client.dart';
+import 'rates_settings.dart';
 
 /// The phone's region, such as `KE`, from its language settings.
 final deviceRegionProvider = Provider<String?>(
@@ -340,3 +342,23 @@ final ratesRefreshProvider = FutureProvider<bool>((ref) async {
   if (!ref.watch(ratesConfiguredProvider)) return false;
   return ref.read(currencyControllerProvider.notifier).refreshRates();
 });
+
+/// [record] in the base currency, or null when it is in the base already
+/// or there is no rate for it.
+Converted? baseValueOf(WidgetRef ref, TransactionRecord record) {
+  final converter = ref.watch(currencyConverterProvider);
+  return record.currency == converter.base
+      ? null
+      : convertRecord(record, converter);
+}
+
+/// The rate the person got for payment [id], against [currency]; with no
+/// [rate], the day's rate again.
+Future<void> saveRateGot(
+  WidgetRef ref,
+  int id, {
+  required String currency,
+  double? rate,
+}) => ref
+    .read(transactionsRepositoryProvider)
+    .setRateGot(id, currency: currency, rate: rate);

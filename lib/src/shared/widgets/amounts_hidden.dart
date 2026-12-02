@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/money/balance_visibility.dart';
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
-import '../../features/security/application/balance_visibility.dart';
 
 /// Hiding amounts, the same way on every screen.
 ///

@@ -4,15 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/reachability.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/database_providers.dart';
-import '../../../data/database/space_databases.dart';
-import '../../../data/repositories/category_seeds.dart';
-import '../../../data/repositories/money_repair.dart';
 import '../../../domain/sharing/share_model.dart';
 import '../../../domain/spaces/business_setup.dart';
 import '../../../domain/spaces/kept_data.dart';
 import '../../../domain/spaces/space.dart';
-import '../../../domain/spaces/space_categories.dart';
 import '../../../domain/time/business_day.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
@@ -29,6 +24,7 @@ import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/value_tile.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../activity/application/activity_providers.dart';
 import '../../activity/application/transaction_edit.dart';
 import '../../activity/presentation/recently_deleted_screen.dart';
 import '../../auth/application/auth_controller.dart';
@@ -40,9 +36,9 @@ import '../../firefly/application/firefly_controller.dart';
 import '../../security/application/app_lock_controller.dart';
 import '../../sharing/presentation/share_screens.dart';
 import '../application/business_setup_providers.dart';
+import '../application/space_actions.dart';
 import '../application/space_manager.dart';
 import '../application/spaces_providers.dart';
-import '../data/space_files.dart';
 import 'spaces_sheet.dart';
 
 const _pad = EdgeInsets.fromLTRB(
@@ -76,7 +72,7 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
   @override
   Widget build(BuildContext context) {
     final spaces = ref.watch(spacesProvider).value ?? const [Space.personal];
-    final activeId = ref.watch(activeSpaceIdProvider);
+    final activeId = ref.watch(openSpaceIdProvider);
     final kept = ref.watch(keptDataProvider).value ?? const [];
     return Scaffold(
       appBar: AppBar(
@@ -124,7 +120,7 @@ class _SpacesScreenState extends ConsumerState<SpacesScreen> {
                 key: const Key('spaces-open-in'),
                 title: const Text('Opens in'),
                 subtitle: Text(
-                  openChoiceLabel(ref.watch(openSpaceChoiceProvider), spaces),
+                  openChoiceLabel(ref.watch(openSpaceSettingProvider), spaces),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => showOpenSpaceChoice(context),
@@ -191,7 +187,7 @@ class SpaceSettingsScreen extends ConsumerWidget {
             : const EmptyNote('This space is no longer on this phone.'),
       );
     }
-    final open = ref.watch(activeSpaceIdProvider) == space.id;
+    final open = ref.watch(openSpaceIdProvider) == space.id;
     final business = space.kind == SpaceKind.business;
     final error = Theme.of(context).colorScheme.error;
     final setup = open && business
@@ -317,9 +313,7 @@ class SpaceSettingsScreen extends ConsumerWidget {
               key: const Key('space-open'),
               onPressed: () async {
                 final router = GoRouter.of(context);
-                await ref
-                    .read(activeSpaceIdProvider.notifier)
-                    .switchTo(space.id);
+                await switchToSpace(ref, space.id);
                 router.go(AppRoutes.home);
               },
               child: const Text('Open this space for its other settings'),
@@ -479,14 +473,6 @@ class _DeleteSpaceSheet extends ConsumerStatefulWidget {
   ConsumerState<_DeleteSpaceSheet> createState() => _DeleteSpaceSheetState();
 }
 
-/// What Personal holds for a space on the owner's accounts, by Held for
-/// account (decision 0027).
-final _heldForProvider = FutureProvider.autoDispose
-    .family<Map<int, int>, String>(
-      (ref, spaceId) =>
-          heldForSpaceIn(ref.watch(personalDatabaseProvider), spaceId),
-    );
-
 class _DeleteSpaceSheetState extends ConsumerState<_DeleteSpaceSheet> {
   var _mine = true;
   var _keep = true;
@@ -504,7 +490,7 @@ class _DeleteSpaceSheetState extends ConsumerState<_DeleteSpaceSheet> {
   Widget build(BuildContext context) {
     final space = widget.space;
     final typed = _name.text.trim().toLowerCase() == space.name.toLowerCase();
-    final held = ref.watch(_heldForProvider(space.id)).value ?? const {};
+    final held = ref.watch(heldForSpaceProvider(space.id)).value ?? const {};
     final heldTotal = held.values.fold(0, (sum, v) => sum + v);
     return SheetBody(
       title: 'Delete ${space.name}?',
@@ -550,17 +536,7 @@ class _DeleteSpaceSheetState extends ConsumerState<_DeleteSpaceSheet> {
                   final navigator = Navigator.of(context);
                   try {
                     if (heldTotal != 0 && _mine) {
-                      final personal = ref.read(personalDatabaseProvider);
-                      await settleHeldFor(
-                        personal,
-                        spaceId: space.id,
-                        spaceName: space.name,
-                        payCategoryId: await ensureCategory(
-                          personal,
-                          payFromBusinessSeed,
-                        ),
-                        at: ref.read(clockProvider)(),
-                      );
+                      await settleHeldForSpace(ref, space);
                     }
                     final later = await ref
                         .read(spaceManagerProvider)
@@ -717,23 +693,6 @@ class ClearSpaceScreen extends ConsumerStatefulWidget {
   ConsumerState<ClearSpaceScreen> createState() => _ClearSpaceScreenState();
 }
 
-/// What clearing [spaceId] from `from` up to `to` takes off its money on
-/// the owner's accounts (decision 0027, owner's decision 9).
-final _clearedPartProvider = FutureProvider.autoDispose
-    .family<int, (String, DateTime, DateTime)>((ref, key) async {
-      final (spaceId, from, to) = key;
-      final (db, close) = await ref.watch(spaceDatabasesProvider).open(spaceId);
-      try {
-        return (await ownersPartIn(
-          db,
-          from: from,
-          to: to,
-        )).values.fold<int>(0, (sum, v) => sum + v);
-      } finally {
-        if (close) await db.close();
-      }
-    });
-
 class _ClearSpaceScreenState extends ConsumerState<ClearSpaceScreen> {
   var _mine = true;
   var _keep = true;
@@ -787,14 +746,12 @@ class _ClearSpaceScreenState extends ConsumerState<ClearSpaceScreen> {
         : rangeAt != null
         ? ref
                   .watch(
-                    _clearedPartProvider((space.id, rangeAt.$1, rangeAt.$2)),
+                    clearedPartProvider((space.id, rangeAt.$1, rangeAt.$2)),
                   )
                   .value ??
               0
-        : (ref.watch(_heldForProvider(space.id)).value ?? const {}).values.fold(
-            0,
-            (sum, v) => sum + v,
-          );
+        : (ref.watch(heldForSpaceProvider(space.id)).value ?? const {}).values
+              .fold(0, (sum, v) => sum + v);
     return Scaffold(
       appBar: AppBar(title: const Text('Clear data')),
       body: ListView(
@@ -1163,7 +1120,7 @@ class _DeleteAllScreenState extends ConsumerState<DeleteAllScreen> {
     }
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    final restarter = ref.read(appRestarterProvider);
+    final restarter = readAppRestarter(ref);
     final result = await ref
         .read(spaceManagerProvider)
         .deleteEverything(deleteOnline: online, deleteSignIn: signIn);

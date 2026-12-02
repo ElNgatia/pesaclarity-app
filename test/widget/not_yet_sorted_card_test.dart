@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pesaclarity/src/core/money/balance_visibility.dart';
 import 'package:pesaclarity/src/domain/ledger/not_yet_sorted.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/home/application/not_yet_sorted_provider.dart';
 import 'package:pesaclarity/src/features/home/presentation/not_yet_sorted_card.dart';
-import 'package:pesaclarity/src/features/security/application/balance_visibility.dart';
 import 'package:pesaclarity/src/routing/app_routes.dart';
 import 'package:pesaclarity/src/shared/widgets/amounts_hidden.dart';
 import 'package:pesaclarity/src/theme/app_theme.dart';
@@ -39,8 +39,8 @@ Future<GoRouter> _pump(
         builder: (_, _) => const Text('review screen'),
       ),
       GoRoute(
-        path: AppRoutes.activity,
-        builder: (_, _) => const Text('activity screen'),
+        path: AppRoutes.notYetSorted,
+        builder: (_, _) => const Text('not yet sorted screen'),
       ),
     ],
   );
@@ -54,9 +54,6 @@ Future<GoRouter> _pump(
   await tester.pumpAndSettle();
   return router;
 }
-
-String _location(GoRouter router) =>
-    router.routerDelegate.currentConfiguration.uri.toString();
 
 void main() {
   setUpAll(loadAppFonts);
@@ -88,10 +85,8 @@ void main() {
     expect(tile.subtitle, isNull);
   });
 
-  testWidgets('people not named only opens their money in Activity', (
-    tester,
-  ) async {
-    final router = await _pump(
+  testWidgets('people not named only opens Not yet sorted', (tester) async {
+    await _pump(
       tester,
       NotYetSorted(
         amountMinor: 450000,
@@ -103,7 +98,7 @@ void main() {
     expect(find.text('1 person not named'), findsOneWidget);
     await tester.tap(_card);
     await tester.pumpAndSettle();
-    expect(_location(router), '/activity?type=moneyIn&from=2026-11-08');
+    expect(find.text('not yet sorted screen'), findsOneWidget);
   });
 
   testWidgets('both, messages first, and the tap checks messages', (

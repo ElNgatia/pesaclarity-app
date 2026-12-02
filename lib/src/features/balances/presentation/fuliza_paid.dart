@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/repositories/balances_repository.dart';
 import '../../debts/application/debts_overview_provider.dart';
+import '../application/balance_actions.dart';
 import 'balance_text.dart';
 
 /// Records that the Fuliza owed on M-Pesa account [accountId] is paid, as
@@ -17,7 +17,7 @@ Future<void> markFulizaPaid(
   required int owedMinor,
   required String currency,
 }) async {
-  final repository = ref.read(balancesRepositoryProvider);
+  final repository = ref.read(balanceEditsProvider);
   final id = await repository.markFulizaPaid(
     accountId,
     walletMinor: walletMinor,

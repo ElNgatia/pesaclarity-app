@@ -6,11 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/sales_repository.dart';
-import '../../../data/repositories/stock_repository.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/people/people.dart';
 import '../../../domain/sales/payment_labels.dart';
+import '../../../domain/sales/sale_parts.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/stock/stock.dart';
 import '../../../domain/time/calendar.dart';
@@ -62,23 +61,17 @@ Future<bool?> showPaySheet(
   BuildContext context, {
   required int totalMinor,
   String? note,
-  PayWay initialWay = PayWay.cash,
   List<SaleLine> lines = const [],
 }) => showAppSheet<bool>(
   context: context,
-  builder: (context) => PaySheet(
-    totalMinor: totalMinor,
-    note: note,
-    initialWay: initialWay,
-    lines: lines,
-  ),
+  builder: (context) =>
+      PaySheet(totalMinor: totalMinor, note: note, lines: lines),
 );
 
 class PaySheet extends ConsumerStatefulWidget {
   const PaySheet({
     required this.totalMinor,
     this.note,
-    this.initialWay = PayWay.cash,
     this.lines = const [],
     super.key,
   });
@@ -88,9 +81,6 @@ class PaySheet extends ConsumerStatefulWidget {
 
   /// What is being sold, item by item; empty for a typed amount.
   final List<SaleLine> lines;
-
-  /// Credit for work billed to pay later.
-  final PayWay initialWay;
 
   @override
   ConsumerState<PaySheet> createState() => _PaySheetState();
@@ -104,7 +94,7 @@ const _customerSuggestions = 5;
 
 class _PaySheetState extends ConsumerState<PaySheet> {
   final _form = GlobalKey<FormState>();
-  late var _way = widget.initialWay;
+  var _way = PayWay.cash;
   late final _lines = [...widget.lines];
 
   /// The total: the lines as they stand, or the amount typed.

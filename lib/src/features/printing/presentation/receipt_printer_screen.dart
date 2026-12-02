@@ -6,19 +6,8 @@ import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
+import '../application/printer_actions.dart';
 import '../application/printing_providers.dart';
-import '../data/counter_printer.dart';
-
-/// The printers paired with the phone, read again when the screen opens
-/// or Bluetooth access changes.
-final pairedPrintersProvider = FutureProvider.autoDispose<List<PairedPrinter>?>(
-  (ref) async {
-    final printers = ref.watch(counterPrintersProvider);
-    if (!await printers.supported()) return const [];
-    if (!await printers.access()) return null;
-    return printers.paired();
-  },
-);
 
 /// Receipt printer: the Bluetooth printer at the counter, its paper, and
 /// whether a receipt prints after each sale.
@@ -62,7 +51,6 @@ class ReceiptPrinterScreen extends ConsumerWidget {
     final settings = ref.watch(printerSettingsProvider).value;
     final paired = ref.watch(pairedPrintersProvider);
     final controller = ref.read(printerSettingsProvider.notifier);
-    final printers = ref.read(counterPrintersProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Receipt printer')),
@@ -96,10 +84,7 @@ class ReceiptPrinterScreen extends ConsumerWidget {
                           'this phone',
                         ),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () async {
-                          await printers.access(ask: true);
-                          ref.invalidate(pairedPrintersProvider);
-                        },
+                        onTap: () => askPrinterAccess(ref),
                       ),
                     ),
                     AsyncData(:final value?) when value.isEmpty => Card(
@@ -188,10 +173,7 @@ class ReceiptPrinterScreen extends ConsumerWidget {
                   ),
                   TextButton(
                     key: const Key('printer-bluetooth'),
-                    onPressed: () async {
-                      await printers.openSettings();
-                      ref.invalidate(pairedPrintersProvider);
-                    },
+                    onPressed: () => openBluetoothSettings(ref),
                     child: const Text('Open Bluetooth settings'),
                   ),
                 ],

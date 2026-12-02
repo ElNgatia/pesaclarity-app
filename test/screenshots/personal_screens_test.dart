@@ -10,7 +10,6 @@ import 'package:pesaclarity/src/features/currency/application/currency_controlle
 import 'package:pesaclarity/src/features/debts/presentation/debts_screen.dart';
 import 'package:pesaclarity/src/features/goals/presentation/goals_screen.dart';
 import 'package:pesaclarity/src/features/home/presentation/home_screen.dart';
-import 'package:pesaclarity/src/features/home/presentation/more_this_month_screen.dart';
 import 'package:pesaclarity/src/features/home/presentation/things_to_sort_screen.dart';
 import 'package:pesaclarity/src/features/insights/presentation/insights_screen.dart';
 import 'package:pesaclarity/src/features/plan/presentation/plan_screen.dart';
@@ -60,16 +59,6 @@ void main() {
     await snap(tester);
   });
 
-  // Insights › Your month: until next money, runway, forecast and health,
-  // off Home (fx-12).
-  screenshot('insights-your-month', (tester) async {
-    await _pump(
-      tester,
-      _shell(const MoreThisMonthScreen(), 4, root: const InsightsScreen()),
-    );
-    await snap(tester);
-  });
-
   // Home before anything is read (fx-12d).
   screenshot('home-new-user', (tester) async {
     await _pump(tester, _shell(const HomeScreen(), 0), seed: false);
@@ -108,6 +97,14 @@ void main() {
 
   screenshot('insights', (tester) async {
     await _pump(tester, _shell(const InsightsScreen(), 4));
+    await snap(tester);
+  });
+
+  // Insights stepped back a month: the figures about now step aside.
+  screenshot('insights-past-month', (tester) async {
+    await _pump(tester, _shell(const InsightsScreen(), 4));
+    await tester.tap(find.byKey(const Key('look-back-previous')));
+    await tester.pumpAndSettle();
     await snap(tester);
   });
 }

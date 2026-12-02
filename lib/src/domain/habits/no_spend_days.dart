@@ -5,8 +5,9 @@ import '../time/calendar.dart';
 import '../time/week_start.dart';
 
 /// Cash paid out below this, in minor units (KES 100), does not break a
-/// no-spend day: a matatu fare or a snack is not a habit.
-const smallCashMinor = 10000;
+/// no-spend day by default: a matatu fare or a snack is not a habit. The
+/// person can change it in Profile › Habits; 0 is off.
+const defaultSmallCashMinor = 10000;
 
 /// The days before today a streak can look back over.
 const noSpendLookBackDays = 62;
@@ -22,7 +23,7 @@ enum LeftOutKind {
   /// Money put into savings.
   saving,
 
-  /// Cash under [smallCashMinor].
+  /// Cash under the small cash threshold (see [defaultSmallCashMinor]).
   smallCash,
 }
 
@@ -56,7 +57,7 @@ class DaySpend {
 
 /// No-spend days: days with no spending, leaving out bills in Plan, moves
 /// between the person's own accounts, money put into savings and cash under
-/// [smallCashMinor]. Today is never counted until it is over. A plain
+/// the small cash threshold. Today is never counted until it is over. A plain
 /// count and streak, with no badges.
 class NoSpendDays {
   const NoSpendDays({
@@ -67,7 +68,8 @@ class NoSpendDays {
 
   /// Works out each day from [historyFrom] (the first day with records)
   /// to [today]. [scheduledCategoryIds] are Plan's bills; [cashAccountIds]
-  /// the cash accounts, whose small payments are left out.
+  /// the cash accounts, whose payments under [smallCashMinor] are left
+  /// out; 0 leaves none out.
   factory NoSpendDays.of(
     Iterable<LedgerEntry> entries, {
     required CalendarDate today,
@@ -76,6 +78,7 @@ class NoSpendDays {
     Set<int> cashAccountIds = const {},
     String? currency,
     int? weekStartsOn,
+    int smallCashMinor = defaultSmallCashMinor,
   }) {
     final firstDay = weekStartsOn ?? FirstWeekday.current;
     currency ??= BaseCurrency.code;

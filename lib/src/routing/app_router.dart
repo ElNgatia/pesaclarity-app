@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../data/database/database_providers.dart';
 import '../domain/ledger/activity_feed.dart';
 import '../domain/time/calendar.dart';
 import '../features/accounts/presentation/choose_accounts_screen.dart';
@@ -34,7 +33,6 @@ import '../features/documents/presentation/document_settings_screen.dart';
 import '../features/firefly/presentation/firefly_screen.dart';
 import '../features/goals/presentation/goals_screen.dart';
 import '../features/home/presentation/home_screen.dart';
-import '../features/home/presentation/more_this_month_screen.dart';
 import '../features/home/presentation/things_to_sort_screen.dart';
 import '../features/hours/presentation/hours_screen.dart';
 import '../features/income/presentation/income_sources_screen.dart';
@@ -58,8 +56,10 @@ import '../features/plan/presentation/plan_screen.dart';
 import '../features/privacy/presentation/policy_screen.dart';
 import '../features/privacy/presentation/privacy_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/review/presentation/not_yet_sorted_screen.dart';
 import '../features/review/presentation/review_inbox_screen.dart';
 import '../features/review/presentation/review_message_screen.dart';
+import '../features/review/presentation/sorting_screens.dart';
 import '../features/sales/presentation/sell_screen.dart';
 import '../features/security/application/app_lock_controller.dart';
 import '../features/sharing/presentation/approval_screens.dart';
@@ -67,6 +67,7 @@ import '../features/sharing/presentation/share_screens.dart';
 import '../features/sms/presentation/connect_messages_screen.dart';
 import '../features/sms/presentation/paste_messages_screen.dart';
 import '../features/sms/presentation/sms_scan_screen.dart';
+import '../features/spaces/application/space_actions.dart';
 import '../features/spaces/application/spaces_providers.dart';
 import '../features/spaces/presentation/add_space_screen.dart';
 import '../features/spaces/presentation/business_or_personal_screen.dart';
@@ -115,7 +116,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final to = onboardingRedirect(
         onboarded.value,
         state.matchedLocation,
-        askSpace: ref.read(spaceQuestionProvider),
+        askSpace: ref.read(askSpaceQuestionProvider),
         restore: ref.read(restoreAfterSetupProvider),
       );
       if (to == AppRoutes.backup) {
@@ -168,8 +169,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       AppRoute(
         path: AppRoutes.sell,
-        builder: (context, state) =>
-            SellScreen(billed: state.uri.queryParameters['for'] == 'billed'),
+        builder: (context, state) => const SellScreen(),
       ),
       AppRoute(
         path: AppRoutes.onboarding,
@@ -252,6 +252,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   AppRoute(
                     path: 'sort',
                     builder: (context, state) => const ThingsToSortScreen(),
+                    routes: [
+                      AppRoute(
+                        path: 'unsorted',
+                        builder: (context, state) => const NotYetSortedScreen(),
+                      ),
+                    ],
                   ),
 
                   AppRoute(
@@ -275,6 +281,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     path: 'profile',
                     builder: (context, state) => const ProfileScreen(),
                     routes: [
+                      AppRoute(
+                        path: 'sorting',
+                        builder: (context, state) => const SortingScreen(),
+                        routes: [
+                          AppRoute(
+                            path: 'skipped',
+                            builder: (context, state) => const SkippedScreen(),
+                          ),
+                        ],
+                      ),
                       AppRoute(
                         path: 'accounts',
                         builder: (context, state) =>
@@ -401,6 +417,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                           ),
                           AppRoute(
                             path: 'join',
+                            redirect: (context, state) =>
+                                state.extra is String ? null : AppRoutes.spaces,
                             builder: (context, state) =>
                                 JoinSpaceScreen(invite: state.extra! as String),
                           ),
@@ -527,12 +545,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               AppRoute(
                 path: AppRoutes.insights,
-                builder: (context, state) => const InsightsTab(),
+                builder: (context, state) =>
+                    InsightsTab(show: state.uri.queryParameters['show']),
                 routes: [
-                  AppRoute(
-                    path: 'month',
-                    builder: (context, state) => const MoreThisMonthScreen(),
-                  ),
                   AppRoute(
                     path: 'records',
                     builder: (context, state) => const FullRecordsScreen(),

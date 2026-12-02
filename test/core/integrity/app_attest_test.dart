@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:pesaclarity/src/core/integrity/app_attest.dart';
 import 'package:pesaclarity/src/core/integrity/integrity_attestor.dart';
+import 'package:pesaclarity/src/features/security/data/app_attest.dart';
 import 'package:pesaclarity/src/features/security/data/secure_store.dart';
 
 List<int> _sha256(List<int> data) => Sha256().toSync().hashSync(data).bytes;

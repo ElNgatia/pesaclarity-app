@@ -18,6 +18,7 @@ import '../../../domain/budget/budget_alerts.dart';
 import '../../../domain/habits/check_in_reminder.dart';
 import '../../../domain/people/people.dart';
 import '../../../domain/plan/month_plan.dart';
+import '../../../domain/reminders/daily_amount_reminders.dart';
 import '../../../domain/reminders/recurring_charges.dart';
 import '../../../domain/reminders/reminder_schedule.dart';
 import '../../../domain/reminders/reminder_settings.dart';
@@ -28,6 +29,8 @@ import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_formats.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../home/application/safe_to_spend_provider.dart';
+import '../../income/application/income_providers.dart';
+import '../../security/application/app_lock_controller.dart';
 import '../../settings/application/week_start_provider.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../../tax/application/tax_providers.dart';
@@ -36,9 +39,12 @@ import '../data/reminder_sources.dart';
 import 'business_reminders.dart';
 
 /// Whether reminder notifications may show amounts. False keeps amounts off
-/// the lock screen.
-// TODO(hide-balances): derive from the "Hide balances on open" setting.
-final notificationAmountsVisibleProvider = Provider<bool>((ref) => true);
+/// the lock screen, and follows the "Hide balances on open" setting.
+final notificationAmountsVisibleProvider = Provider<bool>(
+  (ref) => !ref.watch(
+    appLockControllerProvider.select((s) => s.settings.hideBalancesOnOpen),
+  ),
+);
 
 /// The saved reminder settings. Every change reschedules the reminders.
 class RemindersController extends AsyncNotifier<ReminderSettings> {
@@ -277,7 +283,50 @@ class ReminderSync {
     final collect = await _collect(now);
     final tax = await _tax(now);
     final checkIn = await _checkIn(now);
-    return [...planned, ?collect, ?tax, ?checkIn];
+    final daily = await _dailyAmount(settings, now);
+    return [...planned, ?collect, ?tax, ?checkIn, ...daily];
+  }
+
+  /// When today's milestone notification was placed.
+  static const milestoneAtKey = 'reminders.dailyMilestoneAt';
+
+  /// The daily amount's morning, evening and milestone reminders, in a
+  /// personal space, when turned on. See [dailyAmountReminders].
+  Future<List<Reminder>> _dailyAmount(
+    ReminderSettings settings,
+    DateTime now,
+  ) async {
+    final daily = settings.dailyAmount;
+    if (!settings.enabled || !daily.anyOn) return const [];
+    if (_ref.read(activeSpaceProvider).kind != SpaceKind.personal) {
+      return const [];
+    }
+    _ref
+      ..invalidate(untilNextMoneyProvider)
+      ..invalidate(withinDailyAmountProvider);
+    final untilNext = await _ref.read(untilNextMoneyProvider.future);
+    final within = await _ref.read(withinDailyAmountProvider.future);
+    final store = _ref.read(appSettingsRepositoryProvider);
+    final placed = (await store.readJson(milestoneAtKey))?['at'];
+    final reminders = dailyAmountReminders(
+      settings: daily,
+      now: now,
+      dailyMinor: untilNext?.dailyMinor,
+      spentTodayMinor: untilNext?.spentTodayMinor ?? 0,
+      runNow: within?.runNow ?? 0,
+      freezesHeld: within?.freezesHeld ?? 0,
+      milestoneAt: placed is int
+          ? DateTime.fromMillisecondsSinceEpoch(placed, isUtc: true)
+          : null,
+    );
+    for (final r in reminders) {
+      if (r.kind == ReminderKind.dailyAmountMilestone) {
+        await store.writeJson(milestoneAtKey, {
+          'at': r.at.millisecondsSinceEpoch,
+        });
+      }
+    }
+    return reminders;
   }
 
   /// The Sunday check-in, in a personal space, when it is on (Profile ›

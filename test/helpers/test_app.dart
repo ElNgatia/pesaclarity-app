@@ -221,8 +221,8 @@ Future<void> openThingsToSort(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// From the tab bar, opens Insights › Your month: until next money,
-/// runway, the forecast and financial health.
+/// From the tab bar, opens Insights, which leads with this month: until
+/// next money, runway and the forecast.
 Future<void> openYourMonth(WidgetTester tester) async {
   await tester.tap(
     find.descendant(
@@ -231,14 +231,10 @@ Future<void> openYourMonth(WidgetTester tester) async {
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('insights-this-month')));
-  await tester.pumpAndSettle();
 }
 
-/// Back from Your month to the top of Home.
+/// Back from Insights to the top of Home.
 Future<void> backToHome(WidgetTester tester) async {
-  await tester.pageBack();
-  await tester.pumpAndSettle();
   await tester.tap(
     find.descendant(
       of: find.byType(PillNavigationBar),

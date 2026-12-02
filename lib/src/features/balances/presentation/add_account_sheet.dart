@@ -2,8 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/balances_repository.dart';
+import '../../../domain/enums.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/form_fields.dart';
@@ -12,6 +11,7 @@ import '../../../theme/pesa_colors.dart';
 import '../../accounts/presentation/account_page.dart' show accountTypeChoice;
 import '../../currency/application/currency_controller.dart';
 import '../../currency/presentation/currency_picker.dart';
+import '../application/balance_actions.dart';
 import 'balance_text.dart';
 
 /// The kinds of account a person adds by hand, in menu order.
@@ -72,7 +72,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     await ref
-        .read(balancesRepositoryProvider)
+        .read(balanceEditsProvider)
         .addAccount(
           name: name,
           type: _type,

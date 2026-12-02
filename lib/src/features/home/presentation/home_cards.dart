@@ -236,7 +236,7 @@ class _BillRow extends StatelessWidget {
         : 'Due ${shortDate(due)} · ${relativeDays(due, today: today)}';
 
     return ValueTile(
-      onTap: () => context.go(AppRoutes.plan),
+      onTap: () => openPlanBill(context, name: bill.name, due: due),
       leading: const IconBadge(Icons.receipt_long_outlined),
       title: Text(bill.name, style: theme.textTheme.titleMedium),
       subtitle: Text(

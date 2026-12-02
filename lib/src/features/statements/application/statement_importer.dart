@@ -1,7 +1,6 @@
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
-import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ujumbe/ujumbe.dart';
@@ -29,6 +28,7 @@ import '../../accounts/domain/institution.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../sms/application/transaction_mapping.dart';
 import '../data/pdf_text_extractor.dart';
+import '../data/statement_rows.dart';
 
 /// What an import did, or what an earlier import of the same file did.
 @immutable
@@ -398,15 +398,10 @@ class StatementImporter {
     final added = await _transactions.addNew([
       for (var i = 0; i < parsed.length; i++)
         if (matches[i] == null)
-          switch (transactionFromParsed(
-            parsed[i],
-            accountId: accountId,
-          ).copyWith(source: const Value(TransactionSource.statement))) {
-            final row when at[i] != null => row.copyWith(
-              occurredAt: Value(at[i]!),
-            ),
-            final row => row,
-          },
+          statementRow(
+            transactionFromParsed(parsed[i], accountId: accountId),
+            occurredAt: at[i],
+          ),
     ]);
     await _imports.openEarlier(accountId, balanceMinor: opening, at: from);
 
@@ -444,21 +439,21 @@ class StatementImporter {
     final unread = statement.unreadCount;
     final now = _now();
     await _imports.record(
-      ImportsCompanion.insert(
+      statementImportRecord(
         accountId: accountId,
         fileHash: fileHash,
         periodStart: _utcMidnight(firstDay),
         periodEnd: _utcMidnight(lastDay),
         importedAt: now,
-        closingBalanceMinor: Value(closing),
-        reconciliationGapMinor: Value(reconciliation.gapMinor),
-        institutionId: Value(institutionId),
-        openingBalanceMinor: Value(opening),
-        transactionCount: Value(parsed.length),
-        addedCount: Value(added),
-        duplicateCount: Value(parsed.length - added),
-        unreadCount: Value(unread),
-        result: Value(reconciliation.result),
+        closingBalanceMinor: closing,
+        reconciliationGapMinor: reconciliation.gapMinor,
+        institutionId: institutionId,
+        openingBalanceMinor: opening,
+        transactionCount: parsed.length,
+        addedCount: added,
+        duplicateCount: parsed.length - added,
+        unreadCount: unread,
+        result: reconciliation.result,
       ),
     );
     return StatementImported(

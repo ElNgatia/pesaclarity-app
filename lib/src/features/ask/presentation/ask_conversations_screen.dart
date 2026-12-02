@@ -8,6 +8,7 @@ import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_labels.dart';
 import '../../../domain/time/week_start.dart';
 import '../../../routing/app_routes.dart';
+import '../../../routing/tab_back.dart';
 import '../../../shared/format/date_labels.dart' show formatTime;
 import '../../../shared/widgets/states.dart';
 import '../../../theme/layout.dart';
@@ -141,7 +142,7 @@ class _AskConversationsScreenState
           ),
           icon: const Icon(Icons.add),
           label: const Text(AskStrings.newConversation),
-          onPressed: () => context.pushReplacement(AppRoutes.ask),
+          onPressed: () => _show(null),
         ),
       ),
       body: all == null
@@ -201,9 +202,7 @@ class _AskConversationsScreenState
                                 color: colors.textMuted,
                               ),
                             ),
-                            onTap: () => context.pushReplacement(
-                              AppRoutes.askConversation(c.id),
-                            ),
+                            onTap: () => _show(c.id),
                           ),
                         ],
                       ],
@@ -213,6 +212,24 @@ class _AskConversationsScreenState
               ],
             ),
     );
+  }
+
+  /// Shows conversation [id], or a new one, on the Ask screen this list
+  /// opened from, so Back from it goes where Ask came from rather than to
+  /// another Ask.
+  Future<void> _show(int? id) async {
+    final controller = ref.read(askControllerProvider.notifier);
+    if (id == null) {
+      controller.startNew();
+    } else {
+      await controller.open(id);
+    }
+    if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.ask, extra: const ReopenedByBack());
+    }
   }
 
   String _summary(BuildContext context, AskConversation c) {

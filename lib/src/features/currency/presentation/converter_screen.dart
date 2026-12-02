@@ -16,7 +16,7 @@ import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../activity/application/activity_providers.dart';
 import '../application/currency_controller.dart';
-import '../data/rates_client.dart';
+import '../application/rates_settings.dart';
 import 'base_currency_screen.dart';
 import 'currency_picker.dart';
 

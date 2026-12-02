@@ -2,8 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/database/app_database.dart';
-import '../../../data/repositories/categories_repository.dart';
-import '../../../data/repositories/fuliza_tracking.dart';
 import '../../../domain/categories/default_categories.dart';
 import '../../../domain/categories/subcategories.dart';
 import '../../../domain/export/export_tables.dart';
@@ -14,6 +12,7 @@ import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/selector_field.dart';
 import '../../../shared/widgets/states.dart';
+import '../application/payee_actions.dart';
 import '../application/payee_providers.dart';
 
 /// What the person picked in [pickCategory].
@@ -180,13 +179,12 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
-      final id = await ref
-          .read(categoriesRepositoryProvider)
-          .create(
-            name: name,
-            type: parent?.type ?? _newType,
-            parentId: parent?.id,
-          );
+      final id = await createCategory(
+        ref,
+        name: name,
+        type: parent?.type ?? _newType,
+        parentId: parent?.id,
+      );
       if (mounted) navigator.pop(ChosenCategory(id));
     } on CategoryNameTaken catch (e) {
       if (!mounted) return;
@@ -200,7 +198,7 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
     final theme = Theme.of(context);
     // Fuliza repayment only for people who use Fuliza and track it, or
     // when it is the one already chosen.
-    final fuliza = ref.watch(fulizaTrackingProvider).value?.shown ?? false;
+    final fuliza = fulizaShown(ref, orElse: false);
     final all = [
       for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
         if ((widget.allowType?.call(c.type) ?? true) &&

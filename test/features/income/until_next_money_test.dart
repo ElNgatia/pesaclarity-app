@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pesaclarity/src/core/time/clock.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
+import 'package:pesaclarity/src/data/repositories/daily_amounts_repository.dart';
 import 'package:pesaclarity/src/data/repositories/plan_repository.dart';
 import 'package:pesaclarity/src/domain/budget/until_next_money.dart';
 import 'package:pesaclarity/src/domain/income/income_sources.dart';
@@ -180,6 +181,29 @@ void main() {
         expect(plan.runsOutEarly, isTrue);
       });
     }
+
+    test("keeps the day's daily amount, the last value winning, and "
+        'nothing for the days before', () async {
+      final container = containerAt(now);
+      final plan = (await container.read(untilNextMoneyProvider.future))!;
+      final today = CalendarDate.local(now);
+      final kept = await container
+          .read(dailyAmountsRepositoryProvider)
+          .between(today.addDays(-60), today.addDays(1));
+      expect(kept, {today: plan.dailyMinor});
+
+      // A later working-out the same day replaces the row.
+      await container
+          .read(dailyAmountsRepositoryProvider)
+          .record(today, plan.dailyMinor + 100);
+      container.invalidate(untilNextMoneyProvider);
+      await container.read(untilNextMoneyProvider.future);
+      expect(await db.select(db.dailyAmounts).get(), hasLength(1));
+      expect(
+        (await db.select(db.dailyAmounts).getSingle()).dailyMinor,
+        plan.dailyMinor,
+      );
+    });
 
     test('business or gigs still plan a week at a time', () async {
       final container = containerAt(now);

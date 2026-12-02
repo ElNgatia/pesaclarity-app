@@ -64,7 +64,7 @@ Future<void> showAddMenu(BuildContext context, {bool business = false}) async {
     case _AddChoice.manual:
       await showAddTransactionSheet(context);
     case _AddChoice.import:
-      context.go(AppRoutes.importStatement);
+      await context.push<void>(AppRoutes.importStatement);
     case _AddChoice.payYourself:
       await showPayYourselfSheet(context);
     case _AddChoice.putMoneyIn:

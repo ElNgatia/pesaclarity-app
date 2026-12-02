@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../domain/reminders/daily_amount_reminders.dart';
 import '../../../domain/reminders/reminder_settings.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/choice_menu.dart';
@@ -99,6 +100,8 @@ class RemindersSettingsCard extends ConsumerWidget {
             ],
           ),
         ),
+        if (settings != null && settings.enabled)
+          _DailyAmountSection(settings.dailyAmount, set),
         if (settings != null) _BudgetAlertsSection(settings, set),
       ],
     );
@@ -139,6 +142,160 @@ class RemindersSettingsCard extends ConsumerWidget {
 
   static TimeOfDay _timeOf(int minuteOfDay) =>
       TimeOfDay(hour: minuteOfDay ~/ 60, minute: minuteOfDay % 60);
+}
+
+/// Your daily amount: the morning amount, the evening reminder when it
+/// helps, milestones, quiet hours and amounts on the lock screen. Each is
+/// off until turned on.
+class _DailyAmountSection extends StatelessWidget {
+  const _DailyAmountSection(this.daily, this.set);
+
+  final DailyAmountReminders daily;
+  final void Function(ReminderSettings Function(ReminderSettings)) set;
+
+  void _change(DailyAmountReminders Function(DailyAmountReminders) update) =>
+      set((s) => s.copyWith(dailyAmount: update(s.dailyAmount)));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    String time(int minute) =>
+        RemindersSettingsCard._timeOf(minute).format(context);
+    Future<void> pick(
+      String help,
+      int current,
+      DailyAmountReminders Function(DailyAmountReminders, int) update,
+    ) async {
+      final picked = await pickTime(
+        context,
+        initialTime: RemindersSettingsCard._timeOf(current),
+        helpText: help,
+      );
+      if (picked != null) {
+        _change((d) => update(d, picked.hour * 60 + picked.minute));
+      }
+    }
+
+    Widget at(String key, String help, int minute, void Function() onTap) =>
+        ListTile(
+          key: Key(key),
+          contentPadding: const EdgeInsets.only(left: 32, right: 16),
+          title: const Text('At'),
+          trailing: Text(time(minute), style: theme.textTheme.titleSmall),
+          onTap: onTap,
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionLabel('Your daily amount'),
+        Card(
+          child: Column(
+            children: [
+              SwitchListTile.adaptive(
+                key: const Key('daily-morning'),
+                title: const Text('Morning'),
+                subtitle: const Text("Today's amount"),
+                value: daily.morning,
+                onChanged: (on) => _change((d) => d.copyWith(morning: on)),
+              ),
+              if (daily.morning)
+                at(
+                  'daily-morning-at',
+                  'Morning at',
+                  daily.morningMinute,
+                  () => pick(
+                    'Morning at',
+                    daily.morningMinute,
+                    (d, m) => d.copyWith(morningMinute: m),
+                  ),
+                ),
+              const Divider(height: 1),
+              SwitchListTile.adaptive(
+                key: const Key('daily-evening'),
+                title: const Text('Evening, when it helps'),
+                subtitle: const Text('Only on days near or over the amount'),
+                value: daily.evening,
+                onChanged: (on) => _change((d) => d.copyWith(evening: on)),
+              ),
+              if (daily.evening || daily.everyEvening)
+                at(
+                  'daily-evening-at',
+                  'Evening at',
+                  daily.eveningMinute,
+                  () => pick(
+                    'Evening at',
+                    daily.eveningMinute,
+                    (d, m) => d.copyWith(eveningMinute: m),
+                  ),
+                ),
+              const Divider(height: 1),
+              SwitchListTile.adaptive(
+                key: const Key('daily-every-evening'),
+                title: const Text('Every evening'),
+                subtitle: const Text('Also on days that are fine'),
+                value: daily.everyEvening,
+                onChanged: (on) => _change((d) => d.copyWith(everyEvening: on)),
+              ),
+              const Divider(height: 1),
+              SwitchListTile.adaptive(
+                key: const Key('daily-milestones'),
+                title: const Text('Milestones'),
+                subtitle: const Text('7, 14, 30 and 100 days in a row'),
+                value: daily.milestones,
+                onChanged: (on) => _change((d) => d.copyWith(milestones: on)),
+              ),
+            ],
+          ),
+        ),
+        const SectionLabel('Quiet and private'),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                key: const Key('daily-quiet'),
+                title: const Text('Quiet hours'),
+                trailing: Text(
+                  '${time(daily.quietFrom)} – ${time(daily.quietTo)}',
+                  style: theme.textTheme.titleSmall,
+                ),
+                onTap: () async {
+                  await pick(
+                    'Quiet from',
+                    daily.quietFrom,
+                    (d, m) => d.copyWith(quietFrom: m),
+                  );
+                  if (!context.mounted) return;
+                  await pick(
+                    'Quiet until',
+                    daily.quietTo,
+                    (d, m) => d.copyWith(quietTo: m),
+                  );
+                },
+              ),
+              const Divider(height: 1),
+              SwitchListTile.adaptive(
+                key: const Key('daily-amounts-lock-screen'),
+                title: const Text('Amounts on lock screen'),
+                subtitle: const Text('Off: "$privateDailyAmountText"'),
+                value: daily.amountsOnLockScreen,
+                onChanged: (on) =>
+                    _change((d) => d.copyWith(amountsOnLockScreen: on)),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+          child: Text(
+            'All made on this phone; nothing comes from a server. Do not '
+            'disturb is respected.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Budget alerts: when a Plan category nears its plan. The card in Plan and

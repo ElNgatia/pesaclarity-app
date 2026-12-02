@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:pesaclarity/src/domain/reminders/reminder_schedule.dart';
 import 'package:pesaclarity/src/features/privacy/data/policy_source.dart';
 import 'package:pesaclarity/src/features/reminders/data/reminder_notifications.dart';
@@ -37,6 +39,20 @@ class FakeReminderNotifications implements ReminderNotifications {
     cancels++;
     schedules.add(const []);
   }
+
+  /// Taps to play into the app with [tap].
+  final _taps = StreamController<String>.broadcast();
+
+  /// The payload the app is started from, if any.
+  String? launchedFrom;
+
+  void tap(String payload) => _taps.add(payload);
+
+  @override
+  Stream<String> get taps => _taps.stream;
+
+  @override
+  Future<String?> launchPayload() async => launchedFrom;
 }
 
 /// Records drafts instead of opening an email app.

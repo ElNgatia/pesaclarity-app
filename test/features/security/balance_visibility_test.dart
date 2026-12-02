@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pesaclarity/src/features/security/application/balance_visibility.dart';
+import 'package:pesaclarity/src/core/money/balance_visibility.dart';
 import 'package:pesaclarity/src/features/security/domain/lock_settings.dart';
 
 void main() {

@@ -427,6 +427,41 @@ Future<void> showBillSheet(BuildContext context, CalendarBill bill) =>
       builder: (context) => _BillSheet(bill),
     );
 
+/// Opens the sheet of Plan's bill [name] due on [due]. A bill not in the
+/// calendar, such as one with no date, opens Plan instead.
+Future<void> openPlanBill(
+  BuildContext context, {
+  required String name,
+  CalendarDate? due,
+}) async {
+  CalendarBill? bill;
+  if (due != null) {
+    try {
+      final month = await ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(billsMonthProvider(due.yearMonth).future);
+      final wanted = name.trim().toLowerCase();
+      bill = month.byDay[due]
+          ?.where(
+            (b) =>
+                b.source == CalendarBillSource.plan &&
+                b.line != null &&
+                b.name.trim().toLowerCase() == wanted,
+          )
+          .firstOrNull;
+    } on Object {
+      // Plan shows the bill, or why it could not load.
+    }
+  }
+  if (!context.mounted) return;
+  if (bill == null) {
+    context.go(AppRoutes.plan);
+  } else {
+    await showBillSheet(context, bill);
+  }
+}
+
 class _BillSheet extends StatelessWidget {
   const _BillSheet(this.bill);
 

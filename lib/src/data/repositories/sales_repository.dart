@@ -4,28 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/money/money.dart';
 import '../../domain/books/books.dart';
 import '../../domain/sales/sale_matching.dart';
+import '../../domain/sales/sale_parts.dart';
 import '../../domain/spaces/space_categories.dart';
 import '../../domain/time/calendar.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
 import 'category_seeds.dart';
-
-/// One way a new sale is paid, and how much.
-class SalePart {
-  const SalePart(this.method, this.amountMinor)
-    : assert(amountMinor > 0, 'parts are positive');
-
-  final SalePaymentMethod method;
-  final int amountMinor;
-}
-
-/// Who pays later for a credit part, and when they said they would.
-class CreditTerms {
-  const CreditTerms({required this.customer, this.dueDate});
-
-  final String customer;
-  final CalendarDate? dueDate;
-}
 
 /// Sales made with Sell, and how each was paid.
 abstract interface class SalesRepository {

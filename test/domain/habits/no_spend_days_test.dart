@@ -53,14 +53,18 @@ void main() {
     entry(at: eat(2026, 11, 22, 9), amount: kes(500), categoryId: 1),
   ];
 
-  NoSpendDays days(List<LedgerEntry> entries, {CalendarDate? from}) =>
-      NoSpendDays.of(
-        entries,
-        today: _today,
-        historyFrom: from ?? CalendarDate(2026, 11, 14),
-        scheduledCategoryIds: {9},
-        cashAccountIds: {5},
-      );
+  NoSpendDays days(
+    List<LedgerEntry> entries, {
+    CalendarDate? from,
+    int smallCash = defaultSmallCashMinor,
+  }) => NoSpendDays.of(
+    entries,
+    today: _today,
+    historyFrom: from ?? CalendarDate(2026, 11, 14),
+    scheduledCategoryIds: {9},
+    cashAccountIds: {5},
+    smallCashMinor: smallCash,
+  );
 
   test('bills in Plan and moves between own accounts do not break a day', () {
     final result = days(week());
@@ -93,6 +97,24 @@ void main() {
     // The same amount from M-Pesa is spending.
     final mpesa = days([entry(at: eat(2026, 11, 21), amount: kes(50))]);
     expect(mpesa.week[5].isNoSpend, isFalse);
+  });
+
+  test('small cash at 0 is off: all cash counts as spending', () {
+    final off = days([
+      entry(at: eat(2026, 11, 21), amount: kes(1), accountId: 5),
+    ], smallCash: 0);
+    expect(off.week[5].isNoSpend, isFalse);
+    expect(off.week[5].leftOut, isEmpty);
+  });
+
+  test('a custom small cash amount moves the line', () {
+    List<LedgerEntry> cash(int amount) => [
+      entry(at: eat(2026, 11, 21), amount: kes(amount), accountId: 5),
+    ];
+    expect(days(cash(149), smallCash: kes(150)).week[5].isNoSpend, isTrue);
+    expect(days(cash(150), smallCash: kes(150)).week[5].isNoSpend, isFalse);
+    expect(days(cash(40), smallCash: kes(50)).week[5].isNoSpend, isTrue);
+    expect(days(cash(60), smallCash: kes(50)).week[5].isNoSpend, isFalse);
   });
 
   test('days before the records start are not no-spend days', () {

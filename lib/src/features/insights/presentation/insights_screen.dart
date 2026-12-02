@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/time/clock.dart';
 import '../../../domain/health/health_index.dart';
 import '../../../domain/insights/findings.dart';
+import '../../../domain/insights/insights_filter.dart';
 import '../../../domain/insights/insights_summary.dart';
 import '../../../domain/insights/leakage.dart';
 import '../../../domain/insights/spending_charts.dart';
@@ -21,12 +25,15 @@ import '../../../theme/pesa_colors.dart';
 import '../../ask/presentation/ask_entry.dart';
 import '../../ask/presentation/ask_strings.dart';
 import '../../home/application/health_index_provider.dart';
+import '../../home/presentation/your_month_section.dart';
 import '../application/insights_providers.dart';
 import '../application/insights_report.dart';
 import '../application/month_labels.dart';
 import '../application/report_sharer.dart';
 import '../application/tag_totals_provider.dart';
 import 'health_pillar_sheet.dart';
+import 'insights_filters.dart';
+import 'month_look_back.dart';
 import 'spending_charts_card.dart';
 import 'tag_totals_card.dart';
 
@@ -38,7 +45,10 @@ String _amountOr(bool hidden, int minor) =>
 
 /// Insights tab: what should I change?
 class InsightsScreen extends ConsumerStatefulWidget {
-  const InsightsScreen({super.key});
+  const InsightsScreen({this.show, super.key});
+
+  /// The card to scroll to once the figures are in: `leakage` or `health`.
+  final String? show;
 
   @override
   ConsumerState<InsightsScreen> createState() => _InsightsScreenState();
@@ -46,6 +56,64 @@ class InsightsScreen extends ConsumerStatefulWidget {
 
 class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   var _sharing = false;
+  final _scroll = ScrollController();
+  final _leakageKey = GlobalKey();
+  final _healthKey = GlobalKey();
+
+  /// The [InsightsScreen.show] still to scroll to.
+  String? _toShow;
+
+  @override
+  void initState() {
+    super.initState();
+    _toShow = widget.show;
+  }
+
+  @override
+  void didUpdateWidget(InsightsScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.show != old.show) _toShow = widget.show;
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls to the card asked for. The list builds lazily, so it steps
+  /// down a screen at a time until the card is built.
+  Future<void> _reveal() async {
+    final key = switch (_toShow) {
+      'leakage' => _leakageKey,
+      'health' => _healthKey,
+      _ => null,
+    };
+    _toShow = null;
+    if (key == null) return;
+    for (var step = 0; step < 20 && mounted; step++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final card = key.currentContext;
+      if (card != null && card.mounted) {
+        await Scrollable.ensureVisible(
+          card,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+        return;
+      }
+      if (!_scroll.hasClients) continue;
+      final position = _scroll.position;
+      if (position.pixels >= position.maxScrollExtent) return;
+      _scroll.jumpTo(
+        math.min(
+          position.pixels + position.viewportDimension,
+          position.maxScrollExtent,
+        ),
+      );
+    }
+  }
 
   Future<void> _shareReport() async {
     setState(() => _sharing = true);
@@ -87,6 +155,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
+          controller: _scroll,
           padding: const EdgeInsets.fromLTRB(
             Layout.gutter,
             16,
@@ -123,8 +192,9 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                 const AmountsEye(),
               ],
             ),
+            // A new filter keeps the page as it was until its figures come.
             ...switch (summary) {
-              AsyncData(:final value) => _insights(value),
+              AsyncValue(hasValue: true, :final value?) => _insights(value),
               AsyncError() => [
                 ErrorView(
                   'Insights could not load.',
@@ -139,37 +209,51 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     );
   }
 
-  List<Widget> _insights(InsightsSummary summary) => [
-    // Until next money, runway, the month-end forecast and financial
-    // health: Home's old cards, now here.
-    Card(
-      child: ListTile(
-        key: const Key('insights-this-month'),
-        title: const Text('Your month'),
-        subtitle: const Text(
-          'Until next money, runway, month-end forecast, financial health',
+  bool get _showsThisMonth {
+    final today = CalendarDate.local(ref.watch(clockProvider)());
+    final time = ref.watch(insightsFilterProvider).time;
+    return time.shownMonth(today) == today.yearMonth;
+  }
+
+  List<Widget> _insights(InsightsSummary summary) {
+    if (_toShow != null && summary.hasData) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_reveal()));
+    }
+    // With no data and the filter as it opens, the setup card leads; once
+    // the time has been stepped, the arrows stay so it can step back.
+    final stepped = ref.watch(insightsFilterProvider) != const InsightsFilter();
+    return [
+      // On hand, runway and the month-end forecast are about now, so they
+      // lead only while the current month is shown.
+      if (_showsThisMonth) ...[
+        const YourMonthSection(),
+        const SizedBox(height: Layout.cardGap),
+      ],
+      const InsightsFilterBar(),
+      if (summary.hasData || stepped) ...[
+        const SizedBox(height: 4),
+        const MonthArrows(),
+        const SizedBox(height: 8),
+      ] else
+        const SizedBox(height: Layout.cardGap),
+      if (!summary.hasData)
+        const _EmptyCard()
+      else ...[
+        const MonthLookBackSection(),
+        const _FindingsSection(),
+        SectionTitle(
+          ref.watch(insightsFilterProvider).moneyIn ? 'Money in' : 'Spending',
         ),
-        trailing: Icon(
-          Icons.chevron_right,
-          color: PesaColors.of(context).textMuted,
-        ),
-        onTap: () => context.push(AppRoutes.moreThisMonth),
-      ),
-    ),
-    const SizedBox(height: Layout.cardGap),
-    if (!summary.hasData)
-      const _EmptyCard()
-    else ...[
-      const _FindingsSection(),
-      const SectionTitle('Spending'),
-      SpendingChartsSection(trend: summary.trend),
-      const SizedBox(height: Layout.cardGap),
-      _LeakageCard(summary),
-      const SectionTitle('Financial Health Index'),
-      const _HealthCard(),
-    ],
-    const TagTotalsSection(),
-  ];
+        SpendingChartsSection(trend: summary.trend),
+        const MonthLookBackLists(),
+        const SizedBox(height: Layout.cardGap),
+        KeyedSubtree(key: _leakageKey, child: _LeakageCard(summary)),
+        SectionTitle('Financial Health Index', key: _healthKey),
+        const _HealthCard(),
+      ],
+      const TagTotalsSection(),
+    ];
+  }
 }
 
 /// This month's changes against the same days of last month; each opens
@@ -183,6 +267,7 @@ class _FindingsSection extends ConsumerWidget {
     if (findings.isEmpty) return const SizedBox.shrink();
     final names = ref.watch(categoryNamesProvider).value ?? const {};
     final today = CalendarDate.local(ref.watch(clockProvider)());
+    final time = timeNames(ref.watch(insightsFilterProvider).time, today);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -195,12 +280,23 @@ class _FindingsSection extends ConsumerWidget {
                 ListTile(
                   key: Key('finding-$i'),
                   title: Text(
-                    findingTitle(f, names, hidden: AmountsHidden.of(context)),
+                    findingTitle(
+                      f,
+                      names,
+                      hidden: AmountsHidden.of(context),
+                      time: time,
+                    ),
                   ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(findingDetail(f, hidden: AmountsHidden.of(context))),
+                      Text(
+                        findingDetail(
+                          f,
+                          hidden: AmountsHidden.of(context),
+                          time: time,
+                        ),
+                      ),
                       if (f
                           case CategoryFinding(
                             slice: CategorySlice(:final categoryId),
@@ -226,26 +322,43 @@ class _FindingsSection extends ConsumerWidget {
   }
 }
 
-/// "Food up 2,300 on last month", "Fees 1,200 so far".
-String findingTitle(Finding f, Map<int, String> names, {bool hidden = false}) =>
-    switch (f) {
-      CategoryFinding(:final slice, :final changeMinor) =>
-        '${sliceLabel(slice, names)} ${changeMinor > 0 ? 'up' : 'down'} '
-            '${_amountOr(hidden, changeMinor.abs())} on last month',
-      FeesFinding(:final nowMinor) =>
-        'Fees ${_amountOr(hidden, nowMinor)} so far',
-      IncomeFinding(:final nowMinor) =>
-        'Money in ${_amountOr(hidden, nowMinor)} so far',
-    };
+const _thisMonth = (current: 'This month', previous: 'last month');
 
-/// "22,800 so far this month", "300 more than last month".
-String findingDetail(Finding f, {bool hidden = false}) => switch (f) {
+/// `so far` while the time is under way, `in November` once it is over.
+String _soFar(TimeNames time) =>
+    time.current.startsWith('This') ? 'so far' : 'in ${time.current}';
+
+/// "Food up 2,300 on last month", "Fees 1,200 so far", for [time].
+String findingTitle(
+  Finding f,
+  Map<int, String> names, {
+  bool hidden = false,
+  TimeNames time = _thisMonth,
+}) => switch (f) {
+  CategoryFinding(:final slice, :final changeMinor) =>
+    '${sliceLabel(slice, names)} ${changeMinor > 0 ? 'up' : 'down'} '
+        '${_amountOr(hidden, changeMinor.abs())} on ${time.previous}',
+  FeesFinding(:final nowMinor) =>
+    'Fees ${_amountOr(hidden, nowMinor)} ${_soFar(time)}',
+  IncomeFinding(:final nowMinor) =>
+    'Money in ${_amountOr(hidden, nowMinor)} ${_soFar(time)}',
+};
+
+/// "22,800 so far this month", "300 more than last month", for [time].
+String findingDetail(
+  Finding f, {
+  bool hidden = false,
+  TimeNames time = _thisMonth,
+}) => switch (f) {
   CategoryFinding(:final nowMinor) =>
-    '${_amountOr(hidden, nowMinor)} so far this month',
+    time.current.startsWith('This')
+        ? '${_amountOr(hidden, nowMinor)} so far '
+              '${time.current.toLowerCase()}'
+        : '${_amountOr(hidden, nowMinor)} in ${time.current}',
   _ => switch (f.changeMinor) {
-    0 => 'Same as last month',
-    > 0 => '${_amountOr(hidden, f.changeMinor)} more than last month',
-    _ => '${_amountOr(hidden, -f.changeMinor)} less than last month',
+    0 => 'Same as ${time.previous}',
+    > 0 => '${_amountOr(hidden, f.changeMinor)} more than ${time.previous}',
+    _ => '${_amountOr(hidden, -f.changeMinor)} less than ${time.previous}',
   },
 };
 
@@ -273,7 +386,7 @@ class _EmptyCard extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton(
               key: const Key('insights-accounts'),
-              onPressed: () => context.go(AppRoutes.chooseAccounts),
+              onPressed: () => context.push(AppRoutes.chooseAccounts),
               child: const Text('Choose my accounts'),
             ),
           ],
@@ -293,6 +406,10 @@ class _LeakageCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = PesaColors.of(context);
     final current = summary.current;
+    final chips = [
+      for (final g in current.leakage.groups)
+        if (g.amountMinor != 0) g,
+    ];
     final share = current.leakageShareBasisPoints;
     final previous = summary.previous;
     final sentence = leakageSentence(
@@ -345,13 +462,14 @@ class _LeakageCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(sentence, style: theme.textTheme.bodyMedium),
             ],
-            if (current.leakage.groups.isNotEmpty) ...[
+            // Only the groups with something in them; none, no row.
+            if (chips.isNotEmpty) ...[
               const SizedBox(height: 12),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final g in current.leakage.groups)
+                  for (final g in chips)
                     Chip(
                       label: Text(
                         '${g.label} ${_amount(context, g.amountMinor)}',

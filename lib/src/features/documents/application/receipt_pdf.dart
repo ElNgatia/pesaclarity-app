@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/export/pdf_palette.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../domain/documents/receipt.dart';
@@ -10,7 +11,6 @@ import '../../../domain/enums.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_formats.dart' show formatTime;
 import '../../../domain/time/date_labels.dart';
-import '../../../theme/pdf_palette.dart';
 
 /// The receipt's date and time as it prints: `5 Nov 2026 · 14:41`.
 String receiptWhen(DateTime at) =>

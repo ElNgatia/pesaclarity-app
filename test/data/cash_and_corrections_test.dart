@@ -15,7 +15,7 @@ import 'package:pesaclarity/src/domain/books/book_account.dart';
 import 'package:pesaclarity/src/domain/books/journal.dart';
 import 'package:pesaclarity/src/domain/ledger/balance_check.dart';
 import 'package:pesaclarity/src/features/accounts/domain/institution.dart';
-import 'package:pesaclarity/src/features/balances/presentation/balance_check_screen.dart';
+import 'package:pesaclarity/src/features/balances/application/balance_actions.dart';
 import 'package:pesaclarity/src/features/sms/application/sms_ingestor.dart';
 import 'package:pesaclarity/src/features/spaces/application/business_setup_providers.dart';
 import 'package:ujumbe/ujumbe.dart';

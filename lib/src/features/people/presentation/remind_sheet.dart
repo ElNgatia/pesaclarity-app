@@ -18,7 +18,7 @@ import '../../currency/application/currency_controller.dart';
 import '../../insights/application/report_sharer.dart';
 import '../../invoices/application/invoice_providers.dart';
 import '../../invoices/application/invoice_sender.dart';
-import '../../lending/data/reminder_sharer.dart';
+import '../../lending/application/lending_actions.dart';
 import '../../reminders/application/business_reminders.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../application/contacts.dart';
@@ -191,7 +191,7 @@ class _RemindSheetState extends ConsumerState<_RemindSheet> {
       }
       if (!opened) {
         try {
-          await ref.read(reminderSharerProvider).share(text);
+          await shareReminder(ref, text);
           opened = true;
         } on PlatformException {
           await Clipboard.setData(ClipboardData(text: text));

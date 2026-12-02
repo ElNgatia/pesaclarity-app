@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/database/app_database.dart';
@@ -8,6 +7,7 @@ import '../../../domain/sharing/share_model.dart';
 import '../../../domain/sharing/share_rules.dart';
 import '../../../domain/spaces/space.dart';
 import '../../spaces/application/spaces_providers.dart';
+import '../data/share_queries.dart';
 
 /// The open space's sharing (decision 0031), or null when its kind is not
 /// shared: only a Household or a Savings group is.
@@ -88,36 +88,26 @@ final addedByLinesProvider = StreamProvider<Map<int, String>>((ref) {
   final repo = ref.watch(shareRepositoryProvider);
   if (repo == null) return Stream.value(const {});
   final db = ref.watch(appDatabaseProvider);
-  return db
-      .customSelect(
-        'SELECT t.id, t.added_by, t.recorded_by, t.share_uid, '
-        '(SELECT c.author FROM share_changes c WHERE c.entity = '
-        "'transaction' AND c.record = t.share_uid AND c.field = 'category' "
-        'ORDER BY c.hlc DESC LIMIT 1) AS recategorised '
-        'FROM transactions t WHERE t.added_by IS NOT NULL',
-        readsFrom: {db.transactions, db.shareChanges},
-      )
-      .watch()
-      .asyncMap((rows) async {
-        if (rows.isEmpty) return const <int, String>{};
-        final overview = await ref.read(shareOverviewProvider.future);
-        final out = <int, String>{};
-        for (final r in rows) {
-          final by = r.read<String>('added_by');
-          if (by == overview.myId) continue;
-          final recorded = r.read<String?>('recorded_by');
-          final recat = r.read<String?>('recategorised');
-          final buffer = StringBuffer('Added by ${overview.nameOf(by)}');
-          if (recorded != null && recorded != by) {
-            buffer.write(', recorded by ${overview.nameOf(recorded)}');
-          }
-          if (recat != null && recat != by) {
-            buffer.write(' · category changed by ${overview.nameOf(recat)}');
-          }
-          out[r.read<int>('id')] = buffer.toString();
-        }
-        return out;
-      });
+  return watchAddedBy(db).asyncMap((rows) async {
+    if (rows.isEmpty) return const <int, String>{};
+    final overview = await ref.read(shareOverviewProvider.future);
+    final out = <int, String>{};
+    for (final r in rows) {
+      final by = r.addedBy;
+      if (by == overview.myId) continue;
+      final recorded = r.recordedBy;
+      final recat = r.recategorised;
+      final buffer = StringBuffer('Added by ${overview.nameOf(by)}');
+      if (recorded != null && recorded != by) {
+        buffer.write(', recorded by ${overview.nameOf(recorded)}');
+      }
+      if (recat != null && recat != by) {
+        buffer.write(' · category changed by ${overview.nameOf(recat)}');
+      }
+      out[r.id] = buffer.toString();
+    }
+    return out;
+  });
 });
 
 /// Who can change what in the open space.
@@ -147,28 +137,17 @@ final myWaitingLinesProvider = StreamProvider<Map<int, String>>((ref) {
   final repo = ref.watch(shareRepositoryProvider);
   if (repo == null) return Stream.value(const {});
   final db = ref.watch(appDatabaseProvider);
-  return db
-      .customSelect(
-        'SELECT COUNT(*) AS n FROM share_changes',
-        readsFrom: {db.shareChanges, db.transactions},
-      )
-      .watch()
-      .asyncMap((_) async {
-        if (await repo.state() == null) return const <int, String>{};
-        await repo.recordLocalChanges();
-        final out = <int, String>{};
-        for (final w in await repo.mine()) {
-          if (w.entity != ShareEntity.transaction || w.mineLine == null) {
-            continue;
-          }
-          final row = await db
-              .customSelect(
-                'SELECT id FROM transactions WHERE share_uid = ? LIMIT 1',
-                variables: [Variable.withString(w.record)],
-              )
-              .getSingleOrNull();
-          if (row != null) out[row.read<int>('id')] = w.mineLine!;
-        }
-        return out;
-      });
+  return watchShareChanges(db).asyncMap((_) async {
+    if (await repo.state() == null) return const <int, String>{};
+    await repo.recordLocalChanges();
+    final out = <int, String>{};
+    for (final w in await repo.mine()) {
+      if (w.entity != ShareEntity.transaction || w.mineLine == null) {
+        continue;
+      }
+      final id = await transactionIdForShareUid(db, w.record);
+      if (id != null) out[id] = w.mineLine!;
+    }
+    return out;
+  });
 });

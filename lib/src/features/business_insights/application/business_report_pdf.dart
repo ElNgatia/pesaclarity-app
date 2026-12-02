@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/export/pdf_palette.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../domain/books/business_report.dart';
@@ -11,7 +12,6 @@ import '../../../domain/books/report_setup.dart';
 import '../../../domain/documents/document_settings.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_labels.dart';
-import '../../../theme/pdf_palette.dart';
 import 'report_content.dart';
 
 /// Turns a business report into PDF bytes; widget tests swap in a stand-in.

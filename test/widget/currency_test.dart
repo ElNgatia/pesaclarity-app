@@ -8,6 +8,7 @@ import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
 import 'package:pesaclarity/src/data/repositories/app_settings_repository.dart';
 import 'package:pesaclarity/src/features/currency/application/currency_controller.dart';
+import 'package:pesaclarity/src/features/currency/application/rates_settings.dart';
 import 'package:pesaclarity/src/features/currency/data/rates_client.dart';
 import 'package:pesaclarity/src/features/currency/presentation/base_currency_screen.dart';
 import 'package:pesaclarity/src/theme/app_theme.dart';

@@ -16,7 +16,7 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../balances/application/balances_providers.dart';
-import '../../statements/data/pdf_text_extractor.dart';
+import '../../statements/application/statement_import_available.dart';
 import '../application/paste_messages.dart';
 import '../application/sms_capture_providers.dart';
 import '../application/transaction_mapping.dart';
@@ -511,7 +511,7 @@ class PasteMessagesRows extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(AppRoutes.pasteMessages),
           ),
-          if (ref.watch(statementImportAvailableProvider)) ...[
+          if (ref.watch(canImportStatementsProvider)) ...[
             const Divider(height: 1),
             ListTile(
               key: const Key('accounts-import'),

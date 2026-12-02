@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/time/clock.dart';
+import '../../../data/repositories/daily_amounts_repository.dart';
 import '../../../domain/budget/safe_to_spend.dart';
 import '../../../domain/budget/until_next_money.dart';
 import '../../../domain/income/income_sources.dart';
+import '../../../domain/time/calendar.dart';
 import '../../income/application/income_providers.dart';
 import 'cash_flow_forecast_provider.dart';
 import 'safe_to_spend_provider.dart';
@@ -50,3 +53,25 @@ final homeMoneyTightProvider = Provider<bool>((ref) {
       .watch(homeSafeProvider)
       .tight(failingCharges: forecast?.failingCharges.isNotEmpty ?? false);
 });
+
+/// The daily amount of someone on Home's monthly figure: the month's
+/// day-to-day money left at the start of today, spread over the days left
+/// in the month, today included. Kept each day as `untilNextMoney` keeps
+/// its own, so days within the daily amount, freezes, reminders and the
+/// look-back work for them too. Null when Home plans to the next money.
+final monthlyDailyAmountProvider = FutureProvider<int?>((ref) async {
+  final monthly = ref.watch(homeSafeProvider).monthly;
+  if (monthly == null) return null;
+  final today = CalendarDate.local(ref.watch(clockProvider)());
+  final daily = monthlyDailyMinor(monthly, today);
+  await ref.read(dailyAmountsRepositoryProvider).record(today, daily);
+  return daily;
+});
+
+/// [safe]'s money left at the start of [today] over the days left in the
+/// month, today included; never below zero.
+int monthlyDailyMinor(SafeToSpend safe, CalendarDate today) {
+  final daysLeft = today.daysUntil(today.yearMonth.next.firstDay);
+  final left = safe.budgetMinor - safe.spentBeforeTodayMinor;
+  return left <= 0 ? 0 : left ~/ daysLeft;
+}

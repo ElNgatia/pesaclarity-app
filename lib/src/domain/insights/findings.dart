@@ -13,7 +13,20 @@ const categoryFindingMinMinor = 50000;
 /// One thing that changed this month, compared with the same days of last
 /// month, and the transactions behind it.
 sealed class Finding {
-  const Finding({required this.nowMinor, required this.changeMinor});
+  const Finding({
+    required this.nowMinor,
+    required this.changeMinor,
+    this.from,
+    this.to,
+  });
+
+  /// The days looked at, both included; this month to today when null.
+  final CalendarDate? from;
+  final CalendarDate? to;
+
+  ActivityFilter _range(CalendarDate today) => from == null || to == null
+      ? _monthSoFar(today)
+      : ActivityFilter(from: from, to: to);
 
   /// This month so far.
   final int nowMinor;
@@ -31,6 +44,8 @@ final class CategoryFinding extends Finding {
     required this.slice,
     required super.nowMinor,
     required super.changeMinor,
+    super.from,
+    super.to,
   });
 
   /// A [CategorySlice] or [UncategorisedSlice].
@@ -38,7 +53,7 @@ final class CategoryFinding extends Finding {
 
   @override
   ActivityFilter filterFor(CalendarDate today) {
-    final month = _monthSoFar(today);
+    final month = _range(today);
     final s = slice;
     return s is CategorySlice
         ? month.copyWith(categoryId: () => s.categoryId)
@@ -48,20 +63,30 @@ final class CategoryFinding extends Finding {
 
 /// Fees this month.
 final class FeesFinding extends Finding {
-  const FeesFinding({required super.nowMinor, required super.changeMinor});
+  const FeesFinding({
+    required super.nowMinor,
+    required super.changeMinor,
+    super.from,
+    super.to,
+  });
 
   @override
   ActivityFilter filterFor(CalendarDate today) =>
-      _monthSoFar(today).copyWith(type: ActivityType.fees);
+      _range(today).copyWith(type: ActivityType.fees);
 }
 
 /// Money in this month.
 final class IncomeFinding extends Finding {
-  const IncomeFinding({required super.nowMinor, required super.changeMinor});
+  const IncomeFinding({
+    required super.nowMinor,
+    required super.changeMinor,
+    super.from,
+    super.to,
+  });
 
   @override
   ActivityFilter filterFor(CalendarDate today) =>
-      _monthSoFar(today).copyWith(type: ActivityType.moneyIn);
+      _range(today).copyWith(type: ActivityType.moneyIn);
 }
 
 ActivityFilter _monthSoFar(CalendarDate today) =>
@@ -72,24 +97,47 @@ ActivityFilter _monthSoFar(CalendarDate today) =>
 ///
 /// With the space's [journal], spending and fees are what each entry's
 /// journal entry posts (see [spendingPartsOf]).
+///
+/// With [window] and [previous], the days of [window] up to [today]
+/// against as many days from the start of [previous] (all of it once
+/// [window] is over); with [moneyIn], the category that moved is one of
+/// money in.
 List<Finding> findingsFor(
   Iterable<LedgerEntry> history, {
   required CalendarDate today,
   String? currency,
   JournalBalances? journal,
+  ChartWindow? window,
+  ChartWindow? previous,
+  bool moneyIn = false,
 }) {
   currency ??= BaseCurrency.code;
   final all = history.where((e) => e.currency == currency).toList();
   final fuliza = FulizaLedger.of(all);
 
-  final start = today.yearMonth.firstDay;
-  final end = today.addDays(1);
-  final lastMonth = today.yearMonth.previous;
-  final lastStart = lastMonth.firstDay;
-  final lastDays = today.day < lastMonth.dayCount
-      ? today.day
-      : lastMonth.dayCount;
-  final lastEnd = lastStart.addDays(lastDays);
+  final CalendarDate start;
+  final CalendarDate end;
+  final CalendarDate lastStart;
+  final CalendarDate lastEnd;
+  if (window != null && previous != null) {
+    start = window.start;
+    end = today.isBefore(window.end) ? today.addDays(1) : window.end;
+    lastStart = previous.start;
+    final days = start.daysUntil(end);
+    lastEnd = days < previous.days ? lastStart.addDays(days) : previous.end;
+  } else {
+    start = today.yearMonth.firstDay;
+    end = today.addDays(1);
+    final lastMonth = today.yearMonth.previous;
+    lastStart = lastMonth.firstDay;
+    final lastDays = today.day < lastMonth.dayCount
+        ? today.day
+        : lastMonth.dayCount;
+    lastEnd = lastStart.addDays(lastDays);
+  }
+  final ranged = window != null;
+  final from = ranged ? start : null;
+  final to = ranged ? end.addDays(-1) : null;
 
   bool inRange(CalendarDate d, CalendarDate from, CalendarDate to) =>
       !d.isBefore(from) && d.isBefore(to);
@@ -106,11 +154,10 @@ List<Finding> findingsFor(
     } else {
       continue;
     }
-    for (final (key, amount) in spendingPartsOf(
-      entry,
-      fuliza,
-      journal: journal,
-    )) {
+    for (final (key, amount)
+        in moneyIn
+            ? incomePartsOf(entry)
+            : spendingPartsOf(entry, fuliza, journal: journal)) {
       bucket[key] = (bucket[key] ?? 0) + amount;
     }
   }
@@ -127,6 +174,8 @@ List<Finding> findingsFor(
         slice: key,
         nowMinor: now[key] ?? 0,
         changeMinor: change,
+        from: from,
+        to: to,
       );
     }
   }
@@ -139,6 +188,8 @@ List<Finding> findingsFor(
       FeesFinding(
         nowMinor: feesNow,
         changeMinor: feesNow - (before[fees] ?? 0),
+        from: from,
+        to: to,
       ),
     );
   }
@@ -154,7 +205,12 @@ List<Finding> findingsFor(
   final incomeBefore = income(lastStart, lastEnd);
   if (incomeNow > 0 || incomeBefore > 0) {
     findings.add(
-      IncomeFinding(nowMinor: incomeNow, changeMinor: incomeNow - incomeBefore),
+      IncomeFinding(
+        nowMinor: incomeNow,
+        changeMinor: incomeNow - incomeBefore,
+        from: from,
+        to: to,
+      ),
     );
   }
   return findings;

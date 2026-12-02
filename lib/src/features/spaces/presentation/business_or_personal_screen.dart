@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/database_providers.dart';
-import '../../../data/repositories/institutions_repository.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
 import '../../../domain/spaces/line_routing.dart';
 import '../../../domain/spaces/money_between_spaces.dart';
@@ -13,15 +11,9 @@ import '../../accounts/application/mpesa_lines_providers.dart';
 import '../../accounts/application/my_accounts_providers.dart';
 import '../../accounts/domain/institution.dart';
 import '../application/routing_providers.dart';
+import '../application/space_actions.dart';
 import '../application/spaces_providers.dart';
 import 'till_sheet.dart';
-
-/// Lines Personal reads, whichever space is open.
-final personalLinesProvider = StreamProvider<Set<String>>(
-  (ref) =>
-      DriftInstitutionsRepository(ref.watch(personalDatabaseProvider))
-          .watchSelectedIds(),
-);
 
 /// Business or personal: where each account's money goes, for the open
 /// business.
@@ -58,18 +50,12 @@ class BusinessOrPersonalScreen extends ConsumerWidget {
     ];
     final learnt = rules?.learntFor(space.id);
 
-    Future<void> choose(Institution line, LineChoice choice) => ref
-        .read(routingRulesProvider.notifier)
-        .setLine(
-          line.id,
-          choice,
-          businessId: space.id,
-          business: ref.read(institutionsRepositoryProvider),
-          personal: DriftInstitutionsRepository(
-            ref.read(personalDatabaseProvider),
-          ),
-        )
-        .then((_) => ref.invalidate(sharedLineQuestionsProvider));
+    Future<void> choose(Institution line, LineChoice choice) => setBusinessLine(
+      ref,
+      line.id,
+      choice,
+      businessId: space.id,
+    ).then((_) => ref.invalidate(sharedLineQuestionsProvider));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Business or personal')),

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/exchange_rates.dart';
 import '../../../core/money/money.dart';
 import '../../../data/database/app_database.dart';
-import '../../../data/repositories/accounts_repository.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
@@ -12,6 +11,7 @@ import '../../activity/application/activity_providers.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../currency/presentation/base_currency_screen.dart' show formatRate;
 import '../../currency/presentation/currency_picker.dart';
+import '../application/account_actions.dart';
 
 /// My accounts › the currency of an account added by hand: the one new
 /// amounts typed into it are in.
@@ -31,8 +31,7 @@ class AccountCurrencyScreen extends ConsumerWidget {
       navigator.pop();
       return;
     }
-    final repository = ref.read(accountsRepositoryProvider);
-    final count = await repository.countInOwnCurrency(account.id);
+    final count = await countInOwnCurrency(ref, account.id);
     if (!context.mounted) return;
     if (count > 0) {
       final base =
@@ -48,7 +47,7 @@ class AccountCurrencyScreen extends ConsumerWidget {
       );
       if (confirmed != true) return;
     }
-    if (!await repository.setCurrency(account.id, code)) {
+    if (!await setAccountCurrency(ref, account.id, code)) {
       if (context.mounted) {
         showNote(
           context,

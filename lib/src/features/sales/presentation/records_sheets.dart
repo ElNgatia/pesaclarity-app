@@ -4,15 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/database/database_providers.dart';
-import '../../../data/repositories/category_seeds.dart';
-import '../../../data/repositories/stock_repository.dart';
 import '../../../domain/debts/debt.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/people/people.dart';
 import '../../../domain/spaces/money_between_spaces.dart';
 import '../../../domain/spaces/space.dart';
-import '../../../domain/spaces/space_categories.dart';
 import '../../../domain/stock/measure.dart';
 import '../../../domain/stock/stock.dart';
 import '../../../domain/time/calendar.dart';
@@ -195,7 +191,7 @@ class _BoughtSheetState extends ConsumerState<_BoughtSheet> {
     setState(() => _saving = true);
     try {
       final category = _stock
-          ? await ensureCategory(ref.read(appDatabaseProvider), stockSeed)
+          ? await ref.read(salesControllerProvider).stockCategoryId()
           : _costId!;
       final note = _note.text.trim();
       final supplier = _supplier.text.trim();
@@ -245,7 +241,7 @@ class _BoughtSheetState extends ConsumerState<_BoughtSheet> {
     );
     if (draft == null || draft.removed || !mounted) return;
     final id = await ref
-        .read(stockRepositoryProvider)
+        .read(stockActionsProvider)
         .addMeasure(
           item.id,
           name: draft.name,

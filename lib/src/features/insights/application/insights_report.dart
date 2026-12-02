@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/export/pdf_palette.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../domain/health/health_index.dart';
@@ -11,7 +12,6 @@ import '../../../domain/insights/insights_summary.dart';
 import '../../../domain/insights/leakage.dart';
 import '../../../domain/tags/tag_totals.dart';
 import '../../../domain/time/calendar.dart';
-import '../../../theme/pdf_palette.dart';
 import 'month_labels.dart';
 
 /// A tag and what was spent under it this month.

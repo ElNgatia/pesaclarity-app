@@ -20,6 +20,7 @@ import '../../../theme/pesa_colors.dart';
 import '../../activity/presentation/add_transaction_sheet.dart';
 import '../../balances/presentation/balance_text.dart';
 import '../../balances/presentation/balance_warning.dart';
+import '../../habits/presentation/within_daily_amount_widgets.dart';
 import '../../plan/presentation/budget_alert_cards.dart';
 import '../../review/presentation/review_spike_card.dart';
 import '../../settings/application/week_start_provider.dart';
@@ -58,6 +59,8 @@ class PersonalHome extends ConsumerWidget {
     final over = ref.watch(overBudgetAlertsProvider);
     final bills = ref.watch(upcomingBillsProvider).value ?? const [];
     final isNew = view != null && !view.hasRecords;
+    // On the monthly figure, keeps today's daily amount for the streak.
+    ref.watch(monthlyDailyAmountProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,6 +72,7 @@ class PersonalHome extends ConsumerWidget {
           thanksOnly: true,
         ),
         const _SafeToday(),
+        const WithinDailyAmountCard(),
         const BalanceWarningLine(),
         SectionLabel(
           view?.sincePayday ?? false ? 'Since payday' : 'This month',

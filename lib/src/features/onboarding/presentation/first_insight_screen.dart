@@ -12,6 +12,7 @@ import '../../../theme/brand_tokens.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../insights/application/insights_providers.dart';
+import '../../review/presentation/sort_from_widgets.dart';
 import '../../sms/application/scan_range_provider.dart';
 import '../../sms/domain/scan_range.dart';
 import '../application/about_you_providers.dart';
@@ -53,6 +54,8 @@ class FirstInsightScreen extends ConsumerWidget {
               ],
             },
             const SizedBox(height: 24),
+            // A long history: the same choice as in Things to sort.
+            const StartFromCard(),
             // An offer: Go to Home stays the main button, so the M-Pesa
             // path is not one tap longer.
             if (!(ref.watch(aboutYouProvider).value?.answered ?? false)) ...[

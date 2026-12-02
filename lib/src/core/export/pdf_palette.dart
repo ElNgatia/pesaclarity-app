@@ -1,17 +1,15 @@
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter/painting.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-import '../domain/books/report_setup.dart' show ReportColour;
-import 'brand_tokens.dart';
-import 'pesa_colors.dart';
+import '../../domain/books/report_setup.dart' show ReportColour;
 
 /// The colours every PDF the app makes is drawn in: invoices, receipts,
 /// statements, reports, exports and slips.
 ///
-/// Print is always light, so each palette is built from the light theme's
-/// tokens. Brand red is kept for the accent: the logo mark, the thin rule
+/// Print is always light, so each palette holds the light theme's colours,
+/// as values (the brand tokens; `test/core/export/pdf_palette_colours_test`
+/// checks they match the theme). Brand red is kept for the accent: the logo mark, the thin rule
 /// (or the full band an owner chooses) at the top. Titles, figures and body
 /// text are in the text colour, and table headers and lines are neutral.
 /// Lines and fills are a step stronger than on screen, so they survive an
@@ -34,21 +32,23 @@ class PdfPalette {
   });
 
   /// The app's light theme, in colour.
-  static final PdfPalette light = PdfPalette(
-    accent: _pdf(BrandTokens.brand),
-    onAccent: _pdf(BrandTokens.onBrand),
-    text: _pdf(BrandTokens.text),
-    muted: _pdf(PesaColors.light.textMuted),
+  static PdfPalette get light => _light;
+
+  static const _light = PdfPalette(
+    accent: PdfColor.fromInt(0xFFC8102E), // brand
+    onAccent: PdfColor.fromInt(0xFFFFFFFF), // onBrand
+    text: PdfColor.fromInt(0xFF171717), // text
+    muted: PdfColor.fromInt(0xFF525252), // textMuted
     // The screen's border is too faint to print; the high-contrast border
     // is the same neutral, one step darker.
-    line: _pdf(PesaColors.lightHighContrast.border),
-    headerFill: _pdf(PesaColors.light.selected),
-    panel: _pdf(BrandTokens.background),
-    bar: _pdf(BrandTokens.text),
-    barTrack: _pdf(PesaColors.light.selected),
-    success: _pdf(PesaColors.light.successText),
-    successFill: _pdf(PesaColors.light.successSoft),
-    warning: _pdf(PesaColors.light.warning),
+    line: PdfColor.fromInt(0xFFC4C4C4), // hcBorder
+    headerFill: PdfColor.fromInt(0xFFEBEBEB), // selected
+    panel: PdfColor.fromInt(0xFFF5F5F5), // background
+    bar: PdfColor.fromInt(0xFF171717), // text
+    barTrack: PdfColor.fromInt(0xFFEBEBEB), // selected
+    success: PdfColor.fromInt(0xFF047857), // successText
+    successFill: PdfColor.fromInt(0x1A059669), // success at 10%
+    warning: PdfColor.fromInt(0xFFB45309), // warning
   );
 
   /// Grey and black: [light] with the accent in the text colour, for a
@@ -159,6 +159,4 @@ class PdfPalette {
     successFill: successFill,
     warning: warning,
   );
-
-  static PdfColor _pdf(Color c) => PdfColor.fromInt(c.toARGB32());
 }

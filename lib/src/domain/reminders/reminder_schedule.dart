@@ -3,6 +3,7 @@ import '../../core/money/money_format.dart';
 import '../plan/month_plan.dart';
 import '../time/calendar.dart';
 import 'recurring_charges.dart';
+import 'reminder_payload.dart';
 import 'reminder_settings.dart';
 
 enum ReminderKind {
@@ -14,6 +15,8 @@ enum ReminderKind {
   tax,
   weeklyCheckIn,
   budget,
+  dailyAmount,
+  dailyAmountMilestone,
 }
 
 /// One local notification to show at [at].
@@ -24,6 +27,7 @@ class Reminder {
     required this.at,
     required this.title,
     required this.body,
+    this.target,
   });
 
   /// Stable within one schedule; the scheduler replaces all ids each time.
@@ -34,6 +38,13 @@ class Reminder {
   final DateTime at;
   final String title;
   final String body;
+
+  /// What it points at within its [kind], such as which bill; see
+  /// [reminderPayload].
+  final String? target;
+
+  /// What a tap on it opens, as [parseReminderPayload] reads it.
+  String get payload => reminderPayload(kind, target);
 
   @override
   String toString() => 'Reminder($id, ${kind.name}, $at, $title, $body)';
@@ -146,6 +157,7 @@ List<Reminder> planReminders({
         _Draft(
           ReminderKind.bill,
           at,
+          target: billReminderId(bill.dueDate, bill.name),
           '${bill.name} is due $when',
           showAmounts
               ? 'Pay ${amount(bill.amountMinor, bill.currency)} by '
@@ -223,17 +235,19 @@ List<Reminder> planReminders({
         at: draft.at.toUtc(),
         title: draft.title,
         body: draft.body,
+        target: draft.target,
       ),
   ];
 }
 
 class _Draft {
-  const _Draft(this.kind, this.at, this.title, this.body);
+  const _Draft(this.kind, this.at, this.title, this.body, {this.target});
 
   final ReminderKind kind;
   final DateTime at;
   final String title;
   final String body;
+  final String? target;
 }
 
 String _whenDue(CalendarDate on, CalendarDate due) {

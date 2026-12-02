@@ -14,7 +14,7 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/currency_controller.dart';
-import '../data/rates_client.dart';
+import '../application/rates_settings.dart';
 import 'currency_picker.dart';
 
 /// `129.2`, `0.00774`: enough digits to read a rate either way round.

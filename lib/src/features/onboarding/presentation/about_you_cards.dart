@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/database/database_providers.dart';
 import '../../../domain/about_you/about_you.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/calendar.dart';
@@ -13,6 +12,7 @@ import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../activity/application/activity_providers.dart';
 import '../../goals/application/goal_actions.dart';
 import '../../goals/application/goals_overview_provider.dart';
 import '../application/about_you_providers.dart';
@@ -88,7 +88,7 @@ class AboutYouHomeCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(activeSpaceIdProvider) != personalSpaceId) {
+    if (ref.watch(openSpaceIdProvider) != personalSpaceId) {
       return const SizedBox.shrink();
     }
     final answers = ref.watch(aboutYouProvider).value;

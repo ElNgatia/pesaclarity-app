@@ -15,9 +15,9 @@ import '../../../theme/pesa_colors.dart';
 import '../../accounts/application/my_accounts_providers.dart';
 import '../../spaces/application/spaces_providers.dart';
 import '../application/read_again.dart';
+import '../application/sms_actions.dart';
 import '../application/sms_capture_providers.dart';
 import '../application/sms_ingestor.dart';
-import '../data/sms_source.dart';
 import 'read_again_home_card.dart' show namesList;
 
 /// `2,960`.
@@ -58,7 +58,7 @@ class ReadAgainCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // iPhone has no inbox to read again: messages come one at a time.
-    if (ref.watch(smsSourceProvider) is ShortcutSmsSource) {
+    if (ref.watch(messagesComeThroughShortcutProvider)) {
       return const SizedBox.shrink();
     }
     final state = ref.watch(readAgainControllerProvider);
@@ -126,7 +126,7 @@ class ReadAgainCard extends ConsumerWidget {
               PillButton(
                 key: const Key('read-again-settings'),
                 label: 'Open settings',
-                onPressed: () => ref.read(smsSourceProvider).openSettings(),
+                onPressed: () => openMessageSettings(ref),
               ),
               button,
             ],

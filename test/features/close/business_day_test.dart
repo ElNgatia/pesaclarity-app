@@ -8,7 +8,7 @@ import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
 import 'package:pesaclarity/src/data/repositories/app_settings_repository.dart';
 import 'package:pesaclarity/src/data/repositories/day_closes_repository.dart';
-import 'package:pesaclarity/src/data/repositories/sales_repository.dart';
+import 'package:pesaclarity/src/domain/sales/sale_parts.dart';
 import 'package:pesaclarity/src/domain/spaces/space.dart';
 import 'package:pesaclarity/src/domain/time/business_day.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';

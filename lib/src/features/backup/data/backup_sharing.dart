@@ -7,7 +7,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/backup/backup.dart';
-import '../../../theme/pdf_palette.dart';
+import '../../../core/export/pdf_palette.dart';
 
 /// Hands files and text to other apps through the Android share sheet.
 abstract interface class FileSharer {

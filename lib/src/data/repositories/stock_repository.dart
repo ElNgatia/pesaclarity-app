@@ -8,27 +8,6 @@ import '../../domain/stock/stock.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
 
-/// One line of a sale: an item and how much, or an amount typed in.
-class SaleLine {
-  const SaleLine({
-    required this.name,
-    required this.quantityMilli,
-    required this.totalMinor,
-    this.itemId,
-    this.measureId,
-  });
-
-  final int? itemId;
-  final String name;
-
-  /// Thousandths of the item's unit, or of [measureId] when sold that way.
-  final int quantityMilli;
-  final int totalMinor;
-
-  /// The way it was sold, such as a tot; null for the item's own unit.
-  final int? measureId;
-}
-
 /// What a business sells, its stock and every change to it.
 abstract interface class StockRepository {
   /// Items not archived, products first, then by name.

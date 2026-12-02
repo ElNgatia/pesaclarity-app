@@ -30,7 +30,7 @@ void main() {
     expect(find.byType(CollapsingTabTitle), findsNothing);
     // With no accounts or transactions yet, Home has no index or forecast.
     expect(find.text('Financial Health Index'), findsNothing);
-    expect(find.textContaining('At this pace'), findsNothing);
+    expect(find.textContaining('By month-end'), findsNothing);
   });
 
   testAppWidgets('offers Google sign-in only in the play flavour', (

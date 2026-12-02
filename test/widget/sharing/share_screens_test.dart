@@ -8,6 +8,8 @@ import 'package:pesaclarity/src/data/database/database_providers.dart';
 import 'package:pesaclarity/src/data/repositories/share_repository.dart';
 import 'package:pesaclarity/src/domain/sharing/share_model.dart';
 import 'package:pesaclarity/src/domain/spaces/space.dart';
+import 'package:pesaclarity/src/features/sharing/application/share_actions.dart'
+    show pendingJoinProvider;
 import 'package:pesaclarity/src/features/sharing/application/share_providers.dart';
 import 'package:pesaclarity/src/features/sharing/presentation/share_scanner.dart';
 import 'package:pesaclarity/src/features/sharing/presentation/share_screens.dart';

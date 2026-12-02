@@ -92,13 +92,15 @@ part 'app_database.g.dart';
     ShareSeen,
     ShareFiles,
     DeletedTransactions,
+    DailyAmounts,
+    SkippedItems,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 53;
+  int get schemaVersion => 55;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -477,6 +479,12 @@ class AppDatabase extends _$AppDatabase {
       if (from < 53 &&
           !await _exists('table', deletedTransactions.actualTableName)) {
         await m.createTable(deletedTransactions);
+      }
+      if (from < 54 && !await _exists('table', dailyAmounts.actualTableName)) {
+        await m.createTable(dailyAmounts);
+      }
+      if (from < 55 && !await _exists('table', skippedItems.actualTableName)) {
+        await m.createTable(skippedItems);
       }
       // Plain English names: the seeded giving category, unless renamed.
       if (from < 17) {

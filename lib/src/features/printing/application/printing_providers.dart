@@ -5,9 +5,9 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../../core/export/pdf_palette.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../domain/printing/slip.dart';
-import '../../../theme/pdf_palette.dart';
 import '../data/counter_printer.dart';
 
 /// The counter printer the business prints on, its paper and whether a

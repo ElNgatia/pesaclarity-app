@@ -40,7 +40,7 @@ import '../../security/presentation/device_warning_card.dart';
 import '../../security/presentation/security_settings_card.dart';
 import '../../settings/application/week_start_provider.dart';
 import '../../spaces/application/spaces_providers.dart';
-import '../../statements/data/pdf_text_extractor.dart';
+import '../../statements/application/statement_import_available.dart';
 import '../../subscriptions/application/subscriptions_providers.dart';
 import '../../support/application/support_providers.dart';
 import '../../timezone/application/timezone_controller.dart';
@@ -53,7 +53,7 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final flavor = ref.watch(appFlavorProvider);
-    final canImport = ref.watch(statementImportAvailableProvider);
+    final canImport = ref.watch(canImportStatementsProvider);
     final subscriptions = ref.watch(subscriptionsOverviewProvider).value;
     final backupSettings = ref.watch(backupControllerProvider).value;
     final lastBackup = backupSettings == null
@@ -110,6 +110,14 @@ class ProfileScreen extends ConsumerWidget {
       subtitle: const Text('Names and subcategories'),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => context.go(AppRoutes.categories),
+    );
+    final sorting = ListTile(
+      key: const Key('profile-sorting'),
+      leading: const RowIcon(Icons.checklist_outlined),
+      title: const Text('Sorting'),
+      subtitle: const Text('What you skipped, to sort later'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.push(AppRoutes.sorting),
     );
     final sources = ref.watch(incomeSourcesProvider).value;
     final income = ListTile(
@@ -329,6 +337,7 @@ class ProfileScreen extends ConsumerWidget {
       if (ref.watch(activeSpaceProvider).id == personalSpaceId) aboutYou,
       payees,
       categories,
+      sorting,
       currency,
       timezone,
       weekStarts,

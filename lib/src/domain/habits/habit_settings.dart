@@ -1,4 +1,5 @@
 import '../time/week_start.dart';
+import 'no_spend_days.dart';
 
 /// Profile › Habits: which habit cards Home shows, and when the Sunday
 /// check-in notification comes.
@@ -7,6 +8,7 @@ class HabitSettings {
     this.noSpendOnHome = true,
     this.sundayCheckIn = true,
     this.notifyMinuteOfDay = defaultNotifyMinuteOfDay,
+    this.smallCashMinor = defaultSmallCashMinor,
   });
 
   /// Reads what [toJson] wrote; missing or unknown values fall back to the
@@ -17,6 +19,7 @@ class HabitSettings {
     bool flag(String key, bool fallback) =>
         json[key] is bool ? json[key]! as bool : fallback;
     final minute = json['notifyMinuteOfDay'];
+    final smallCash = json['smallCashMinor'];
     return HabitSettings(
       noSpendOnHome: flag('noSpendOnHome', defaults.noSpendOnHome),
       sundayCheckIn: flag('sundayCheckIn', defaults.sundayCheckIn),
@@ -25,6 +28,9 @@ class HabitSettings {
           : minute is int && notifyChoices.contains(minute)
           ? minute
           : defaults.notifyMinuteOfDay,
+      smallCashMinor: smallCash is int && smallCash >= 0
+          ? smallCash
+          : defaults.smallCashMinor,
     );
   }
 
@@ -45,22 +51,32 @@ class HabitSettings {
   /// while [sundayCheckIn] is on.
   final int? notifyMinuteOfDay;
 
+  /// Cash under this, in minor units, does not break a no-spend day; 0 is
+  /// off, and all cash counts as spending.
+  final int smallCashMinor;
+
+  /// The small cash amounts offered, in minor units; 0 is off.
+  static const smallCashChoices = <int>[0, 5000, 10000, 20000, 50000];
+
   HabitSettings copyWith({
     bool? noSpendOnHome,
     bool? sundayCheckIn,
     int? Function()? notifyMinuteOfDay,
+    int? smallCashMinor,
   }) => HabitSettings(
     noSpendOnHome: noSpendOnHome ?? this.noSpendOnHome,
     sundayCheckIn: sundayCheckIn ?? this.sundayCheckIn,
     notifyMinuteOfDay: notifyMinuteOfDay == null
         ? this.notifyMinuteOfDay
         : notifyMinuteOfDay(),
+    smallCashMinor: smallCashMinor ?? this.smallCashMinor,
   );
 
   Map<String, Object?> toJson() => {
     'noSpendOnHome': noSpendOnHome,
     'sundayCheckIn': sundayCheckIn,
     'notifyMinuteOfDay': notifyMinuteOfDay,
+    'smallCashMinor': smallCashMinor,
   };
 }
 

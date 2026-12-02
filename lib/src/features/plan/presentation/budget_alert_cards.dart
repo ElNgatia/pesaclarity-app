@@ -1,12 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../domain/budget/budget_alerts.dart';
 import '../../../domain/reminders/reminder_settings.dart';
 import '../../../domain/time/calendar.dart';
-import '../../../routing/app_routes.dart';
 import '../../../shared/format/date_labels.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/app_sheet.dart';
@@ -121,23 +119,6 @@ class PlanBudgetAlerts extends ConsumerWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// The most pressing budget alert on Home, which opens Plan.
-class HomeBudgetAlertCard extends ConsumerWidget {
-  const HomeBudgetAlertCard({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final alert = ref.watch(budgetAlertsProvider).value?.firstOrNull;
-    if (alert == null) return const SizedBox.shrink();
-    return BudgetAlertCard(
-      alert,
-      key: const Key('home-budget-alert'),
-      inPlan: false,
-      onTap: () => context.go(AppRoutes.plan),
     );
   }
 }

@@ -356,8 +356,8 @@ void main() {
 
     // Runway and the forecast are in Insights › Your month.
     await openYourMonth(tester);
-    await scrollTo(tester, find.textContaining('At this pace'));
-    expect(find.textContaining('At this pace'), findsOneWidget);
+    await scrollTo(tester, find.textContaining('By month-end'));
+    expect(find.textContaining('By month-end'), findsOneWidget);
     await tapText(tester, 'Runway at this pace');
 
     expect(find.text('Search payee, amount, note'), findsOneWidget);

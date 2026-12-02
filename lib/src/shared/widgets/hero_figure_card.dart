@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../features/security/application/balance_visibility.dart';
+import '../../core/money/balance_visibility.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/brand_tokens.dart';
 import '../../theme/layout.dart';

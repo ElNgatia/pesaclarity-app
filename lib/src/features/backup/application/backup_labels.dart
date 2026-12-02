@@ -1,6 +1,28 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../domain/backup/backup_settings.dart';
 import '../../../shared/offline_messages.dart';
 import '../data/backup_settings_repository.dart';
 import 'backup_service.dart';
+
+/// What a backup location is called on screen.
+extension BackupLocationLabels on BackupLocationId {
+  static bool get _iPhone => defaultTargetPlatform == TargetPlatform.iOS;
+
+  String get label => switch (this) {
+    BackupLocationId.vault => 'Pesa Clarity vault',
+    BackupLocationId.drive => 'My Google Drive',
+    BackupLocationId.deviceFolder =>
+      _iPhone ? 'Files on this iPhone' : 'Phone or SD card',
+  };
+
+  /// Short form for summaries such as "Vault + SD card".
+  String get shortLabel => switch (this) {
+    BackupLocationId.vault => 'Vault',
+    BackupLocationId.drive => 'Drive',
+    BackupLocationId.deviceFolder => _iPhone ? 'Files' : 'SD card',
+  };
+}
 
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //

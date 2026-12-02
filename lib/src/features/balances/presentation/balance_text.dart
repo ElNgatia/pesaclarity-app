@@ -1,4 +1,4 @@
-import '../../../data/database/app_database.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/ledger/balance_check.dart';
 import '../../../domain/ledger/fuliza_debt.dart';
 import 'add_missing_sheet.dart';

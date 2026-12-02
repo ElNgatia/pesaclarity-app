@@ -3,12 +3,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pesaclarity/src/core/money/balance_visibility.dart';
 import 'package:pesaclarity/src/core/time/clock.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
 import 'package:pesaclarity/src/domain/spaces/space.dart';
 import 'package:pesaclarity/src/features/books/presentation/money_screen.dart';
-import 'package:pesaclarity/src/features/security/application/balance_visibility.dart';
 import 'package:pesaclarity/src/routing/app_shell.dart';
 import 'package:pesaclarity/src/shared/widgets/amounts_hidden.dart';
 import 'package:pesaclarity/src/theme/app_theme.dart';
@@ -235,7 +235,7 @@ void main() {
   test('the full Activity list shows as Money in a business', () {
     expect(selectedTabOf(businessTabs, ShellBranch.money), 1);
     expect(selectedTabOf(businessTabs, ShellBranch.activity), 1);
-    expect(selectedTabOf(businessTabs, ShellBranch.plan), -1);
+    expect(selectedTabOf(businessTabs, ShellBranch.plan), 0);
     expect(selectedTabOf(personalTabs, ShellBranch.activity), 1);
     expect(selectedTabOf(personalTabs, ShellBranch.money), -1);
     // Lent and borrowed sits under Goals; a business finds it in People.

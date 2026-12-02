@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/repositories/share_repository.dart';
 import '../../../domain/sharing/share_model.dart';
 import '../../../domain/sharing/share_rules.dart';
 import '../../../domain/spaces/space.dart';
@@ -18,6 +17,7 @@ import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../accounts/presentation/mpesa_lines_screen.dart' show LinePick;
 import '../../spaces/application/spaces_providers.dart';
+import '../application/share_actions.dart';
 import '../application/share_providers.dart';
 
 const _pad = EdgeInsets.fromLTRB(
