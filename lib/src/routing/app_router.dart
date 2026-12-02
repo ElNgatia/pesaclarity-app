@@ -33,7 +33,6 @@ import '../features/documents/presentation/document_settings_screen.dart';
 import '../features/firefly/presentation/firefly_screen.dart';
 import '../features/goals/presentation/goals_screen.dart';
 import '../features/home/presentation/home_screen.dart';
-import '../features/home/presentation/more_this_month_screen.dart';
 import '../features/home/presentation/things_to_sort_screen.dart';
 import '../features/hours/presentation/hours_screen.dart';
 import '../features/income/presentation/income_sources_screen.dart';
@@ -549,10 +548,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) =>
                     InsightsTab(show: state.uri.queryParameters['show']),
                 routes: [
-                  AppRoute(
-                    path: 'month',
-                    builder: (context, state) => const MoreThisMonthScreen(),
-                  ),
                   AppRoute(
                     path: 'records',
                     builder: (context, state) => const FullRecordsScreen(),

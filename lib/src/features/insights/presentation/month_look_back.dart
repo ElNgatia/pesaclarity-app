@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/time/clock.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/value_tile.dart';
@@ -12,10 +13,11 @@ import '../../../theme/pesa_colors.dart';
 import '../../habits/application/habits_providers.dart';
 import '../application/insights_providers.dart';
 import '../application/month_labels.dart';
-import 'spending_charts_card.dart';
+import 'insights_filters.dart';
 
-/// "‹ November 2026 ›": steps the time shown a month at a time. Further
-/// back is the time chip's sheet.
+/// "‹ November 2026 ›": Insights' one time control. The arrows step a
+/// month at a time; the title opens the time sheet for a longer range and
+/// names that range while it is shown.
 class MonthArrows extends ConsumerWidget {
   const MonthArrows({super.key});
 
@@ -38,10 +40,28 @@ class MonthArrows extends ConsumerWidget {
         ),
         Expanded(
           child: Center(
-            child: Text(
-              shown == null ? timeChipLabel(filter.time, today) : name(shown),
-              key: const Key('look-back-month'),
-              style: Theme.of(context).textTheme.titleMedium,
+            child: TextButton(
+              key: const Key('insights-time'),
+              onPressed: () => showAppSheet<void>(
+                context: context,
+                builder: (_) => const InsightsTimeSheet(),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      shown == null
+                          ? timeChipLabel(filter.time, today)
+                          : name(shown),
+                      key: const Key('look-back-month'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.expand_more, size: 20),
+                ],
+              ),
             ),
           ),
         ),
@@ -75,7 +95,10 @@ class MonthLookBackSection extends ConsumerWidget {
     final change = back.changeMinor;
     final signed = change == 0
         ? 'Same'
-        : '${change > 0 ? '+' : '−'}${money(change.abs())}';
+        // The plain amount: with the currency it would not fit beside its
+        // label on a small phone. The subline names the currency.
+        : '${shownMoney(context, change.abs())} '
+              '${change > 0 ? 'more' : 'less'}';
     final pickedNames = picked == null
         ? null
         : [
@@ -93,7 +116,7 @@ class MonthLookBackSection extends ConsumerWidget {
             LabelValueRow(label: 'Spent', value: money(back.spentMinor)),
             LabelValueRow(
               key: const Key('look-back-change'),
-              label: 'Money in against ${monthName(before)}',
+              label: 'Against ${monthName(before)}',
               detail: '${monthName(before)}: ${money(back.previousInMinor)}',
               value: signed,
             ),
@@ -108,7 +131,7 @@ class MonthLookBackSection extends ConsumerWidget {
             LabelValueRow(label: 'Money in', value: money(back.inMinor)),
             LabelValueRow(
               key: const Key('look-back-change'),
-              label: 'Spent against ${monthName(before)}',
+              label: 'Against ${monthName(before)}',
               detail: '${monthName(before)}: ${money(back.previousSpentMinor)}',
               value: signed,
             ),
@@ -135,8 +158,8 @@ class MonthLookBackSection extends ConsumerWidget {
   }
 }
 
-/// The month's top categories and biggest payments (or money in), under
-/// the charts.
+/// The month's biggest payments (or money in), under the charts. The
+/// ring above already lists the top categories.
 class MonthLookBackLists extends ConsumerWidget {
   const MonthLookBackLists({super.key});
 
@@ -146,50 +169,10 @@ class MonthLookBackLists extends ConsumerWidget {
     if (back == null) return const SizedBox.shrink();
     final names = ref.watch(categoryNamesProvider).value ?? const {};
     final t = Theme.of(context).textTheme;
-    final colors = PesaColors.of(context);
     String money(int minor) => shownMoney(context, minor, withCurrency: true);
-    final topTotal = back.top.isEmpty ? 0 : back.top.first.amountMinor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (back.top.isNotEmpty) ...[
-          const SectionTitle('Top categories'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(Layout.cardPadding),
-              child: Column(
-                children: [
-                  for (final s in back.top)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(child: Text(sliceLabel(s.key, names))),
-                              Text(money(s.amountMinor), style: t.bodyMedium),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          ExcludeSemantics(
-                            child: LinearProgressIndicator(
-                              value: topTotal <= 0
-                                  ? 0
-                                  : s.amountMinor / topTotal,
-                              minHeight: 6,
-                              color: colors.textMuted,
-                              backgroundColor: colors.border,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
         if (back.biggest.isNotEmpty) ...[
           SectionTitle(back.moneyIn ? 'Biggest money in' : 'Biggest payments'),
           Card(

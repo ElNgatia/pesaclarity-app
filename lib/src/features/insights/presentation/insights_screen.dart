@@ -25,6 +25,7 @@ import '../../../theme/pesa_colors.dart';
 import '../../ask/presentation/ask_entry.dart';
 import '../../ask/presentation/ask_strings.dart';
 import '../../home/application/health_index_provider.dart';
+import '../../home/presentation/your_month_section.dart';
 import '../application/insights_providers.dart';
 import '../application/insights_report.dart';
 import '../application/month_labels.dart';
@@ -208,6 +209,12 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     );
   }
 
+  bool get _showsThisMonth {
+    final today = CalendarDate.local(ref.watch(clockProvider)());
+    final time = ref.watch(insightsFilterProvider).time;
+    return time.shownMonth(today) == today.yearMonth;
+  }
+
   List<Widget> _insights(InsightsSummary summary) {
     if (_toShow != null && summary.hasData) {
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_reveal()));
@@ -216,21 +223,12 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     // the time has been stepped, the arrows stay so it can step back.
     final stepped = ref.watch(insightsFilterProvider) != const InsightsFilter();
     return [
-      // On hand, runway and the month-end forecast: Home's old cards, now
-      // here.
-      Card(
-        child: ListTile(
-          key: const Key('insights-this-month'),
-          title: const Text('Your month'),
-          subtitle: const Text('On hand, runway, month-end forecast'),
-          trailing: Icon(
-            Icons.chevron_right,
-            color: PesaColors.of(context).textMuted,
-          ),
-          onTap: () => context.push(AppRoutes.moreThisMonth),
-        ),
-      ),
-      const SizedBox(height: Layout.cardGap),
+      // On hand, runway and the month-end forecast are about now, so they
+      // lead only while the current month is shown.
+      if (_showsThisMonth) ...[
+        const YourMonthSection(),
+        const SizedBox(height: Layout.cardGap),
+      ],
       const InsightsFilterBar(),
       if (summary.hasData || stepped) ...[
         const SizedBox(height: 4),
@@ -408,6 +406,10 @@ class _LeakageCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = PesaColors.of(context);
     final current = summary.current;
+    final chips = [
+      for (final g in current.leakage.groups)
+        if (g.amountMinor != 0) g,
+    ];
     final share = current.leakageShareBasisPoints;
     final previous = summary.previous;
     final sentence = leakageSentence(
@@ -460,13 +462,14 @@ class _LeakageCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(sentence, style: theme.textTheme.bodyMedium),
             ],
-            if (current.leakage.groups.isNotEmpty) ...[
+            // Only the groups with something in them; none, no row.
+            if (chips.isNotEmpty) ...[
               const SizedBox(height: 12),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final g in current.leakage.groups)
+                  for (final g in chips)
                     Chip(
                       label: Text(
                         '${g.label} ${_amount(context, g.amountMinor)}',

@@ -69,13 +69,16 @@ TimeNames timeNames(InsightsTime time, CalendarDate today) {
   };
 }
 
-/// The time chip's label: `Nov 2026`, `This month`, `10–24 Nov`.
+/// The month title's label: `Nov 2026`, `This month`, `Aug – Oct 2026`,
+/// `10–24 Nov`.
 String timeChipLabel(InsightsTime time, CalendarDate today) =>
     switch (time.kind) {
       InsightsTimeKind.month || InsightsTimeKind.lastMonth => () {
         final m = time.window(today).start.yearMonth;
         return '${shortMonthName(m)} ${m.year}';
       }(),
-      InsightsTimeKind.last3Months => 'Last 3 months',
+      InsightsTimeKind.last3Months =>
+        '${timeNames(time, today).current} '
+            '${time.window(today).end.addDays(-1).year}',
       _ => timeNames(time, today).current,
     };

@@ -49,9 +49,6 @@ abstract final class AppRoutes {
   /// Not yet sorted: spending with no category, money in with no name.
   static const notYetSorted = '/home/sort/unsorted';
 
-  /// Insights › Your month: until next money, runway, the month-end
-  /// forecast and financial health.
-  static const moreThisMonth = '/insights/month';
   static String reviewMessage(int id) => '/home/review/$id';
   static const profile = '/home/profile';
 

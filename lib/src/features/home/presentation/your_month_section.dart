@@ -23,11 +23,11 @@ import '../application/home_safe_provider.dart';
 /// Every other amount: a plain number in the base currency.
 String _plain(BuildContext context, int minor) => shownMoney(context, minor);
 
-/// Insights › Your month: On hand or what is left this month, the runway
-/// at this pace and the month-end forecast. Safe to spend stays on Home and
-/// the health index on Insights.
-class MoreThisMonthScreen extends ConsumerWidget {
-  const MoreThisMonthScreen({super.key});
+/// The top of Insights while it shows the current month: On hand or what
+/// is left this month, the runway at this pace and the month-end forecast.
+/// Safe to spend stays on Home and the health index further down Insights.
+class YourMonthSection extends ConsumerWidget {
+  const YourMonthSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,82 +83,73 @@ class MoreThisMonthScreen extends ConsumerWidget {
       to: today,
     );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Your month'),
-        actions: const [AmountsEye(), SizedBox(width: 8)],
-      ),
-      body: AmountsHiddenScope(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const BalanceWarningLine(),
+        FigureRow(
           children: [
-            const BalanceWarningLine(),
-            const SizedBox(height: 12),
-            FigureRow(
-              children: [
-                if (untilNext != null)
-                  FigureTile(
-                    key: const Key('home-on-hand'),
-                    label: 'On hand',
-                    value: _plain(context, untilNext.onHandMinor),
-                    note: held == null && goalsNote == null
-                        ? second(untilNext.onHandMinor)
-                        : [?held, ?goalsNote].join(' · '),
-                    belowZero: untilNext.onHandMinor < 0,
-                    onTap: () => showOnHandSheet(context),
-                  )
-                else if (safeToSpend == null)
-                  FigureTile(
-                    label: 'Left this month',
-                    value: 'Soon',
-                    note: 'Shows once Plan has a day-to-day budget',
-                    onTap: () => context.go(AppRoutes.plan),
-                  )
-                else
-                  FigureTile(
-                    label: safeToSpend.payCycle
-                        ? 'Left this pay cycle'
-                        : 'Left this month',
-                    value: _plain(context, safeToSpend.leftThisMonthMinor),
-                    belowZero: safeToSpend.leftThisMonthMinor < 0,
-                    onTap: () => openActivity(
-                      ActivityFilter(
-                        from: safeToSpend.periodFirst ?? thisMonth.from,
-                        to: today,
-                        type: ActivityType.dayToDay,
-                      ),
-                    ),
+            if (untilNext != null)
+              FigureTile(
+                key: const Key('home-on-hand'),
+                label: 'On hand',
+                value: _plain(context, untilNext.onHandMinor),
+                note: held == null && goalsNote == null
+                    ? second(untilNext.onHandMinor)
+                    : [?held, ?goalsNote].join(' · '),
+                belowZero: untilNext.onHandMinor < 0,
+                onTap: () => showOnHandSheet(context),
+              )
+            else if (safeToSpend == null)
+              FigureTile(
+                label: 'Left this month',
+                value: 'Soon',
+                note: 'Shows once Plan has a day-to-day budget',
+                onTap: () => context.go(AppRoutes.plan),
+              )
+            else
+              FigureTile(
+                label: safeToSpend.payCycle
+                    ? 'Left this pay cycle'
+                    : 'Left this month',
+                value: _plain(context, safeToSpend.leftThisMonthMinor),
+                belowZero: safeToSpend.leftThisMonthMinor < 0,
+                onTap: () => openActivity(
+                  ActivityFilter(
+                    from: safeToSpend.periodFirst ?? thisMonth.from,
+                    to: today,
+                    type: ActivityType.dayToDay,
                   ),
-                if (_runwayLabel(forecast) case final runway?)
-                  FigureTile(
-                    label: 'Runway at this pace',
-                    value: runway,
-                    onTap: () => openActivity(paceWindow),
-                  )
-                else
-                  const FigureTile(
-                    label: 'Runway at this pace',
-                    value: 'Soon',
-                    note: 'Shows after two weeks of records',
-                  ),
-              ],
-            ),
-            if (untilNext == null && safeToSpend == null)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  key: const Key('month-open-plan'),
-                  onPressed: () => context.go(AppRoutes.plan),
-                  child: const Text('Open Plan'),
                 ),
               ),
-            if (forecast != null) ...[
-              const SizedBox(height: 12),
-              _ForecastCard(forecast, onTap: () => openActivity(paceWindow)),
-            ],
+            if (_runwayLabel(forecast) case final runway?)
+              FigureTile(
+                label: 'Runway at this pace',
+                value: runway,
+                onTap: () => openActivity(paceWindow),
+              )
+            else
+              const FigureTile(
+                label: 'Runway at this pace',
+                value: 'Soon',
+                note: 'Shows after two weeks of records',
+              ),
           ],
         ),
-      ),
+        if (untilNext == null && safeToSpend == null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              key: const Key('month-open-plan'),
+              onPressed: () => context.go(AppRoutes.plan),
+              child: const Text('Open Plan'),
+            ),
+          ),
+        if (forecast != null) ...[
+          const SizedBox(height: 12),
+          _ForecastCard(forecast, onTap: () => openActivity(paceWindow)),
+        ],
+      ],
     );
   }
 }
@@ -191,8 +182,7 @@ class _ForecastCard extends StatelessWidget {
     final zero = forecast.zeroDate;
     final title = zero != null
         ? 'At this pace you hit zero ${when(zero)}.'
-        : 'At this pace you end the month with '
-              '${money(forecast.monthEndBalanceMinor)}.';
+        : 'By month-end: ${money(forecast.monthEndBalanceMinor)}';
     // Every upcoming payment that may not go through, one line each.
     final warnings = [
       for (final c in forecast.failingCharges)

@@ -10,56 +10,49 @@ import '../../../theme/pesa_colors.dart';
 import '../application/insights_providers.dart';
 import '../application/month_labels.dart';
 
-/// One compact row at the top of Insights: the time, the accounts, and
-/// money out or in. Each chip opens its sheet.
+/// One compact row at the top of Insights: the accounts, and money out or
+/// in. Each chip opens its sheet. The time is the month arrows' below. The
+/// row never wraps; at large text it scrolls sideways.
 class InsightsFilterBar extends ConsumerWidget {
   const InsightsFilterBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(insightsFilterProvider);
-    final today = CalendarDate.local(ref.watch(clockProvider)());
     final picked = filter.accountIds;
     final accounts = ref.watch(insightsAccountsProvider).value ?? const [];
     final accountLabel = switch (picked) {
-      null => 'All accounts',
+      null => 'Accounts',
       final ids when ids.length == 1 =>
         accounts.where((a) => a.id == ids.single).firstOrNull?.name ??
             '1 account',
       final ids => '${ids.length} accounts',
     };
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _FilterChip(
-          key: const Key('insights-filter-time'),
-          label: timeChipLabel(filter.time, today),
-          on: filter.time != const InsightsFilter().time,
-          onTap: () => showAppSheet<void>(
-            context: context,
-            builder: (_) => const InsightsTimeSheet(),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: 8,
+        children: [
+          _FilterChip(
+            key: const Key('insights-filter-accounts'),
+            label: accountLabel,
+            on: picked != null,
+            onTap: () => showAppSheet<void>(
+              context: context,
+              builder: (_) => const InsightsAccountsSheet(),
+            ),
           ),
-        ),
-        _FilterChip(
-          key: const Key('insights-filter-accounts'),
-          label: accountLabel,
-          on: picked != null,
-          onTap: () => showAppSheet<void>(
-            context: context,
-            builder: (_) => const InsightsAccountsSheet(),
+          _FilterChip(
+            key: const Key('insights-filter-flow'),
+            label: filter.moneyIn ? 'In' : 'Out',
+            on: filter.moneyIn,
+            onTap: () => showAppSheet<void>(
+              context: context,
+              builder: (_) => const InsightsFlowSheet(),
+            ),
           ),
-        ),
-        _FilterChip(
-          key: const Key('insights-filter-flow'),
-          label: filter.moneyIn ? 'Money in' : 'Money out',
-          on: filter.moneyIn,
-          onTap: () => showAppSheet<void>(
-            context: context,
-            builder: (_) => const InsightsFlowSheet(),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pesaclarity/src/domain/enums.dart';
 import 'package:pesaclarity/src/domain/insights/month_look_back.dart';
-import 'package:pesaclarity/src/domain/insights/spending_charts.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 
 import '../fixtures.dart';
@@ -35,7 +34,6 @@ void main() {
     expect(back.days, 30);
     expect(back.averageADayMinor, 26400);
     expect(back.noSpendDays, 28);
-    expect(back.top.first.key, const CategorySlice(1));
     expect(back.biggest.first.amountMinor, 624000);
     expect(back.keptMinor, 4500000 - 794000);
   });
@@ -57,7 +55,6 @@ void main() {
       today: CalendarDate(2026, 12, 1),
       moneyIn: true,
     );
-    expect(back.top.single.key, const CategorySlice(3));
     expect(back.biggest.single.amountMinor, 4500000);
     expect(back.changeMinor, 4500000);
   });

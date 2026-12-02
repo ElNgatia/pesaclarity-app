@@ -188,6 +188,13 @@ final _health = HealthIndex.compute(
   ),
 );
 
+/// Insights' own list: the filter row scrolls sideways as well.
+Finder get _list => find
+    .byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    )
+    .first;
+
 void main() {
   late AppDatabase db;
   late _FakeSharer sharer;
@@ -258,7 +265,11 @@ void main() {
     await pumpInsights(tester);
 
     // October to the 26th against 1-26 September, under the look-back.
-    await tester.scrollUntilVisible(find.text('What changed'), 200);
+    await tester.scrollUntilVisible(
+      find.text('What changed'),
+      200,
+      scrollable: _list,
+    );
     expect(find.text('What changed'), findsOneWidget);
     expect(find.text('Uncategorised up 31,000 on last month'), findsOneWidget);
     expect(find.text('37,000 so far this month'), findsOneWidget);
@@ -267,7 +278,11 @@ void main() {
     expect(find.text('Money in 100,000 so far'), findsOneWidget);
 
     // Spending this month by category, and so far against September.
-    await tester.scrollUntilVisible(find.text('This month so far'), 200);
+    await tester.scrollUntilVisible(
+      find.text('This month so far'),
+      200,
+      scrollable: _list,
+    );
     expect(
       find.bySemanticsLabel(RegExp('Spending by category: .*Fees 30')),
       findsOneWidget,
@@ -275,7 +290,11 @@ void main() {
     expect(find.text('31,030 over last month'), findsOneWidget);
     expect(find.text('Spending, last 6 months'), findsNothing);
 
-    await tester.scrollUntilVisible(find.text('Leakage in October'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Leakage in October'),
+      200,
+      scrollable: _list,
+    );
     // 12,000 lifestyle + 5,000 friends + 30 in fees.
     expect(find.text('17,030'), findsOneWidget);
     expect(find.text('17% of income'), findsOneWidget);
@@ -286,13 +305,21 @@ void main() {
     expect(find.text('Lifestyle 12,000'), findsOneWidget);
     expect(find.text('Where it goes'), findsNothing);
 
-    await tester.scrollUntilVisible(find.text('What helps most'), 200);
+    await tester.scrollUntilVisible(
+      find.text('What helps most'),
+      200,
+      scrollable: _list,
+    );
     expect(find.text('Financial Health Index'), findsOneWidget);
     expect(find.text('${_health.score}'), findsOneWidget);
     expect(find.text(_health.bestAction!.message), findsOneWidget);
     expect(find.text('Spend'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('#roadtrip'), 200);
+    await tester.scrollUntilVisible(
+      find.text('#roadtrip'),
+      200,
+      scrollable: _list,
+    );
     expect(find.text('Tags in October'), findsOneWidget);
 
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
@@ -317,7 +344,11 @@ void main() {
     await tester.runAsync(() => _seed(db));
     await pumpInsights(tester);
 
-    await tester.scrollUntilVisible(find.byKey(const Key('slice-0')), 200);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('slice-0')),
+      200,
+      scrollable: _list,
+    );
     await tester.ensureVisible(find.byKey(const Key('slice-0')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('slice-0')));
@@ -332,7 +363,11 @@ void main() {
     await tester.runAsync(() => _seed(db));
     await pumpInsights(tester);
 
-    await tester.scrollUntilVisible(find.byKey(const Key('pillar-save')), 200);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('pillar-save')),
+      200,
+      scrollable: _list,
+    );
     await tester.ensureVisible(find.byKey(const Key('pillar-save')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pillar-save')));
@@ -379,10 +414,15 @@ void main() {
     await tester.scrollUntilVisible(
       find.textContaining('Tag a transaction'),
       200,
+      scrollable: _list,
     );
     expect(find.textContaining('Tag a transaction'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Choose my accounts'), -200);
+    await tester.scrollUntilVisible(
+      find.text('Choose my accounts'),
+      -200,
+      scrollable: _list,
+    );
     await tester.tap(find.text('Choose my accounts'));
     await tester.pumpAndSettle();
     expect(find.text('Add or remove accounts'), findsOneWidget);
@@ -429,13 +469,21 @@ void main() {
       expect(find.text('Fees 30 so far'), findsOneWidget);
       expect(find.text('Money in 100,000 so far'), findsOneWidget);
 
-      await tester.scrollUntilVisible(find.text('This month so far'), 200);
+      await tester.scrollUntilVisible(
+        find.text('This month so far'),
+        200,
+        scrollable: _list,
+      );
       expect(
         find.bySemanticsLabel(RegExp('Spending by category: .*Test food')),
         findsOneWidget,
       );
 
-      await tester.scrollUntilVisible(find.text('Leakage in October'), 200);
+      await tester.scrollUntilVisible(
+        find.text('Leakage in October'),
+        200,
+        scrollable: _list,
+      );
       expect(find.text('17,030'), findsOneWidget);
       expect(find.text('17% of income'), findsOneWidget);
 
@@ -443,6 +491,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.byKey(const Key('pillar-save')),
         200,
+        scrollable: _list,
       );
       expect(find.text('September 2026'), findsOneWidget);
       expect(
@@ -450,7 +499,11 @@ void main() {
         findsNothing,
       );
 
-      await tester.scrollUntilVisible(find.text('#roadtrip'), 200);
+      await tester.scrollUntilVisible(
+        find.text('#roadtrip'),
+        200,
+        scrollable: _list,
+      );
       expect(find.text('Tags in October'), findsOneWidget);
     },
   );
@@ -462,7 +515,7 @@ void main() {
     await pumpInsights(tester);
 
     Future<void> pickTime(String name) async {
-      await tester.tap(find.byKey(const Key('insights-filter-time')));
+      await tester.tap(find.byKey(const Key('insights-time')));
       await settleFrames(tester);
       await tester.tap(find.byKey(Key('choice-$name')));
       await settleFrames(tester);
@@ -491,7 +544,11 @@ void main() {
     );
 
     // The year shows month by month; a month opens its spending.
-    await tester.scrollUntilVisible(find.text('Spending, last 6 months'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Spending, last 6 months'),
+      200,
+      scrollable: _list,
+    );
     await tester.ensureVisible(find.byKey(const Key('trend-4')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('trend-4')));
@@ -518,18 +575,51 @@ void main() {
       isNull,
     );
     expect(find.byKey(const Key('look-back-spent')), findsOneWidget);
-    expect(find.text('Spent against September'), findsOneWidget);
+    expect(find.text('Against September'), findsOneWidget);
+    // The change against the month before, in words.
+    expect(
+      find.textContaining(RegExp(r'^([\d,]+ (more|less)|Same)$')),
+      findsOneWidget,
+    );
     expect(find.text('Average a day'), findsOneWidget);
     expect(find.text('Biggest payments'), findsOneWidget);
     // No row of month pills: the arrows do it.
     expect(find.byType(ChoiceChip), findsNothing);
+    // This month leads with what is left and the runway, as of now.
+    expect(find.text('Runway at this pace'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('look-back-previous')));
     await settleFrames(tester);
     expect(shown(), 'September 2026');
-    expect(find.text('Sep 2026'), findsOneWidget);
-    expect(find.text('Spent against August'), findsOneWidget);
+    expect(find.text('Against August'), findsOneWidget);
+    // Figures about now stay off a past month.
+    expect(find.text('Runway at this pace'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('look-back-next')));
+    await settleFrames(tester);
+    expect(find.text('Runway at this pace'), findsOneWidget);
   });
+
+  for (final scale in [1.0, 1.3]) {
+    testAppWidgets('the filters keep to one row at 360 wide, ${scale}x text', (
+      tester,
+    ) async {
+      await tester.runAsync(() => _seed(db));
+      await pumpInsights(tester);
+      tester.view.physicalSize = const Size(360, 800);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await settleFrames(tester);
+      final top = [
+        for (final k in ['accounts', 'flow'])
+          tester.getTopLeft(find.byKey(Key('insights-filter-$k'))).dy,
+      ];
+      expect(top.toSet(), hasLength(1));
+      expect(find.text('Accounts'), findsOneWidget);
+      expect(find.text('Out'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testAppWidgets('money in shows income by category', (tester) async {
     await tester.runAsync(() => _seed(db));

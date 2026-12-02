@@ -26,7 +26,7 @@ void main() {
   testAppWidgets('Your month: On hand below zero once Fuliza is counted', (
     tester,
   ) async {
-    await pumpBalances(tester, db, AppRoutes.moreThisMonth);
+    await pumpBalances(tester, db, yourMonthPath);
     expect(
       find.descendant(
         of: find.byKey(const Key('home-on-hand')),
@@ -93,7 +93,7 @@ void main() {
     tester,
   ) async {
     for (final theme in [AppTheme.light, AppTheme.dark]) {
-      await pumpBalances(tester, db, AppRoutes.moreThisMonth, theme: theme);
+      await pumpBalances(tester, db, yourMonthPath, theme: theme);
       final colors = theme.extension<PesaColors>()!;
       final onHand = find.byKey(const Key('home-on-hand'));
       final figure = tester.widget<Text>(

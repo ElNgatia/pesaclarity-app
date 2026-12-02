@@ -15,9 +15,8 @@ typedef BigPayment = ({
 });
 
 /// A month looked back on: what was spent and came in, against the month
-/// before, the average a day, the no-spend days, the top categories and
-/// the biggest payments. With [moneyIn], categories and payments are of
-/// money in.
+/// before, the average a day, the no-spend days and the biggest
+/// payments. With [moneyIn], the payments are of money in.
 class MonthLookBack {
   const MonthLookBack({
     required this.month,
@@ -27,7 +26,6 @@ class MonthLookBack {
     required this.previousInMinor,
     required this.days,
     required this.noSpendDays,
-    required this.top,
     required this.biggest,
     this.moneyIn = false,
   });
@@ -50,7 +48,6 @@ class MonthLookBack {
     final before = month.previous;
     var spent = 0, income = 0, spentBefore = 0, incomeBefore = 0;
     final byDay = <CalendarDate, int>{};
-    final byKey = <SliceKey, int>{};
     final payments = <BigPayment>[];
     for (final e in all) {
       final date = e.date;
@@ -67,10 +64,6 @@ class MonthLookBack {
       spent += outMinor;
       income += inMinor;
       byDay[date] = (byDay[date] ?? 0) + outMinor;
-      for (final (key, amount) in moneyIn ? incomePartsOf(e) : out) {
-        if (key is FeesSlice) continue;
-        byKey[key] = (byKey[key] ?? 0) + amount;
-      }
       final one = moneyIn ? inMinor : spendingOf(e);
       if (one > 0) {
         payments.add((
@@ -91,10 +84,6 @@ class MonthLookBack {
         noSpend++;
       }
     }
-    final top = [
-      for (final MapEntry(:key, :value) in byKey.entries)
-        if (value > 0) (key: key, amountMinor: value),
-    ]..sort((a, b) => b.amountMinor.compareTo(a.amountMinor));
     payments.sort((a, b) => b.amountMinor.compareTo(a.amountMinor));
     return MonthLookBack(
       month: month,
@@ -104,7 +93,6 @@ class MonthLookBack {
       previousInMinor: incomeBefore,
       days: days,
       noSpendDays: noSpend,
-      top: top.take(topCount).toList(),
       biggest: payments.take(topCount).toList(),
       moneyIn: moneyIn,
     );
@@ -119,9 +107,6 @@ class MonthLookBack {
   /// Days of [month] over, up to yesterday.
   final int days;
   final int noSpendDays;
-
-  /// The biggest categories, largest first.
-  final List<Slice> top;
 
   /// The biggest payments (or money in), largest first.
   final List<BigPayment> biggest;

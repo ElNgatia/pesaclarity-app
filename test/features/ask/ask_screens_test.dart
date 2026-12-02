@@ -341,7 +341,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('ask-about')), 200);
+    await scrollTo(tester, find.byKey(const Key('ask-about')));
     // Clear of the bottom edge: the month's look-back sits above it.
     await Scrollable.ensureVisible(
       tester.element(find.byKey(const Key('ask-about'))),
