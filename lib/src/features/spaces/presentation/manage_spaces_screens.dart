@@ -39,6 +39,7 @@ import '../application/business_setup_providers.dart';
 import '../application/space_actions.dart';
 import '../application/space_manager.dart';
 import '../application/spaces_providers.dart';
+import 'money_markers_card.dart';
 import 'spaces_sheet.dart';
 
 const _pad = EdgeInsets.fromLTRB(
@@ -281,6 +282,16 @@ class SpaceSettingsScreen extends ConsumerWidget {
               ],
             ],
           ),
+          if (business) ...[
+            const SectionLabel('Which money goes here?'),
+            MoneyMarkersCard(
+              tills: space.tills,
+              pochi: space.pochi,
+              onChanged: (tills, pochi) => ref
+                  .read(spacesProvider.notifier)
+                  .setMoneyMarkers(space.id, tills: tills, pochi: pochi),
+            ),
+          ],
           if (open) ...[
             const SectionLabel('More'),
             GroupedSection(

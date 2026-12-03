@@ -28,12 +28,21 @@ class SpacesController extends AsyncNotifier<List<Space>> {
   );
 
   /// Adds a space and opens it. Returns its id.
-  Future<String> add(String name, SpaceKind kind) async {
+  /// [tills] and [pochi] say which money on a shared line goes to it.
+  Future<String> add(
+    String name,
+    SpaceKind kind, {
+    List<String> tills = const [],
+    bool pochi = false,
+  }) async {
     final clean = name.trim();
     if (clean.isEmpty) throw ArgumentError.value(name, 'name', 'is empty');
     final current = await future;
     final id = _newId(current);
-    final next = [...current, Space(id: id, name: clean, kind: kind)];
+    final next = [
+      ...current,
+      Space(id: id, name: clean, kind: kind, tills: tills, pochi: pochi),
+    ];
     await _save(next);
     await ref.read(activeSpaceIdProvider.notifier).switchTo(id);
     await ref.read(appDatabaseProvider).becomeSpace(kind);
@@ -67,6 +76,19 @@ class SpacesController extends AsyncNotifier<List<Space>> {
     await db.becomeSpace(kind);
     await _save([
       for (final s in current) s.id == id ? s.copyWith(kind: kind) : s,
+    ]);
+  }
+
+  /// Which money goes to [id]: its till numbers and its Pochi.
+  Future<void> setMoneyMarkers(
+    String id, {
+    required List<String> tills,
+    required bool pochi,
+  }) async {
+    final current = await future;
+    await _save([
+      for (final s in current)
+        s.id == id ? s.copyWith(tills: tills, pochi: pochi) : s,
     ]);
   }
 
