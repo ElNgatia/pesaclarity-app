@@ -1300,7 +1300,50 @@ class HourEntries extends Table {
 
   /// The invoice that billed it; null until billed.
   IntColumn get invoiceId => integer().nullable()();
+
+  /// The contract project it was logged on ([ContractProjects]); null for
+  /// hours logged freely.
+  IntColumn get projectId => integer().nullable()();
   DateTimeColumn get createdAt => dateTime()();
+}
+
+/// What a client agreed to pay for time (`Contract`): a rate by the day or
+/// the hour, in any currency.
+@DataClassName('ContractRecord')
+class Contracts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get client => text()();
+  TextColumn get currency => text().withLength(min: 3, max: 3)();
+
+  /// `ContractPricing`'s name.
+  TextColumn get pricing => text()();
+  IntColumn get rateMinor => integer()();
+  IntColumn get hoursPerDay => integer().withDefault(const Constant(8))();
+
+  /// `PartDay`'s name.
+  TextColumn get partDay => text()();
+  IntColumn get minDays => integer().nullable()();
+  IntColumn get maxDays => integer().nullable()();
+
+  /// In basis points; null when the client withholds nothing.
+  IntColumn get withholdingRate => integer().nullable()();
+
+  /// `InvoiceEvery`'s name.
+  TextColumn get invoiceEvery => text()();
+  IntColumn get dueDays => integer().withDefault(const Constant(15))();
+  IntColumn get payIntoAccountId => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// One piece of work under a contract, with its own rate when it has one.
+@DataClassName('ContractProjectRecord')
+class ContractProjects extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get contractId =>
+      integer().references(Contracts, #id, onDelete: KeyAction.cascade)();
+  TextColumn get name => text()();
+  IntColumn get rateMinor => integer().nullable()();
+  TextColumn get currency => text().nullable()();
 }
 
 /// An invoice made on the phone. What it bills is in [InvoiceLines]; what
@@ -1326,6 +1369,10 @@ class Invoices extends Table {
   IntColumn get withheldMinor => integer().withDefault(const Constant(0))();
   TextColumn get currency => text().withDefault(const Constant('KES'))();
   TextColumn get notes => text().nullable()();
+
+  /// The account to pay into, as printed in full on the PDF; null for the
+  /// business's usual way to pay.
+  TextColumn get payTo => text().nullable()();
 
   /// The credit sale that holds what the client owes.
   IntColumn get saleId => integer().nullable()();

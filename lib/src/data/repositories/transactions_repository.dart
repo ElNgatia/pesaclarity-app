@@ -1307,6 +1307,8 @@ Stream<void> ledgerTableUpdates(AppDatabase db) => db.tableUpdates(
     db.tabLines,
     db.withheldTaxes,
     db.hourEntries,
+    db.contracts,
+    db.contractProjects,
     db.invoices,
     db.invoiceLines,
     db.etimsCosts,

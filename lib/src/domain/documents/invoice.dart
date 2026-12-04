@@ -212,6 +212,8 @@ class InvoiceDraft {
     this.timesheet = false,
     this.notes,
     this.hourIds = const [],
+    this.currency,
+    this.payTo,
   });
 
   final String client;
@@ -227,4 +229,11 @@ class InvoiceDraft {
 
   /// The hours it bills.
   final List<int> hourIds;
+
+  /// Its currency, when not the base currency, such as a contract's.
+  final String? currency;
+
+  /// The account to pay into, in full, for the PDF; null for the
+  /// business's usual way to pay.
+  final String? payTo;
 }

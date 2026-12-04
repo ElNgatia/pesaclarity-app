@@ -24,6 +24,7 @@ class StoredInvoice {
     this.dueOn,
     this.notes,
     this.saleId,
+    this.payTo,
   });
 
   final int id;
@@ -40,6 +41,9 @@ class StoredInvoice {
   final List<InvoiceLine> lines;
   final String? notes;
   final int? saleId;
+
+  /// The account to pay into, in full; null for the usual way to pay.
+  final String? payTo;
 }
 
 abstract interface class InvoicesRepository {
@@ -96,6 +100,7 @@ class DriftInvoicesRepository implements InvoicesRepository {
         currency: r.currency,
         notes: r.notes,
         saleId: r.saleId,
+        payTo: r.payTo,
         lines: [
           for (final l in lines)
             InvoiceLine(
@@ -134,8 +139,9 @@ class DriftInvoicesRepository implements InvoicesRepository {
             discountMinor: Value(t.discountMinor),
             vatMinor: Value(t.vatMinor),
             withheldMinor: Value(t.withheldMinor),
-            currency: Value(BaseCurrency.code),
+            currency: Value(d.currency ?? BaseCurrency.code),
             notes: Value(d.notes),
+            payTo: Value(d.payTo),
             createdAt: at,
           ),
         );

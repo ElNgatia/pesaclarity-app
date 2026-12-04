@@ -25,6 +25,9 @@ import '../features/business_insights/presentation/full_records_screen.dart';
 import '../features/business_insights/presentation/insights_tab.dart';
 import '../features/business_insights/presentation/make_report_screen.dart';
 import '../features/close/presentation/close_day_screen.dart';
+import '../features/contracts/presentation/contract_invoice_screen.dart';
+import '../features/contracts/presentation/contract_screen.dart';
+import '../features/contracts/presentation/time_screen.dart';
 import '../features/currency/presentation/base_currency_screen.dart';
 import '../features/currency/presentation/converter_screen.dart';
 import '../features/currency/presentation/setup_currency_screen.dart';
@@ -579,7 +582,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               AppRoute(
                 path: AppRoutes.money,
-                builder: (context, state) => const MoneyScreen(),
+                builder: (context, state) => const ForServices(
+                  services: InvoicesScreen(),
+                  other: MoneyScreen(),
+                ),
+                routes: [
+                  AppRoute(
+                    path: 'book',
+                    builder: (context, state) => const MoneyScreen(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -612,6 +624,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     ],
                   ),
                   AppRoute(
+                    path: 'contract',
+                    builder: (context, state) => ContractScreen(
+                      client: state.uri.queryParameters['client'] ?? '',
+                    ),
+                  ),
+                  AppRoute(
                     path: 'supplier/:id',
                     builder: (context, state) => SupplierStatementScreen(
                       debtId: int.parse(state.pathParameters['id']!),
@@ -625,8 +643,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               AppRoute(
                 path: AppRoutes.stock,
-                builder: (context, state) => const StockScreen(),
+                builder: (context, state) => const ForServices(
+                  services: TimeScreen(),
+                  other: StockScreen(),
+                ),
                 routes: [
+                  AppRoute(
+                    path: 'services',
+                    builder: (context, state) => const StockScreen(),
+                  ),
+                  AppRoute(
+                    path: 'contract-invoice',
+                    builder: (context, state) => ContractInvoiceScreen(
+                      contractId:
+                          int.tryParse(
+                            state.uri.queryParameters['contract'] ?? '',
+                          ) ??
+                          0,
+                      month: YearMonth.fromKey(
+                        int.tryParse(
+                              state.uri.queryParameters['month'] ?? '',
+                            ) ??
+                            202601,
+                      ),
+                    ),
+                  ),
                   AppRoute(
                     path: 'item/:id',
                     builder: (context, state) => ItemScreen(

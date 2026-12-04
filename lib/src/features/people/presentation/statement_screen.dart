@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
 import '../../../domain/people/people.dart';
+import '../../../domain/spaces/business_setup.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_labels.dart';
+import '../../../routing/app_routes.dart';
 import '../../../shared/format/date_labels.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
 import '../../../shared/widgets/marks.dart';
@@ -15,6 +18,7 @@ import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../printing/presentation/print_sheet.dart';
 import '../../sales/presentation/records_sheets.dart';
+import '../../spaces/application/business_setup_providers.dart';
 import '../application/people_providers.dart';
 import '../application/statement_pdf.dart';
 import 'people_screen.dart';
@@ -38,6 +42,14 @@ class CustomerStatementScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(name),
         actions: [
+          if (ref.watch(businessSetupProvider).value?.sells ==
+              BusinessSells.services)
+            IconButton(
+              key: const Key('statement-contract'),
+              tooltip: 'Contract',
+              icon: const Icon(Icons.handshake_outlined),
+              onPressed: () => context.push(AppRoutes.contract(name)),
+            ),
           if (c != null)
             IconButton(
               key: const Key('statement-print'),

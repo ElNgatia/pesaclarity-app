@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/money/money.dart';
 import '../../../core/time/clock.dart';
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/app_settings_repository.dart';
@@ -129,14 +130,18 @@ class InvoicesController {
     await _ref
         .read(documentSettingsProvider.notifier)
         .save(settings.copyWith(nextInvoice: settings.nextInvoice + 1));
-    final sale = await _ref
-        .read(salesControllerProvider)
-        .sell(
-          [SalePart(SalePaymentMethod.credit, draft.totals.totalMinor)],
-          note: 'Invoice $number',
-          credit: CreditTerms(customer: draft.client, dueDate: draft.dueOn),
-        );
-    await repo.setSale(id, sale.saleId);
+    // A credit sale counts in the base currency; an invoice in another
+    // currency waits for its payment instead.
+    if (draft.currency == null || draft.currency == BaseCurrency.code) {
+      final sale = await _ref
+          .read(salesControllerProvider)
+          .sell(
+            [SalePart(SalePaymentMethod.credit, draft.totals.totalMinor)],
+            note: 'Invoice $number',
+            credit: CreditTerms(customer: draft.client, dueDate: draft.dueOn),
+          );
+      await repo.setSale(id, sale.saleId);
+    }
     final files = _ref.read(documentsRepositoryProvider);
     for (final a in attachments) {
       await files.attach(

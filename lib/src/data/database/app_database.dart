@@ -67,6 +67,8 @@ part 'app_database.g.dart';
     WithheldTaxes,
     DocumentFiles,
     HourEntries,
+    Contracts,
+    ContractProjects,
     Invoices,
     InvoiceLines,
     EtimsCosts,
@@ -100,7 +102,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 55;
+  int get schemaVersion => 56;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -485,6 +487,20 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 55 && !await _exists('table', skippedItems.actualTableName)) {
         await m.createTable(skippedItems);
+      }
+      // Consultant contracts: contracts, their projects, the project hours
+      // are logged on, and the account an invoice is paid into.
+      if (from < 56) {
+        for (final TableInfo<Table, Object?> table in [
+          contracts,
+          contractProjects,
+        ]) {
+          if (!await _exists('table', table.actualTableName)) {
+            await m.createTable(table);
+          }
+        }
+        await _addColumnIfMissing(m, hourEntries, hourEntries.projectId);
+        await _addColumnIfMissing(m, invoices, invoices.payTo);
       }
       // Plain English names: the seeded giving category, unless renamed.
       if (from < 17) {

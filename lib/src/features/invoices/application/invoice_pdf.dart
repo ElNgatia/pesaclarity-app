@@ -229,7 +229,12 @@ Future<Uint8List> renderInvoicePdf(
       if (l.kind == InvoiceLineKind.cost) l,
   ];
   final wRate = rateText(doc.withholdingRate);
-  final account = s.till == null ? null : '${s.till} · account ${i.number}';
+  final payTo = i.payTo;
+  final account = s.till == null || payTo != null
+      ? null
+      : '${s.till} · account ${i.number}';
+  final bankLine = payTo ?? s.bank;
+  final qr = payTo == null ? doc.qr : null;
 
   if (withInvoice) {
     pdf.addPage(
@@ -433,7 +438,7 @@ Future<Uint8List> renderInvoicePdf(
             ],
           ),
           pw.SizedBox(height: 18),
-          if (account != null || s.bank != null || doc.qr != null)
+          if (account != null || bankLine != null || qr != null)
             pw.Container(
               padding: const pw.EdgeInsets.all(10),
               decoration: pw.BoxDecoration(
@@ -453,14 +458,14 @@ Future<Uint8List> renderInvoicePdf(
                         ),
                         pw.SizedBox(height: 4),
                         if (account != null) pw.Text(_latin1(account)),
-                        if (s.bank case final bank?) pw.Text(_latin1(bank)),
+                        if (bankLine case final bank?) pw.Text(_latin1(bank)),
                       ],
                     ),
                   ),
-                  if (doc.qr != null)
+                  if (qr != null)
                     pw.Column(
                       children: [
-                        pw.Image(pw.MemoryImage(doc.qr!), width: 80),
+                        pw.Image(pw.MemoryImage(qr), width: 80),
                         pw.SizedBox(height: 2),
                         pw.Text(
                           'Scan with the M-PESA app',

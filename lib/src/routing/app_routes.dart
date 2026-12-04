@@ -173,6 +173,12 @@ abstract final class AppRoutes {
     queryParameters: client == null ? null : {'client': client},
   ).toString();
 
+  /// A client's contract, new or to edit.
+  static String contract(String client) => Uri(
+    path: '/people/contract',
+    queryParameters: {'client': client},
+  ).toString();
+
   /// What the business owes one supplier, and has paid.
   static String supplierStatement(int debtId) => '/people/supplier/$debtId';
 
@@ -184,6 +190,18 @@ abstract final class AppRoutes {
 
   /// Count stock against the records.
   static const countStock = '/stock/count';
+
+  /// A services business's services, under its Time tab.
+  static const services = '/stock/services';
+
+  /// A contract's invoice for [month], a `YearMonth` key such as 202611.
+  static String contractInvoice(int contractId, int month) => Uri(
+    path: '/stock/contract-invoice',
+    queryParameters: {'contract': '$contractId', 'month': '$month'},
+  ).toString();
+
+  /// A services business's cash book, under its Invoices tab.
+  static const servicesMoney = '/money/book';
 
   /// Hours logged for clients, by day.
   static const hours = '/stock/hours';
