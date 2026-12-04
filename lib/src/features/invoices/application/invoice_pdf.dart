@@ -458,7 +458,8 @@ Future<Uint8List> renderInvoicePdf(
                         ),
                         pw.SizedBox(height: 4),
                         if (account != null) pw.Text(_latin1(account)),
-                        if (bankLine case final bank?) pw.Text(_latin1(bank)),
+                        if (bankLine case final bank?)
+                          for (final l in bank.split('\n')) pw.Text(_latin1(l)),
                       ],
                     ),
                   ),

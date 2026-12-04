@@ -165,15 +165,7 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
                   .copyWith(color: PesaColors.of(context).textMuted),
             ),
             const SizedBox(height: 12),
-            OutlinedButton(
-              key: const Key('time-invoice'),
-              onPressed: month.toBill.lines.isEmpty
-                  ? null
-                  : () => context.push(
-                      AppRoutes.contractInvoice(contract.id!, _month.key),
-                    ),
-              child: Text("Make ${monthName(_month)}'s invoice"),
-            ),
+            ..._invoiceButtons(month),
           ],
           const SizedBox(height: 8),
           TextButton(
@@ -184,6 +176,48 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
         ],
       ],
     );
+  }
+
+  /// "Make the invoice", one a currency when projects bill in more than
+  /// one: an invoice is in one currency.
+  List<Widget> _invoiceButtons(ContractMonth month) {
+    final c = month.contract;
+    final currencies = month.currenciesToBill;
+    final name = monthName(_month);
+    if (currencies.length <= 1) {
+      final cur = currencies.firstOrNull;
+      return [
+        OutlinedButton(
+          key: const Key('time-invoice'),
+          onPressed: cur == null
+              ? null
+              : () => context.push(
+                  AppRoutes.contractInvoice(
+                    c.id!,
+                    _month.key,
+                    currency: cur == c.currency ? null : cur,
+                  ),
+                ),
+          child: Text("Make $name's invoice"),
+        ),
+      ];
+    }
+    return [
+      for (final (i, cur) in currencies.indexed) ...[
+        if (i > 0) const SizedBox(height: 8),
+        OutlinedButton(
+          key: Key('time-invoice-$cur'),
+          onPressed: () => context.push(
+            AppRoutes.contractInvoice(
+              c.id!,
+              _month.key,
+              currency: cur == c.currency ? null : cur,
+            ),
+          ),
+          child: Text("Make $name's $cur invoice"),
+        ),
+      ],
+    ];
   }
 
   Future<void> _fill(ContractMonth month) async {
@@ -325,7 +359,10 @@ class _Grid extends StatelessWidget {
         if (p.id != null) p,
     ];
     final m = month.month;
-    final muted = theme.textTheme.bodySmall!.copyWith(color: colors.textMuted);
+    // Small print on the card: the darker muted colour, for 4.5:1.
+    final muted = theme.textTheme.bodySmall!.copyWith(
+      color: colors.mutedSmall(theme.colorScheme.onSurface),
+    );
     Widget cell(Widget child, {Color? color}) => Container(
       constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
       color: color,

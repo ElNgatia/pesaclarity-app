@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/money.dart';
 import '../../domain/documents/invoice.dart';
+import '../../domain/tax/tax_pack.dart';
 import '../../domain/time/calendar.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
@@ -25,6 +26,7 @@ class StoredInvoice {
     this.notes,
     this.saleId,
     this.payTo,
+    this.withholdingRate,
   });
 
   final int id;
@@ -44,6 +46,10 @@ class StoredInvoice {
 
   /// The account to pay into, in full; null for the usual way to pay.
   final String? payTo;
+
+  /// The withholding rate it was made with, such as a contract's; null
+  /// for the tax pack's.
+  final BasisPoints? withholdingRate;
 }
 
 abstract interface class InvoicesRepository {
@@ -101,6 +107,7 @@ class DriftInvoicesRepository implements InvoicesRepository {
         notes: r.notes,
         saleId: r.saleId,
         payTo: r.payTo,
+        withholdingRate: r.withholdingRate,
         lines: [
           for (final l in lines)
             InvoiceLine(
@@ -142,6 +149,7 @@ class DriftInvoicesRepository implements InvoicesRepository {
             currency: Value(d.currency ?? BaseCurrency.code),
             notes: Value(d.notes),
             payTo: Value(d.payTo),
+            withholdingRate: Value(d.withholdingRate),
             createdAt: at,
           ),
         );

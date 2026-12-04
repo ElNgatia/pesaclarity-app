@@ -1374,6 +1374,10 @@ class Invoices extends Table {
   /// business's usual way to pay.
   TextColumn get payTo => text().nullable()();
 
+  /// The withholding rate in basis points it was made with, such as a
+  /// contract's; null for the tax pack's.
+  IntColumn get withholdingRate => integer().nullable()();
+
   /// The credit sale that holds what the client owes.
   IntColumn get saleId => integer().nullable()();
   DateTimeColumn get createdAt => dateTime()();

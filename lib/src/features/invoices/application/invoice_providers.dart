@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/money/money.dart';
 import '../../../core/time/clock.dart';
+import '../../../data/currency/currency_service.dart'
+    show currencyConverterProvider;
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/documents_repository.dart';
@@ -75,6 +77,74 @@ final invoicesProvider = FutureProvider<List<InvoiceView>>((ref) async {
         );
       }(),
   ];
+});
+
+/// What clients owe on open invoices: in the base currency, with
+/// invoices in another counted at today's rate, and each other currency
+/// in its own.
+class OwedTotals {
+  const OwedTotals({
+    required this.waitingMinor,
+    required this.overdueMinor,
+    this.foreign = const {},
+  });
+
+  /// In the base currency, other currencies converted.
+  final int waitingMinor;
+  final int overdueMinor;
+
+  /// Each other currency's waiting and overdue, in its own minor units.
+  final Map<String, ({int waiting, int overdue})> foreign;
+
+  /// Whether the base totals hold a converted amount, so are approximate.
+  bool get approx => foreign.isNotEmpty;
+}
+
+/// The [OwedTotals] of [views] in [base]; [toBase] converts an amount at
+/// today's rate, or gives null with no rate (it then counts only in its
+/// own currency).
+OwedTotals owedTotals(
+  Iterable<InvoiceView> views, {
+  required String base,
+  required int? Function(int minor, String currency) toBase,
+}) {
+  var waiting = 0;
+  var overdue = 0;
+  final foreign = <String, ({int waiting, int overdue})>{};
+  for (final v in views) {
+    if (v.status == InvoiceStatus.paid) continue;
+    final cur = v.invoice.currency;
+    final late = v.status == InvoiceStatus.overdue;
+    if (cur != base) {
+      final had = foreign[cur] ?? (waiting: 0, overdue: 0);
+      foreign[cur] = (
+        waiting: had.waiting + v.leftMinor,
+        overdue: had.overdue + (late ? v.leftMinor : 0),
+      );
+    }
+    final inBase = cur == base ? v.leftMinor : toBase(v.leftMinor, cur);
+    if (inBase == null) continue;
+    waiting += inBase;
+    if (late) overdue += inBase;
+  }
+  return OwedTotals(
+    waitingMinor: waiting,
+    overdueMinor: overdue,
+    foreign: foreign,
+  );
+}
+
+/// What clients owe on open invoices, other currencies at today's rate.
+final owedTotalsProvider = Provider<OwedTotals?>((ref) {
+  final views = ref.watch(invoicesProvider).value;
+  if (views == null) return null;
+  final converter = ref.watch(currencyConverterProvider);
+  final now = ref.watch(clockProvider)();
+  return owedTotals(
+    views,
+    base: BaseCurrency.code,
+    toBase: (minor, cur) => converter.convert(minor, cur, now)?.baseMinor,
+  );
 });
 
 /// How each client handles withholding tax, remembered from invoices.

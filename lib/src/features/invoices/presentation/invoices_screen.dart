@@ -8,7 +8,6 @@ import '../../../core/time/clock.dart';
 import '../../../domain/documents/invoice.dart';
 import '../../../domain/people/contact.dart';
 import '../../../domain/people/phone_number.dart';
-import '../../../domain/spaces/business_setup.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/adaptive/adaptive.dart';
@@ -26,7 +25,6 @@ import '../../people/application/contacts.dart';
 import '../../people/presentation/remind_sheet.dart';
 import '../../printing/presentation/print_sheet.dart';
 import '../../reminders/application/business_reminders.dart';
-import '../../spaces/application/business_setup_providers.dart';
 import '../application/invoice_providers.dart';
 import '../application/invoice_sender.dart';
 
@@ -62,18 +60,23 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     final today = CalendarDate.local(ref.watch(clockProvider)());
     String plain(int minor) =>
         moneyOrHidden(minor, hidden: hidden, withCurrency: false);
-    // The totals are in the base currency; an invoice in another, such as
-    // a contract's, shows its own amount in the list.
-    final open = [
-      for (final v in views ?? const <InvoiceView>[])
-        if (v.status != InvoiceStatus.paid &&
-            v.invoice.currency == BaseCurrency.code)
-          v,
-    ];
-    final waiting = open.fold(0, (sum, v) => sum + v.leftMinor);
-    final overdue = open
-        .where((v) => v.status == InvoiceStatus.overdue)
-        .fold(0, (sum, v) => sum + v.leftMinor);
+    // The totals are in the base currency, an invoice in another, such as
+    // a contract's, at today's rate; each other currency also shows in
+    // its own.
+    final owed =
+        ref.watch(owedTotalsProvider) ??
+        const OwedTotals(waitingMinor: 0, overdueMinor: 0);
+    String total(int minor) =>
+        owed.approx && !hidden ? 'approx ${plain(minor)}' : plain(minor);
+    String? inOwn(int Function(({int waiting, int overdue}) t) pick) {
+      final parts = [
+        for (final MapEntry(:key, :value) in owed.foreign.entries)
+          if (pick(value) > 0)
+            moneyOrHidden(pick(value), hidden: hidden, currency: key),
+      ];
+      return parts.isEmpty ? null : 'Includes ${parts.join(', ')}';
+    }
+
     final shown = [
       for (final v in views ?? const <InvoiceView>[])
         if (switch (_filter) {
@@ -88,14 +91,6 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       appBar: AppBar(
         title: const Text('Invoices'),
         actions: [
-          if (ref.watch(businessSetupProvider).value?.sells ==
-              BusinessSells.services)
-            IconButton(
-              key: const Key('invoices-money'),
-              tooltip: 'Money in and out',
-              icon: const Icon(Icons.payments_outlined),
-              onPressed: () => context.push(AppRoutes.servicesMoney),
-            ),
           AddButton(
             key: const Key('invoices-new'),
             tooltip: 'Make an invoice',
@@ -120,12 +115,14 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                     FigureTile(
                       key: const Key('invoices-waiting'),
                       label: 'Waiting to be paid',
-                      value: plain(waiting),
+                      value: total(owed.waitingMinor),
+                      note: inOwn((t) => t.waiting),
                     ),
                     FigureTile(
                       key: const Key('invoices-overdue'),
                       label: 'Overdue',
-                      value: plain(overdue),
+                      value: total(owed.overdueMinor),
+                      note: inOwn((t) => t.overdue),
                     ),
                   ],
                 ),

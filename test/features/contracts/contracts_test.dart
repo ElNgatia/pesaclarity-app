@@ -11,9 +11,11 @@ import 'package:pesaclarity/src/data/database/database_providers.dart';
 import 'package:pesaclarity/src/data/repositories/contracts_repository.dart';
 import 'package:pesaclarity/src/data/repositories/hours_repository.dart';
 import 'package:pesaclarity/src/data/repositories/invoices_repository.dart';
+import 'package:pesaclarity/src/domain/accounts/bank_details.dart';
 import 'package:pesaclarity/src/domain/hours/contract.dart';
 import 'package:pesaclarity/src/domain/spaces/space.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
+import 'package:pesaclarity/src/features/contracts/application/contract_providers.dart';
 import 'package:pesaclarity/src/features/contracts/presentation/contract_invoice_screen.dart';
 import 'package:pesaclarity/src/features/contracts/presentation/contract_screen.dart';
 import 'package:pesaclarity/src/features/contracts/presentation/time_screen.dart';
@@ -21,6 +23,7 @@ import 'package:pesaclarity/src/features/insights/application/report_sharer.dart
 import 'package:pesaclarity/src/features/invoices/application/invoice_sender.dart';
 import 'package:pesaclarity/src/features/spaces/application/spaces_providers.dart';
 import 'package:pesaclarity/src/theme/app_theme.dart';
+import 'package:pesaclarity/src/theme/pesa_colors.dart';
 
 import '../../domain/fixtures.dart';
 import '../../helpers/test_app.dart';
@@ -391,6 +394,144 @@ void main() {
               .between(CalendarDate(2026, 11, 1), CalendarDate(2026, 12, 1)))
           .length,
       19,
+    );
+  });
+
+  testAppWidgets('a project in another currency gets its own invoice, with '
+      "the contract's withholding and the bank details", (tester) async {
+    final c = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    final account = await db
+        .into(db.accounts)
+        .insert(
+          AccountsCompanion.insert(
+            name: 'Equity Bank',
+            type: AccountType.bank,
+            currency: const Value('USD'),
+            reference: const Value('0180212344417'),
+            openingDate: eat(2026, 1, 1, 0),
+          ),
+        );
+    final repo = c.read(contractsRepositoryProvider);
+    await repo.save(
+      Contract(
+        client: 'Darkzel Solutions Ltd',
+        currency: 'USD',
+        rateMinor: 25000,
+        withholdingRate: 300,
+        payIntoAccountId: account,
+        projects: const [
+          ContractProject(name: 'ETL pipeline'),
+          ContractProject(
+            name: 'Local support',
+            rateMinor: 2000000,
+            currency: 'KES',
+          ),
+        ],
+      ),
+      at: now,
+    );
+    final k = (await repo.all()).single;
+    await log(c, k.projects[0], CalendarDate(2026, 11, 2), 8);
+    await log(c, k.projects[1], CalendarDate(2026, 11, 3), 8);
+    await c
+        .read(contractActionsProvider)
+        .saveBankDetails(
+          account,
+          const BankDetails(
+            bankName: 'Equity Bank',
+            branch: 'Westlands',
+            swift: 'EQBLKENA',
+            accountName: 'Amina Consulting',
+          ),
+        );
+    c.dispose();
+
+    final app = await pump(
+      tester,
+      ContractInvoiceScreen(
+        contractId: k.id!,
+        month: YearMonth(2026, 11),
+        currency: 'KES',
+      ),
+      under: const TimeScreen(),
+    );
+    expect(find.text('Local support'), findsOneWidget);
+    expect(find.text('ETL pipeline'), findsNothing);
+    expect(find.text('Withholding 3%'), findsOneWidget);
+    // On screen the number stays masked.
+    expect(
+      find.text('Equity Bank · USD account · A/c 01802***4417'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('0180212344417'), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('contract-send')));
+    await tester.tap(find.byKey(const Key('contract-send')));
+    await settleFrames(tester);
+
+    final invoice = (await app.read(invoicesRepositoryProvider).all()).single;
+    expect(invoice.currency, 'KES');
+    expect(invoice.lines.single.name, 'Local support');
+    expect(invoice.withholdingRate, 300);
+    expect(
+      invoice.payTo,
+      'Equity Bank · USD account · A/c 0180212344417\n'
+      'Bank: Equity Bank · Branch: Westlands\n'
+      'SWIFT/BIC: EQBLKENA\n'
+      'Account name: Amina Consulting',
+    );
+    // The USD project is still to bill on its own invoice.
+    final unbilled = await app.read(hoursRepositoryProvider).unbilled();
+    expect(unbilled.single.projectId, k.projects[0].id);
+
+    // Back on Time: the grid's header takes the darker muted colour, for
+    // contrast, and the USD hours have their own invoice.
+    Navigator.of(tester.element(find.byKey(const Key('invoice-share')))).pop();
+    await settleFrames(tester);
+    final day = tester.element(find.text('Day'));
+    expect(
+      tester.widget<Text>(find.text('Day')).style!.color,
+      PesaColors.of(day).mutedSmall(Theme.of(day).colorScheme.onSurface),
+    );
+    expect(find.text("Make November's invoice"), findsOneWidget);
+  });
+
+  testAppWidgets('Make invoice offers one a currency', (tester) async {
+    final c = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    final repo = c.read(contractsRepositoryProvider);
+    await repo.save(
+      const Contract(
+        client: 'Darkzel Solutions Ltd',
+        currency: 'USD',
+        rateMinor: 25000,
+        projects: [
+          ContractProject(name: 'ETL pipeline'),
+          ContractProject(
+            name: 'Local support',
+            rateMinor: 2000000,
+            currency: 'KES',
+          ),
+        ],
+      ),
+      at: now,
+    );
+    final k = (await repo.all()).single;
+    await log(c, k.projects[0], CalendarDate(2026, 11, 2), 8);
+    await log(c, k.projects[1], CalendarDate(2026, 11, 3), 8);
+    c.dispose();
+
+    await pump(tester, const TimeScreen());
+    expect(find.byKey(const Key('time-invoice')), findsNothing);
+    expect(find.text("Make November's USD invoice"), findsOneWidget);
+    expect(find.text("Make November's KES invoice"), findsOneWidget);
+    expect(find.byKey(const Key('time-days')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('time-days'))).data,
+      '2',
+      reason: 'days worked count every currency',
     );
   });
 }

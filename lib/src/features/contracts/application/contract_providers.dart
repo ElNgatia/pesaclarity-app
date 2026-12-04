@@ -8,6 +8,7 @@ import '../../../data/repositories/contracts_repository.dart';
 import '../../../data/repositories/hours_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/accounts/account_info.dart';
+import '../../../domain/accounts/bank_details.dart';
 import '../../../domain/documents/invoice.dart';
 import '../../../domain/hours/contract.dart';
 import '../../../domain/hours/hours.dart';
@@ -66,14 +67,29 @@ class ContractMonth {
     return out;
   }
 
-  /// What is not invoiced yet.
-  ContractBill get toBill => billContract(contract, [
+  /// What is not invoiced yet in [currency], the contract's by default.
+  ContractBill toBillIn([String? currency]) => billContract(contract, [
     for (final e in entries)
       if (e.invoiceId == null) e,
-  ]);
+  ], currency: currency);
 
-  /// The days billed this month so far, invoiced or not.
-  int get billedMinutes => billContract(contract, entries).billedMinutes;
+  /// What is not invoiced yet in the contract's currency.
+  ContractBill get toBill => toBillIn();
+
+  /// The currencies with hours to invoice, the contract's first: an
+  /// invoice is in one currency, so each gets its own.
+  List<String> get currenciesToBill => [
+    for (final c in contractCurrencies(contract))
+      if (toBillIn(c).lines.isNotEmpty) c,
+  ];
+
+  /// The days billed this month so far, invoiced or not, in every
+  /// currency.
+  int get billedMinutes => contractCurrencies(contract).fold(
+    0,
+    (sum, c) =>
+        sum + billContract(contract, entries, currency: c).billedMinutes,
+  );
 
   /// Whether every entry is on an invoice.
   bool get invoiced =>
@@ -107,12 +123,30 @@ final contractMonthProvider =
       );
     });
 
-/// How [account] is printed on an invoice in full.
-String payToText(AccountInfo account) => [
-  account.name,
-  '${account.currency} account',
-  if (account.reference case final r?) 'A/c $r',
-].join(' · ');
+/// How [account] is printed on an invoice in full, with its [bank]
+/// details a line each below.
+String payToText(AccountInfo account, {BankDetails? bank}) => [
+  [
+    account.name,
+    '${account.currency} account',
+    if (account.reference case final r?) 'A/c $r',
+  ].join(' · '),
+  ...?bank?.lines,
+].join('\n');
+
+const _bankKey = 'accounts.bankDetails';
+
+/// The bank details kept for each account, by its id.
+final bankDetailsProvider = FutureProvider<Map<int, BankDetails>>((ref) async {
+  ref.watch(ledgerChangesProvider);
+  final json = await ref
+      .watch(appSettingsRepositoryProvider)
+      .readJson(_bankKey);
+  return {
+    for (final MapEntry(:key, :value) in (json ?? const {}).entries)
+      ?int.tryParse(key): BankDetails.fromJson(value),
+  };
+});
 
 /// The same, with the number masked, for the screen.
 String payToMasked(AccountInfo account) => [
@@ -234,12 +268,31 @@ class ContractActions {
     minutes,
   );
 
-  /// The invoice for what [month] has not billed, paid into [payTo].
-  InvoiceDraft draft(ContractMonth month, {AccountInfo? payTo}) {
+  /// Keeps [bank] as [accountId]'s bank details; empty details clear them.
+  Future<void> saveBankDetails(int accountId, BankDetails bank) async {
+    final settings = _ref.read(appSettingsRepositoryProvider);
+    final all = {...?await settings.readJson(_bankKey)};
+    if (bank.isEmpty) {
+      all.remove('$accountId');
+    } else {
+      all['$accountId'] = bank.toJson();
+    }
+    await settings.writeJson(_bankKey, all);
+    _ref.invalidate(bankDetailsProvider);
+  }
+
+  /// The invoice for what [month] has not billed in [currency] (the
+  /// contract's by default), paid into [payTo] with its [bank] details.
+  InvoiceDraft draft(
+    ContractMonth month, {
+    AccountInfo? payTo,
+    BankDetails? bank,
+    String? currency,
+  }) {
     final c = month.contract;
-    final bill = month.toBill;
+    final bill = month.toBillIn(currency);
     String plain(int minor) =>
-        formatMoney(Money(minor, currency: c.currency), withCurrency: false);
+        formatMoney(Money(minor, currency: bill.currency), withCurrency: false);
     final today = CalendarDate.local(_ref.read(clockProvider)());
     return InvoiceDraft(
       client: c.client,
@@ -272,14 +325,21 @@ class ContractActions {
           ),
       ],
       hourIds: bill.entryIds,
-      currency: c.currency,
-      payTo: payTo == null ? null : payToText(payTo),
+      currency: bill.currency,
+      payTo: payTo == null ? null : payToText(payTo, bank: bank),
+      withholdingRate: c.withholdingRate,
     );
   }
 
-  /// Makes [month]'s invoice; its id. Its hours lock.
-  Future<int> invoice(ContractMonth month, {AccountInfo? payTo}) =>
-      _ref.read(invoicesControllerProvider).create(draft(month, payTo: payTo));
+  /// Makes [month]'s invoice in [currency]; its id. Its hours lock.
+  Future<int> invoice(
+    ContractMonth month, {
+    AccountInfo? payTo,
+    BankDetails? bank,
+    String? currency,
+  }) => _ref
+      .read(invoicesControllerProvider)
+      .create(draft(month, payTo: payTo, bank: bank, currency: currency));
 }
 
 final contractActionsProvider = Provider<ContractActions>(ContractActions.new);

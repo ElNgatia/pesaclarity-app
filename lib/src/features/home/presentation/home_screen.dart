@@ -310,16 +310,32 @@ class _QuickButtons extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: Layout.cardGap),
-        Card(
-          child: ListTile(
-            key: const Key('quick-more'),
-            title: const Text('More ways to record'),
-            subtitle: const Text('Cash in or out, pay yourself, a statement'),
-            trailing: Icon(Icons.chevron_right, color: colors.textMuted),
-            onTap: () => showAddMenu(context, business: true),
+        for (final (key, title, subtitle, onTap) in [
+          if (services)
+            (
+              'quick-money',
+              'Money',
+              'Your cash book: money in and out',
+              () => context.push(AppRoutes.servicesMoney),
+            ),
+          (
+            'quick-more',
+            'More ways to record',
+            'Cash in or out, pay yourself, a statement',
+            () => showAddMenu(context, business: true),
           ),
-        ),
+        ]) ...[
+          const SizedBox(height: Layout.cardGap),
+          Card(
+            child: ListTile(
+              key: Key(key),
+              title: Text(title),
+              subtitle: Text(subtitle),
+              trailing: Icon(Icons.chevron_right, color: colors.textMuted),
+              onTap: onTap,
+            ),
+          ),
+        ],
       ],
     );
   }

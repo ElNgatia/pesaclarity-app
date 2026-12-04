@@ -149,6 +149,42 @@ void main() {
       ],
     );
     expect(bill.lines.single.amountMinor, 30000);
+    expect(bill.currency, 'USD');
+  });
+
+  test('a project in another currency bills on its own invoice', () {
+    const c = Contract(
+      id: 1,
+      client: 'Darkzel',
+      currency: 'USD',
+      rateMinor: 25000,
+      withholdingRate: 300,
+      projects: [
+        ContractProject(id: 1, name: 'ETL'),
+        ContractProject(
+          id: 2,
+          name: 'Local',
+          rateMinor: 2000000,
+          currency: 'KES',
+        ),
+        ContractProject(id: 3, name: 'Docs', currency: 'USD'),
+      ],
+    );
+    expect(contractCurrencies(c), ['USD', 'KES']);
+    final entries = [
+      _e(1, CalendarDate(2026, 11, 2), 8),
+      _e(2, CalendarDate(2026, 11, 3), 4),
+      _e(3, CalendarDate(2026, 11, 4), 8),
+    ];
+    final usd = billContract(c, entries);
+    expect(usd.currency, 'USD');
+    expect(usd.lines.map((l) => l.project.name), ['ETL', 'Docs']);
+    expect(usd.totalMinor, 50000);
+    final kes = billContract(c, entries, currency: 'KES');
+    expect(kes.currency, 'KES');
+    expect(kes.lines.single.project.name, 'Local');
+    expect(kes.totalMinor, 1000000);
+    expect(kes.withheldMinor, 30000, reason: "the contract's 3%");
   });
 
   test('fill: empty weekdays up to the minimum, never logged days', () {

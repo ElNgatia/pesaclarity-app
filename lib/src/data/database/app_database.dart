@@ -102,7 +102,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 56;
+  int get schemaVersion => 57;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -501,6 +501,10 @@ class AppDatabase extends _$AppDatabase {
         }
         await _addColumnIfMissing(m, hourEntries, hourEntries.projectId);
         await _addColumnIfMissing(m, invoices, invoices.payTo);
+      }
+      // The withholding rate an invoice was made with, such as a contract's.
+      if (from < 57) {
+        await _addColumnIfMissing(m, invoices, invoices.withholdingRate);
       }
       // Plain English names: the seeded giving category, unless renamed.
       if (from < 17) {

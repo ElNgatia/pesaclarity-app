@@ -194,10 +194,19 @@ abstract final class AppRoutes {
   /// A services business's services, under its Time tab.
   static const services = '/stock/services';
 
-  /// A contract's invoice for [month], a `YearMonth` key such as 202611.
-  static String contractInvoice(int contractId, int month) => Uri(
+  /// A contract's invoice for [month], a `YearMonth` key such as 202611,
+  /// in [currency] (null for the contract's).
+  static String contractInvoice(
+    int contractId,
+    int month, {
+    String? currency,
+  }) => Uri(
     path: '/stock/contract-invoice',
-    queryParameters: {'contract': '$contractId', 'month': '$month'},
+    queryParameters: {
+      'contract': '$contractId',
+      'month': '$month',
+      'currency': ?currency,
+    },
   ).toString();
 
   /// A services business's cash book, under its Invoices tab.

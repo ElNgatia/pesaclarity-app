@@ -214,6 +214,7 @@ class InvoiceDraft {
     this.hourIds = const [],
     this.currency,
     this.payTo,
+    this.withholdingRate,
   });
 
   final String client;
@@ -236,4 +237,8 @@ class InvoiceDraft {
   /// The account to pay into, in full, for the PDF; null for the
   /// business's usual way to pay.
   final String? payTo;
+
+  /// The withholding rate it bills, such as a contract's; null for the
+  /// tax pack's.
+  final BasisPoints? withholdingRate;
 }

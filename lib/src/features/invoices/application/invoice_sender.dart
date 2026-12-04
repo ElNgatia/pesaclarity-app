@@ -57,7 +57,7 @@ class InvoiceSender {
       invoice: view.invoice,
       business: settings.nameOr(_ref.read(activeSpaceProvider).name),
       settings: settings,
-      withholdingRate: pack.withholdingRate,
+      withholdingRate: view.invoice.withholdingRate ?? pack.withholdingRate,
       vatRate: tax.vatRegistered ? pack.vatRate : null,
       hours: await _ref.read(invoicesControllerProvider).hoursOf(view.invoice),
       logo: logo != null && logo.isImage ? logo.bytes : null,

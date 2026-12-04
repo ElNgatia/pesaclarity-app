@@ -666,6 +666,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                             ) ??
                             202601,
                       ),
+                      currency: state.uri.queryParameters['currency'],
                     ),
                   ),
                   AppRoute(

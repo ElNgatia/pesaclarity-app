@@ -175,9 +175,13 @@ class ContractBill {
     required this.contract,
     required this.lines,
     required this.withheldMinor,
+    required this.currency,
   });
 
   final Contract contract;
+
+  /// The one currency every line is in.
+  final String currency;
   final List<ContractLine> lines;
   final int withheldMinor;
 
@@ -198,17 +202,32 @@ class ContractBill {
       : '${hoursText(line.minutes)} h × ${plain(line.rateMinor)}';
 }
 
+/// The currency [project] bills in under [contract]: its own, else the
+/// contract's.
+String projectCurrency(Contract contract, ContractProject project) =>
+    project.currency ?? contract.currency;
+
+/// The currencies [contract]'s projects bill in: the contract's first.
+List<String> contractCurrencies(Contract contract) => {
+  contract.currency,
+  for (final p in contract.projects) projectCurrency(contract, p),
+}.toList();
+
 /// The bill for [entries] under [contract]: a line per project, in the
-/// contract's order, for the billable entries of its projects in its
-/// currency. Days are each day's hours over [Contract.hoursPerDay] after
+/// contract's order, for the billable entries of its projects in
+/// [currency] (the contract's by default). An invoice is in one currency,
+/// so projects in another bill on their own. Days are each day's hours over [Contract.hoursPerDay] after
 /// the part-day rule; a part day shared by projects is shared by their
 /// hours. Amounts are minor units, halves rounded up.
-ContractBill billContract(Contract contract, Iterable<HourEntry> entries) {
+ContractBill billContract(
+  Contract contract,
+  Iterable<HourEntry> entries, {
+  String? currency,
+}) {
+  final cur = currency ?? contract.currency;
   final projects = [
     for (final p in contract.projects)
-      if (p.id != null &&
-          (p.currency ?? contract.currency) == contract.currency)
-        p,
+      if (p.id != null && projectCurrency(contract, p) == cur) p,
   ];
   final ids = {for (final p in projects) p.id};
   final mine = [
@@ -263,6 +282,7 @@ ContractBill billContract(Contract contract, Iterable<HourEntry> entries) {
   final rate = contract.withholdingRate;
   return ContractBill(
     contract: contract,
+    currency: cur,
     lines: lines,
     withheldMinor: rate == null ? 0 : roundHalfUp(total * rate, 10000),
   );
