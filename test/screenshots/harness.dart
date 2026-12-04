@@ -331,7 +331,7 @@ Future<void> _check(WidgetTester tester, String screen) async {
   await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   if (_scale == 1.0) {
-    final contrast = await textContrastGuideline.evaluate(tester);
+    final contrast = await const _GlobalTextContrast().evaluate(tester);
     _report('contrast', screen, {
       'passed': contrast.passed,
       'reason': contrast.reason,
@@ -504,4 +504,147 @@ bool _inHorizontalScroll(RenderObject object) {
     if (p is RenderViewportBase && p.axis == Axis.horizontal) return true;
   }
   return false;
+}
+
+/// Flutter's [textContrastGuideline], measured where the text is drawn.
+///
+/// The stock check takes each text's semantics rect, which is local to its
+/// parent node, and samples a picture drawn at logical size. Here every
+/// text is mapped to global coordinates through its render transform and
+/// sampled from the screen at full (physical) resolution,
+/// so text inside nested or scrolled layouts (the Time grid, a form field)
+/// is measured where it really is. The thresholds are WCAG's, as before:
+/// 4.5:1, or 3:1 for large text.
+class _GlobalTextContrast extends MinimumTextContrastGuideline {
+  const _GlobalTextContrast();
+
+  @override
+  Future<Evaluation> evaluate(WidgetTester tester) async {
+    var result = const Evaluation.pass();
+    for (final view in tester.binding.renderViews) {
+      final layer = view.debugLayer! as OffsetLayer;
+      final ratio = view.flutterView.devicePixelRatio;
+      final logical = view.size;
+      final (image, data) = (await tester.runAsync(() async {
+        // At full resolution: drawn at logical size, thin glyph strokes
+        // blur into the background and read as low contrast.
+        final image = await layer.toImage(Offset.zero & (logical * ratio));
+        return (image, (await image.toByteData())!);
+      }))!;
+      final seen = <RenderObject>{};
+      for (final element
+          in find
+              .byWidgetPredicate((w) => w is Text || w is EditableText)
+              .hitTestable()
+              .evaluate()) {
+        final box = element.renderObject;
+        if (box is! RenderBox || !box.hasSize || !seen.add(box)) continue;
+        final (text, style) = switch (element.widget) {
+          Text(:final data, :final textSpan, :final style) => (
+            data ?? textSpan?.toPlainText() ?? '',
+            style == null || style.inherit
+                ? DefaultTextStyle.of(element).style.merge(style)
+                : style,
+          ),
+          final EditableText e => (e.controller.text, e.style),
+          _ => ('', null),
+        };
+        if (text.trim().isEmpty || style == null) continue;
+        final toGlobal = box.getTransformTo(null);
+        final visible = _visibleArea(box, Offset.zero & logical);
+        // Text cut by a clip (a grid column at the card's edge, scrolled
+        // part out of view) is read once scrolled into view, not here.
+        final drawn = MatrixUtils.transformRect(toGlobal, box.paintBounds);
+        final room = visible.inflate(.5);
+        if (!room.contains(drawn.topLeft) ||
+            !room.contains(drawn.bottomRight - const Offset(.01, .01))) {
+          continue;
+        }
+        final global = MatrixUtils.transformRect(
+          toGlobal,
+          box.paintBounds.inflate(4),
+        ).intersect(visible);
+        // Global logical bounds, in the picture's physical pixels.
+        final rect = Rect.fromLTRB(
+          global.left * ratio,
+          global.top * ratio,
+          global.right * ratio,
+          global.bottom * ratio,
+        );
+        final found = _contrastIn(data, rect, image.width);
+        if (found == null) continue;
+        final target = targetContrastRatio(
+          style.fontSize,
+          bold: style.fontWeight == FontWeight.bold,
+        );
+        if (found.$1 + 0.01 < target) {
+          result += Evaluation.fail(
+            '"$text" at $global: expected contrast of at least $target but '
+            'found ${found.$1.toStringAsFixed(2)} for a font size of '
+            '${style.fontSize} (light ${found.$2}, dark ${found.$3})\n',
+          );
+        }
+      }
+      image.dispose();
+    }
+    return result;
+  }
+}
+
+/// The contrast of the commonest light and dark colours in [rect], split
+/// as Flutter's check splits them: either side of the mean HSL lightness.
+(double, Color, Color)? _contrastIn(ByteData data, Rect rect, int width) {
+  final counts = <Color, int>{};
+  for (var y = rect.top.floor(); y < rect.bottom.ceil(); y++) {
+    for (var x = rect.left.floor(); x < rect.right.ceil(); x++) {
+      final i = (y * width + x) * 4;
+      if (i + 3 >= data.lengthInBytes) continue;
+      final c = Color.fromARGB(
+        data.getUint8(i + 3),
+        data.getUint8(i),
+        data.getUint8(i + 1),
+        data.getUint8(i + 2),
+      );
+      counts[c] = (counts[c] ?? 0) + 1;
+    }
+  }
+  if (counts.isEmpty) return null;
+  var total = 0.0;
+  var n = 0;
+  counts.forEach((c, k) {
+    total += HSLColor.fromColor(c).lightness * k;
+    n += k;
+  });
+  final mean = total / n;
+  MapEntry<Color, int>? light;
+  MapEntry<Color, int>? dark;
+  for (final e in counts.entries) {
+    if (HSLColor.fromColor(e.key).lightness <= mean) {
+      if (e.value > (dark?.value ?? 0)) dark = e;
+    } else if (e.value > (light?.value ?? 0)) {
+      light = e;
+    }
+  }
+  final l = (light ?? dark)!.key;
+  final d = (dark ?? light)!.key;
+  return ((l.computeLuminance() + .05) / (d.computeLuminance() + .05), l, d);
+}
+
+/// The part of [area] (global) that [object]'s ancestors don't clip away,
+/// so text half scrolled out of view is measured only where it shows.
+Rect _visibleArea(RenderObject object, Rect area) {
+  var visible = area;
+  for (
+    var child = object, parent = object.parent;
+    parent != null;
+    child = parent, parent = parent.parent
+  ) {
+    final clip = parent.describeApproximatePaintClip(child);
+    if (clip != null) {
+      visible = visible.intersect(
+        MatrixUtils.transformRect(parent.getTransformTo(null), clip),
+      );
+    }
+  }
+  return visible;
 }

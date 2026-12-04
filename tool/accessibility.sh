@@ -42,8 +42,10 @@ for r in failed:
         print(f"    {line}")
 
 # Their small print once measured under 4.5:1 and now takes the darker
-# muted colour (PesaColors.mutedSmall): they must keep passing.
-must_pass = {"close-day", "support"}
+# muted colour (PesaColors.mutedSmall): they must keep passing. The
+# contract form and its Time grid were only misread by the old check
+# (text sampled at logical size, clipped text measured): they pass now.
+must_pass = {"close-day", "support", "contract", "contract-time"}
 regressed = sorted({f"{r['screen']} ({r['theme']})" for r in failed
                     if r["screen"] in must_pass})
 missing = must_pass - {r["screen"] for r in rows}

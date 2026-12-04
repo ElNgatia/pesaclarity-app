@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -363,104 +365,133 @@ class _Grid extends StatelessWidget {
     final muted = theme.textTheme.bodySmall!.copyWith(
       color: colors.mutedSmall(theme.colorScheme.onSurface),
     );
+    // Every row the same height on both sides of the split, and columns
+    // that widen with the text, so nothing is clipped up to 2x text.
+    final scaler = MediaQuery.textScalerOf(context);
+    final rowHeight = math.max(48.0, scaler.scale(20) + 16);
+    final minWidth = math.max(56.0, scaler.scale(48));
     Widget cell(Widget child, {Color? color}) => Container(
-      constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
+      height: rowHeight,
+      constraints: BoxConstraints(minWidth: minWidth),
       color: color,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: child,
     );
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Table(
-          defaultColumnWidth: const IntrinsicColumnWidth(),
-          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-          border: TableBorder(
-            horizontalInside: BorderSide(color: colors.border),
-          ),
+    Text one(String text, {TextStyle? style}) =>
+        Text(text, style: style, maxLines: 1, softWrap: false);
+    final days = [for (var d = m.firstDay; m.contains(d); d = d.addDays(1)) d];
+    Color? shadeOf(CalendarDate d) => d.weekday > DateTime.friday
+        ? colors.border.withValues(alpha: .4)
+        : null;
+    Table table(List<TableRow> rows) => Table(
+      defaultColumnWidth: const IntrinsicColumnWidth(),
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      border: TableBorder(horizontalInside: BorderSide(color: colors.border)),
+      children: rows,
+    );
+    // The day stays put on the left; the projects and the total scroll
+    // across together, header and rows as one.
+    final dayColumn = table([
+      TableRow(children: [cell(one('Day', style: muted))]),
+      for (final d in days)
+        TableRow(
           children: [
-            TableRow(
-              children: [
-                cell(Text('Day', style: muted)),
-                for (final p in projects) cell(Text(p.name, style: muted)),
-                cell(Text('Hrs', style: muted)),
-              ],
+            cell(
+              one('${weekdayName(d).substring(0, 3)} ${d.day}'),
+              color: shadeOf(d),
             ),
-            for (var d = m.firstDay; m.contains(d); d = d.addDays(1))
-              () {
-                final weekend = d.weekday > DateTime.friday;
-                final shade = weekend
-                    ? colors.border.withValues(alpha: .4)
-                    : null;
-                final total = month.minutesOn(d);
-                return TableRow(
-                  children: [
-                    cell(
-                      Text('${weekdayName(d).substring(0, 3)} ${d.day}'),
-                      color: shade,
-                    ),
-                    for (final p in projects)
-                      () {
-                        final entries = month.cell(d, p.id!);
-                        final minutes = entries.fold(
-                          0,
-                          (sum, e) => sum + e.minutes,
-                        );
-                        final locked = entries.any((e) => e.invoiceId != null);
-                        final label =
-                            '${p.name}, ${weekdayName(d)} ${shortDate(d)}: '
-                            '${minutes == 0 ? 'no hours' : '${hoursText(minutes)} hours'}'
-                            '${locked ? ', invoiced' : ''}';
-                        return Semantics(
-                          button: true,
-                          label: label,
-                          excludeSemantics: true,
-                          child: InkWell(
-                            key: Key('time-cell-${d.day}-${p.id}'),
-                            onTap: () => locked
-                                ? showNote(
-                                    context,
-                                    'These hours are on an invoice, so they '
-                                    "can't change.",
-                                  )
-                                : showContractHoursSheet(
-                                    context,
-                                    month: month,
-                                    day: d,
-                                    project: p,
-                                  ),
-                            child: cell(
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(minutes == 0 ? '' : hoursText(minutes)),
-                                  if (locked)
-                                    Icon(
-                                      Icons.lock_outline,
-                                      size: 14,
-                                      color: colors.textMuted,
-                                    ),
-                                ],
-                              ),
-                              color: shade,
-                            ),
-                          ),
-                        );
-                      }(),
-                    cell(
-                      Text(
-                        total == 0 ? '' : hoursText(total),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      color: shade,
-                    ),
-                  ],
-                );
-              }(),
           ],
         ),
+    ]);
+    final rest = table([
+      TableRow(
+        children: [
+          for (final p in projects) cell(one(p.name, style: muted)),
+          cell(one('Hrs', style: muted)),
+        ],
+      ),
+      for (final d in days)
+        () {
+          final shade = shadeOf(d);
+          final total = month.minutesOn(d);
+          return TableRow(
+            children: [
+              for (final p in projects)
+                () {
+                  final entries = month.cell(d, p.id!);
+                  final minutes = entries.fold(0, (sum, e) => sum + e.minutes);
+                  final locked = entries.any((e) => e.invoiceId != null);
+                  final label =
+                      '${p.name}, ${weekdayName(d)} ${shortDate(d)}: '
+                      '${minutes == 0 ? 'no hours' : '${hoursText(minutes)} hours'}'
+                      '${locked ? ', invoiced' : ''}';
+                  return Semantics(
+                    button: true,
+                    label: label,
+                    excludeSemantics: true,
+                    child: InkWell(
+                      key: Key('time-cell-${d.day}-${p.id}'),
+                      onTap: () => locked
+                          ? showNote(
+                              context,
+                              'These hours are on an invoice, so they '
+                              "can't change.",
+                            )
+                          : showContractHoursSheet(
+                              context,
+                              month: month,
+                              day: d,
+                              project: p,
+                            ),
+                      child: cell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            one(minutes == 0 ? '' : hoursText(minutes)),
+                            if (locked)
+                              Icon(
+                                Icons.lock_outline,
+                                size: 14,
+                                color: colors.textMuted,
+                              ),
+                          ],
+                        ),
+                        color: shade,
+                      ),
+                    ),
+                  );
+                }(),
+              cell(
+                one(
+                  total == 0 ? '' : hoursText(total),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                color: shade,
+              ),
+            ],
+          );
+        }(),
+    ]);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(right: BorderSide(color: colors.border)),
+            ),
+            child: dayColumn,
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              key: const Key('time-grid-scroll'),
+              scrollDirection: Axis.horizontal,
+              child: rest,
+            ),
+          ),
+        ],
       ),
     );
   }

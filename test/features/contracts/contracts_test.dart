@@ -534,4 +534,39 @@ void main() {
       reason: 'days worked count every currency',
     );
   });
+
+  testAppWidgets('the month grid keeps the day put and scrolls the rest to '
+      'Hrs at 2x text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final c = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    final k = await contract(c);
+    await log(c, k.projects[2], CalendarDate(2026, 11, 2), 5);
+    c.dispose();
+    await pump(tester, const TimeScreen());
+
+    final card = tester.getRect(
+      find.ancestor(of: find.text('Hrs'), matching: find.byType(Card)),
+    );
+    final day = find.text('Mon 2');
+    final dayAt = tester.getRect(day);
+    // Before scrolling, Hrs is past the card's right edge.
+    expect(tester.getRect(find.text('Hrs')).right, greaterThan(card.right));
+
+    await tester.drag(
+      find.byKey(const Key('time-grid-scroll')),
+      const Offset(-2000, 0),
+    );
+    await settleFrames(tester);
+    final hrs = tester.getRect(find.text('Hrs'));
+    expect(hrs.left, greaterThanOrEqualTo(card.left));
+    expect(hrs.right, lessThanOrEqualTo(card.right));
+    expect(find.text('Hrs').hitTestable(), findsOneWidget);
+    expect(find.text('5').hitTestable(), findsNWidgets(2));
+    // The day column stays where it was.
+    expect(tester.getRect(day), dayAt);
+    expect(day.hitTestable(), findsOneWidget);
+  });
 }
