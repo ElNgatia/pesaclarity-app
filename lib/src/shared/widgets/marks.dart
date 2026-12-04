@@ -28,7 +28,7 @@ class Tag extends StatelessWidget {
     final (fill, ink) = switch (tone) {
       Tone.info => (colors.border, colors.textMuted),
       Tone.success => (colors.successSoft, colors.successText),
-      Tone.warning => (colors.warningSoft, colors.warning),
+      Tone.warning => (colors.warningSoft, colors.warningOnSoft),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

@@ -132,6 +132,13 @@ class PesaColors extends ThemeExtension<PesaColors> {
   /// A light fill behind something to check, such as an item running low.
   Color get warningSoft => warning.withValues(alpha: 0.12);
 
+  /// Warning text on [warningSoft], such as a "Running low" tag: in light
+  /// [warning] taken 15% towards black, since amber on its own tint is
+  /// under 4.5:1; dark's amber already reads.
+  Color get warningOnSoft => shadow.a == 0
+      ? warning
+      : Color.lerp(warning, const Color(0xFF000000), 0.15)!;
+
   /// The second series beside a red [link] one: a deeper brand red (mixed
   /// with black, never white) in light, and in dark a neutral grey, since
   /// brand red is under 3:1 on a dark card.

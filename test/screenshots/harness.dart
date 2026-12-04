@@ -11,8 +11,8 @@
 // failing on anything that overflows, an amount cut short, a field's label
 // cut short, a row name in Activity or Money cut before its second line, a
 // word drawn across two lines in any text, a tap target that is too small
-// or a button with no label. Text contrast is only reported, apart from the
-// screens in tool/accessibility.sh's list.
+// or a button with no label. Text contrast is reported here and failed by
+// tool/accessibility.sh on any screen.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -34,6 +34,7 @@ import 'package:pesaclarity/src/theme/app_theme.dart';
 import '../helpers/app_fonts.dart';
 import '../helpers/test_app.dart';
 import '../helpers/whole_words.dart';
+import 'text_contrast_skips.dart';
 
 /// Set by tool/screenshots.sh; without it every screenshot test is skipped.
 const generateScreenshots = bool.fromEnvironment('SCREENSHOTS');
@@ -560,9 +561,18 @@ class _GlobalTextContrast extends MinimumTextContrastGuideline {
             !room.contains(drawn.bottomRight - const Offset(.01, .01))) {
           continue;
         }
+        if (contrastSkip(tester, box, text, drawn) != null) continue;
+        // A little room each side for the background beside the glyphs, but
+        // none above or below: the line height leaves that, and reaching
+        // further takes in a field's edge, commoner than the thin glyphs.
         final global = MatrixUtils.transformRect(
           toGlobal,
-          box.paintBounds.inflate(4),
+          Rect.fromLTRB(
+            box.paintBounds.left - 4,
+            box.paintBounds.top,
+            box.paintBounds.right + 4,
+            box.paintBounds.bottom,
+          ),
         ).intersect(visible);
         // Global logical bounds, in the picture's physical pixels.
         final rect = Rect.fromLTRB(

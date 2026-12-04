@@ -112,7 +112,7 @@ class _MonthGrid extends ConsumerWidget {
           ? colors.link
           : inMonth
           ? theme.colorScheme.onSurface
-          : colors.textMuted.withValues(alpha: 0.6);
+          : colors.textMuted;
       final label = [
         longDate(date),
         if (isToday) 'today',

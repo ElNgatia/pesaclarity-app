@@ -1053,7 +1053,7 @@ class _Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isTransfer = icon == Icons.north_east;
     final foreground = warning
-        ? colors.warning
+        ? colors.warningOnSoft
         : isTransfer
         ? colors.successText
         : Theme.of(context).colorScheme.onSurface;

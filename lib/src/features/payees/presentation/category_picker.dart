@@ -13,6 +13,7 @@ import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/selector_field.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../theme/pesa_colors.dart';
 import '../application/payee_actions.dart';
 import '../application/payee_providers.dart';
 
@@ -283,7 +284,7 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
         : null;
 
     final linked = widget.selectedLink;
-    final accent = theme.colorScheme.primary;
+    final accent = PesaColors.of(context).link;
     // The chosen one reads in the accent colour with a tick, no fill.
     Widget choice(
       CategoryInfo c, {
