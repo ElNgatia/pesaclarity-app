@@ -2,6 +2,18 @@
 
 All notable changes to the app. Versions follow [semantic versioning](https://semver.org): until 1.0, a `feat` bumps the minor version and a `fix` the patch. Entries from 0.2.0 on are written by release-please from commit titles (pull request titles until pull requests into `dev` were rebase-merged).
 
+## [0.5.19](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.18...v0.5.19) (2026-12-05)
+
+
+### Features
+
+* **home:** your week, for you, on repeat, goal bar, swipe to sort and search suggestions ([#574](https://github.com/pesaclarity/pesaclarity-app/issues/574)) ([e6a7163](https://github.com/pesaclarity/pesaclarity-app/commit/e6a71638aae2bf851df5abab1b5d71df60913152))
+
+
+### Fixes
+
+* **balances:** M-Pesa shows the balance its messages state; fixing records never moves it ([#572](https://github.com/pesaclarity/pesaclarity-app/issues/572)) ([071bfeb](https://github.com/pesaclarity/pesaclarity-app/commit/071bfeb61600d5151abe179f391b32739401fc3a))
+
 ## [0.5.18](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.17...v0.5.18) (2026-12-05)
 
 
