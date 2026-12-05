@@ -27,6 +27,7 @@ class StoredInvoice {
     this.saleId,
     this.payTo,
     this.withholdingRate,
+    this.billsFor,
   });
 
   final int id;
@@ -50,6 +51,9 @@ class StoredInvoice {
   /// The withholding rate it was made with, such as a contract's; null
   /// for the tax pack's.
   final BasisPoints? withholdingRate;
+
+  /// What it bills apart from hours; see [InvoiceDraft.billsFor].
+  final String? billsFor;
 }
 
 abstract interface class InvoicesRepository {
@@ -108,6 +112,7 @@ class DriftInvoicesRepository implements InvoicesRepository {
         saleId: r.saleId,
         payTo: r.payTo,
         withholdingRate: r.withholdingRate,
+        billsFor: r.billsFor,
         lines: [
           for (final l in lines)
             InvoiceLine(
@@ -150,6 +155,7 @@ class DriftInvoicesRepository implements InvoicesRepository {
             notes: Value(d.notes),
             payTo: Value(d.payTo),
             withholdingRate: Value(d.withholdingRate),
+            billsFor: Value(d.billsFor),
             createdAt: at,
           ),
         );

@@ -37,6 +37,9 @@ abstract final class AppRoutes {
   /// A business: opening balances.
   static const startRecords = '/home/spaces/start';
 
+  /// A services business: how it charges its clients.
+  static const howYouCharge = '/home/spaces/charge';
+
   /// A business: which accounts are business, personal or both.
   static const businessOrPersonal = '/home/spaces/routing';
 
@@ -177,6 +180,23 @@ abstract final class AppRoutes {
   static String contract(String client) => Uri(
     path: '/people/contract',
     queryParameters: {'client': client},
+  ).toString();
+
+  /// A job priced as a whole with milestones: [id]'s to edit, or a new
+  /// one for [client].
+  static String jobForm({String client = '', int? id}) => Uri(
+    path: '/people/job',
+    queryParameters: {'client': client, 'id': ?id?.toString()},
+  ).toString();
+
+  /// A job's milestones, paid and to invoice.
+  static String job(int id) =>
+      Uri(path: '/stock/job', queryParameters: {'id': '$id'}).toString();
+
+  /// A retainer's [month], a `YearMonth` key.
+  static String retainer(int contractId, int month) => Uri(
+    path: '/stock/retainer',
+    queryParameters: {'contract': '$contractId', 'month': '$month'},
   ).toString();
 
   /// What the business owes one supplier, and has paid.

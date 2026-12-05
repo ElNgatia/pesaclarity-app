@@ -13,6 +13,7 @@ import '../../../domain/documents/invoice.dart';
 import '../../../domain/hours/contract.dart';
 import '../../../domain/hours/hours.dart';
 import '../../../domain/time/calendar.dart';
+import '../../../domain/time/date_formats.dart';
 import '../../documents/application/document_providers.dart';
 import '../../invoices/application/invoice_providers.dart';
 import '../../spaces/application/spaces_providers.dart';
@@ -36,17 +37,34 @@ final monthHoursProvider = FutureProvider.family<List<HourEntry>, YearMonth>((
 
 /// A contract's month: its hours by day and project, and what they bill.
 class ContractMonth {
-  ContractMonth(this.contract, this.month, Iterable<HourEntry> entries)
-    : entries = [
-        for (final e in entries)
-          if (month.contains(e.day) &&
-              contract.projects.any((p) => p.id != null && p.id == e.projectId))
-            e,
-      ];
+  ContractMonth(
+    this.contract,
+    this.month,
+    Iterable<HourEntry> entries, {
+    this.previous = const [],
+    this.retainerInvoiced = false,
+  }) : entries = [
+         for (final e in entries)
+           if (month.contains(e.day) &&
+               contract.projects.any(
+                 (p) => p.id != null && p.id == e.projectId,
+               ))
+             e,
+       ];
 
   final Contract contract;
   final YearMonth month;
   final List<HourEntry> entries;
+
+  /// The month before's hours, for a retainer's unused hours.
+  final List<HourEntry> previous;
+
+  /// Whether a retainer's invoice for the month is made.
+  final bool retainerInvoiced;
+
+  /// A retainer's month: its fee, hours and extra hours.
+  RetainerBill get retainer =>
+      billRetainer(contract, entries, previous: previous);
 
   /// The entries on [day] for [project].
   List<HourEntry> cell(CalendarDate day, int project) => [
@@ -78,10 +96,12 @@ class ContractMonth {
 
   /// The currencies with hours to invoice, the contract's first: an
   /// invoice is in one currency, so each gets its own.
-  List<String> get currenciesToBill => [
-    for (final c in contractCurrencies(contract))
-      if (toBillIn(c).lines.isNotEmpty) c,
-  ];
+  List<String> get currenciesToBill => contract.isRetainer
+      ? [if (!retainerInvoiced) contract.currency]
+      : [
+          for (final c in contractCurrencies(contract))
+            if (toBillIn(c).lines.isNotEmpty) c,
+        ];
 
   /// The days billed this month so far, invoiced or not, in every
   /// currency.
@@ -116,10 +136,23 @@ final contractMonthProvider =
       final contracts = await ref.watch(contractsProvider.future);
       final c = contracts.where((c) => c.id == key.contract).firstOrNull;
       if (c == null) return null;
+      if (!c.isRetainer) {
+        return ContractMonth(
+          c,
+          key.month,
+          await ref.watch(monthHoursProvider(key.month).future),
+        );
+      }
+      final made = retainerBillsFor(c.id!, key.month.key);
       return ContractMonth(
         c,
         key.month,
         await ref.watch(monthHoursProvider(key.month).future),
+        previous: await ref.watch(
+          monthHoursProvider(key.month.previous).future,
+        ),
+        retainerInvoiced: (await ref.watch(invoicesProvider.future))
+            .any((v) => v.invoice.billsFor == made),
       );
     });
 
@@ -290,27 +323,20 @@ class ContractActions {
     String? currency,
   }) {
     final c = month.contract;
+    if (c.isRetainer) {
+      return _retainerDraft(month, payTo: payTo, bank: bank);
+    }
     final bill = month.toBillIn(currency);
     String plain(int minor) =>
         formatMoney(Money(minor, currency: bill.currency), withCurrency: false);
-    final today = CalendarDate.local(_ref.read(clockProvider)());
-    return InvoiceDraft(
+    return feesInvoice(
       client: c.client,
-      issuedOn: today,
-      dueOn: today.addDays(c.dueDays),
-      billBy: BillBy.hours,
+      issuedOn: CalendarDate.local(_ref.read(clockProvider)()),
+      dueDays: c.dueDays,
+      currency: bill.currency,
       hoursDetail: HoursDetail.project,
-      withholding: c.withholdingRate == null
-          ? Withholding.none
-          : Withholding.deducts,
-      totals: InvoiceTotals(
-        feesMinor: bill.totalMinor,
-        feesShownMinor: bill.totalMinor,
-        costsMinor: 0,
-        discountMinor: 0,
-        vatMinor: 0,
-        withheldMinor: bill.withheldMinor,
-      ),
+      withholdingRate: c.withholdingRate,
+      withheldMinor: bill.withheldMinor,
       lines: [
         for (final l in bill.lines)
           InvoiceLine(
@@ -325,9 +351,52 @@ class ContractActions {
           ),
       ],
       hourIds: bill.entryIds,
-      currency: bill.currency,
       payTo: payTo == null ? null : payToText(payTo, bank: bank),
+    );
+  }
+
+  InvoiceDraft _retainerDraft(
+    ContractMonth month, {
+    AccountInfo? payTo,
+    BankDetails? bank,
+  }) {
+    final c = month.contract;
+    final bill = month.retainer;
+    String plain(int minor) =>
+        formatMoney(Money(minor, currency: c.currency), withCurrency: false);
+    return feesInvoice(
+      client: c.client,
+      issuedOn: CalendarDate.local(_ref.read(clockProvider)()),
+      dueDays: c.dueDays,
+      currency: c.currency,
       withholdingRate: c.withholdingRate,
+      withheldMinor: bill.withheldMinor,
+      lines: month.retainerInvoiced
+          ? const []
+          : [
+              InvoiceLine(
+                kind: InvoiceLineKind.fees,
+                name: 'Monthly fee',
+                detail:
+                    '${monthName(month.month)} · '
+                    '${hoursText(bill.allowanceMinutes)} h included',
+                amountMinor: bill.feeMinor,
+              ),
+              if (bill.overMinutes > 0)
+                InvoiceLine(
+                  kind: InvoiceLineKind.fees,
+                  name: 'Extra hours',
+                  detail:
+                      '${hoursText(bill.overMinutes)} h × '
+                      '${plain(c.rateMinor)}',
+                  amountMinor: bill.overageMinor,
+                  quantityMilli: bill.overMinutes * 1000 ~/ 60,
+                  unitMinor: c.rateMinor,
+                ),
+            ],
+      hourIds: bill.entryIds,
+      payTo: payTo == null ? null : payToText(payTo, bank: bank),
+      billsFor: retainerBillsFor(c.id!, month.month.key),
     );
   }
 

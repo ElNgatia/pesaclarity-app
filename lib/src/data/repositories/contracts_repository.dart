@@ -67,6 +67,10 @@ class DriftContractsRepository implements ContractsRepository {
           dueDays: r.dueDays,
           payIntoAccountId: r.payIntoAccountId,
           projects: projects[r.id] ?? const [],
+          feeMinor: r.feeMinor,
+          includedMinutes: r.includedMinutes,
+          rollover: _enum(Rollover.values, r.rollover, Rollover.none),
+          invoiceDay: r.invoiceDay,
         ),
     ];
   }
@@ -87,6 +91,10 @@ class DriftContractsRepository implements ContractsRepository {
           invoiceEvery: Value(c.invoiceEvery.name),
           dueDays: Value(c.dueDays),
           payIntoAccountId: Value(c.payIntoAccountId),
+          feeMinor: Value(c.feeMinor),
+          includedMinutes: Value(c.includedMinutes),
+          rollover: Value(c.rollover.name),
+          invoiceDay: Value(c.invoiceDay),
         );
         final id = c.id == null
             ? await _db

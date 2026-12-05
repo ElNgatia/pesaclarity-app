@@ -12,6 +12,7 @@ import '../../../domain/hours/hours.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_formats.dart';
 import '../../../routing/app_routes.dart';
+import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/form_fields.dart';
@@ -19,6 +20,8 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/contract_providers.dart';
+import '../application/engagement_providers.dart';
+import 'retainer_screen.dart';
 
 /// Time: a contract's month as a grid of days and projects, with how many
 /// days are worked against the contract, a quick "Log today" and "Fill the
@@ -47,6 +50,12 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
             tooltip: 'Hours logged',
             icon: const Icon(Icons.list_alt),
             onPressed: () => context.push(AppRoutes.hours),
+          ),
+          IconButton(
+            key: const Key('time-charge'),
+            tooltip: 'How you charge',
+            icon: const Icon(Icons.tune),
+            onPressed: () => context.push(AppRoutes.howYouCharge),
           ),
           IconButton(
             key: const Key('time-services'),
@@ -78,6 +87,7 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
                   onPressed: () => context.push(AppRoutes.contract('')),
                   child: const Text('Add a contract'),
                 ),
+                const _Jobs(),
               ],
             )
           : _body(
@@ -138,7 +148,14 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
         if (month == null)
           const LoadingView(inList: true)
         else ...[
-          _Progress(month),
+          if (contract.isRetainer)
+            RetainerSummary(
+              month,
+              onTap: () =>
+                  context.push(AppRoutes.retainer(contract.id!, _month.key)),
+            )
+          else
+            _Progress(month),
           const SizedBox(height: 12),
           if (month.contract.projects.every((p) => p.id == null))
             EmptyNote(
@@ -176,6 +193,7 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
             child: const Text('Edit the contract'),
           ),
         ],
+        const _Jobs(),
       ],
     );
   }
@@ -254,6 +272,42 @@ class _TimeScreenState extends ConsumerState<TimeScreen> {
     month: month,
     day: CalendarDate.local(ref.read(clockProvider)()),
   );
+}
+
+/// Jobs priced as a whole: what each has had paid, and a way to add one.
+class _Jobs extends ConsumerWidget {
+  const _Jobs();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final views = ref.watch(jobViewsProvider).value ?? const [];
+    final colors = PesaColors.of(context);
+    String money(int minor, String cur) =>
+        formatMoney(Money(minor, currency: cur));
+    return GroupedSection(
+      header: 'Jobs by milestone',
+      children: [
+        for (final v in views)
+          ListTile(
+            key: Key('time-job-${v.job.id}'),
+            title: Text(v.job.name),
+            subtitle: Text(
+              '${clientShort(v.job.client)} · '
+              '${money(v.paidMinor, v.job.currency)} paid of '
+              '${money(v.job.totalMinor, v.job.currency)}',
+            ),
+            trailing: Icon(Icons.chevron_right, color: colors.textMuted),
+            onTap: () => context.push(AppRoutes.job(v.job.id!)),
+          ),
+        TextButton.icon(
+          key: const Key('time-add-job'),
+          onPressed: () => context.push(AppRoutes.jobForm()),
+          icon: const Icon(Icons.add),
+          label: const Text('Add a job by milestones'),
+        ),
+      ],
+    );
+  }
 }
 
 /// Days worked against the contract's days, with its minimum marked.

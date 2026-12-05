@@ -35,6 +35,10 @@ class BusinessSetupController extends AsyncNotifier<BusinessSetup> {
   Future<void> chooseSells(BusinessSells sells) async =>
       _save((await _current()).copyWith(sells: sells));
 
+  /// Keeps how the business charges, from "How do you charge?".
+  Future<void> chooseCharges(Set<ChargeBy> charges) async =>
+      _save((await _current()).copyWith(charges: charges));
+
   /// Starts the books today: the drawer holds [cashMinor], and each account
   /// in [accounts] (by id) holds its amount. Earlier records stay, and the
   /// balances count from today.

@@ -5,7 +5,8 @@ import 'hours.dart';
 /// How a contract prices its time.
 enum ContractPricing {
   byDay('The day'),
-  byHour('The hour');
+  byHour('The hour'),
+  retainer('A monthly retainer');
 
   const ContractPricing(this.label);
 
@@ -20,6 +21,16 @@ enum PartDay {
   fullDay('Any hours bill as a full day');
 
   const PartDay(this.label);
+
+  final String label;
+}
+
+/// What a retainer does with the hours a month does not use.
+enum Rollover {
+  none("Unused hours don't roll over"),
+  nextMonth('Unused hours roll over to next month');
+
+  const Rollover(this.label);
 
   final String label;
 }
@@ -70,6 +81,10 @@ class Contract {
     this.dueDays = 15,
     this.payIntoAccountId,
     this.projects = const [],
+    this.feeMinor = 0,
+    this.includedMinutes = 0,
+    this.rollover = Rollover.none,
+    this.invoiceDay = 1,
   });
 
   /// Null until kept.
@@ -99,10 +114,23 @@ class Contract {
   final int? payIntoAccountId;
   final List<ContractProject> projects;
 
+  /// A retainer's fee a month, in [currency]'s minor units; its extra
+  /// hours bill at [rateMinor] an hour.
+  final int feeMinor;
+
+  /// The hours a retainer's fee covers a month, as minutes.
+  final int includedMinutes;
+  final Rollover rollover;
+
+  /// The day of the month a retainer's invoice is made, 1 to 28.
+  final int invoiceDay;
+
+  bool get isRetainer => pricing == ContractPricing.retainer;
+
   int get dayMinutes => hoursPerDay * 60;
 
   /// The rate an hour, rounded, for the hours screens.
-  int get hourlyMinor => pricing == ContractPricing.byHour
+  int get hourlyMinor => pricing != ContractPricing.byDay
       ? rateMinor
       : roundHalfUp(rateMinor, hoursPerDay);
 
@@ -339,4 +367,108 @@ String maskedNumber(String number) {
     return n.length <= 4 ? n : '***${n.substring(n.length - 4)}';
   }
   return '${n.substring(0, 5)}***${n.substring(n.length - 4)}';
+}
+
+/// A retainer's month: the hours used against those the fee covers, and
+/// what the month's invoice bills.
+class RetainerBill {
+  const RetainerBill({
+    required this.contract,
+    required this.usedMinutes,
+    required this.carriedMinutes,
+    required this.withheldMinor,
+    required this.entryIds,
+  });
+
+  final Contract contract;
+
+  /// The billable hours logged in the month, invoiced or not.
+  final int usedMinutes;
+
+  /// Unused hours brought from the month before.
+  final int carriedMinutes;
+  final int withheldMinor;
+
+  /// The month's hours not on an invoice yet; they lock with it.
+  final List<int> entryIds;
+
+  int get feeMinor => contract.feeMinor;
+
+  /// The hours the month covers: those included, and any carried.
+  int get allowanceMinutes => contract.includedMinutes + carriedMinutes;
+
+  /// The hours over [allowanceMinutes], billed at the contract's rate.
+  int get overMinutes =>
+      usedMinutes > allowanceMinutes ? usedMinutes - allowanceMinutes : 0;
+  int get overageMinor => roundHalfUp(overMinutes * contract.rateMinor, 60);
+  int get totalMinor => feeMinor + overageMinor;
+  int get netMinor => totalMinor - withheldMinor;
+
+  /// The hours left in the month, for the next to carry.
+  int get unusedMinutes =>
+      usedMinutes < allowanceMinutes ? allowanceMinutes - usedMinutes : 0;
+}
+
+/// The billable minutes of [entries] on [contract]'s projects.
+int _retainerMinutes(Contract contract, Iterable<HourEntry> entries) {
+  final ids = {for (final p in contract.projects) ?p.id};
+  return entries
+      .where((e) => e.billable && ids.contains(e.projectId))
+      .fold(0, (sum, e) => sum + e.minutes);
+}
+
+/// The bill for a retainer's month of [entries]: the monthly fee, and the
+/// hours over those included at the contract's rate an hour, in its one
+/// currency, with its withholding. With [Rollover.nextMonth], the hours
+/// [previous] (the month before) left unused add to this month's, for one
+/// month only. Amounts are minor units, halves rounded up.
+RetainerBill billRetainer(
+  Contract contract,
+  Iterable<HourEntry> entries, {
+  Iterable<HourEntry> previous = const [],
+}) {
+  final used = _retainerMinutes(contract, entries);
+  final before = _retainerMinutes(contract, previous);
+  final carried =
+      contract.rollover == Rollover.nextMonth &&
+          before < contract.includedMinutes
+      ? contract.includedMinutes - before
+      : 0;
+  final ids = {for (final p in contract.projects) ?p.id};
+  final open = [
+    for (final e in entries)
+      if (e.billable && e.invoiceId == null && ids.contains(e.projectId)) e.id,
+  ];
+  final bill = RetainerBill(
+    contract: contract,
+    usedMinutes: used,
+    carriedMinutes: carried,
+    withheldMinor: 0,
+    entryIds: open,
+  );
+  final rate = contract.withholdingRate;
+  return rate == null
+      ? bill
+      : RetainerBill(
+          contract: contract,
+          usedMinutes: used,
+          carriedMinutes: carried,
+          withheldMinor: roundHalfUp(bill.totalMinor * rate, 10000),
+          entryIds: open,
+        );
+}
+
+/// The day of [month] a retainer invoicing on [day] makes its invoice:
+/// [day], or the month's last when it is shorter.
+CalendarDate invoiceDayIn(YearMonth month, int day) {
+  final last = month.next.firstDay.addDays(-1).day;
+  return CalendarDate(month.year, month.month, day > last ? last : day);
+}
+
+/// The next day on or after [today] that a retainer invoicing on [day]
+/// makes its invoice.
+CalendarDate nextInvoiceDay(CalendarDate today, int day) {
+  final month = YearMonth(today.year, today.month);
+  final here = invoiceDayIn(month, day);
+  return here.isBefore(today) ? invoiceDayIn(month.next, day) : here;
 }

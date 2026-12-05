@@ -1332,7 +1332,65 @@ class Contracts extends Table {
   TextColumn get invoiceEvery => text()();
   IntColumn get dueDays => integer().withDefault(const Constant(15))();
   IntColumn get payIntoAccountId => integer().nullable()();
+
+  /// A retainer's fee a month; 0 for other contracts.
+  IntColumn get feeMinor => integer().withDefault(const Constant(0))();
+
+  /// The minutes a retainer's fee covers a month.
+  IntColumn get includedMinutes => integer().withDefault(const Constant(0))();
+
+  /// `Rollover`'s name.
+  TextColumn get rollover => text().withDefault(const Constant('none'))();
+
+  /// The day of the month a retainer's invoice is made.
+  IntColumn get invoiceDay => integer().withDefault(const Constant(1))();
   DateTimeColumn get createdAt => dateTime()();
+}
+
+/// A job priced as a whole (`Engagement`): a quote, changes and the
+/// milestones it is invoiced by.
+@DataClassName('EngagementRecord')
+class Engagements extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get client => text()();
+  TextColumn get name => text()();
+  TextColumn get currency => text().withLength(min: 3, max: 3)();
+  IntColumn get quoteMinor => integer()();
+
+  /// In basis points; null when nothing is held back.
+  IntColumn get retention => integer().nullable()();
+  IntColumn get retentionDays => integer().withDefault(const Constant(60))();
+  IntColumn get dueDays => integer().withDefault(const Constant(15))();
+  IntColumn get withholdingRate => integer().nullable()();
+
+  /// The invoice for what was held back; null until made.
+  IntColumn get retentionInvoiceId => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// One milestone of an [Engagements] job, in order.
+@DataClassName('MilestoneRecord')
+class Milestones extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get engagementId =>
+      integer().references(Engagements, #id, onDelete: KeyAction.cascade)();
+  TextColumn get name => text()();
+
+  /// Its share in basis points, or its own amount: one is set.
+  IntColumn get percent => integer().nullable()();
+  IntColumn get amountMinor => integer().nullable()();
+  DateTimeColumn get doneOn => dateTime().nullable()();
+  IntColumn get invoiceId => integer().nullable()();
+}
+
+/// A change to an [Engagements] job that adds to its price.
+@DataClassName('JobChangeRecord')
+class JobChanges extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get engagementId =>
+      integer().references(Engagements, #id, onDelete: KeyAction.cascade)();
+  TextColumn get name => text()();
+  IntColumn get amountMinor => integer()();
 }
 
 /// One piece of work under a contract, with its own rate when it has one.
@@ -1377,6 +1435,10 @@ class Invoices extends Table {
   /// The withholding rate in basis points it was made with, such as a
   /// contract's; null for the tax pack's.
   IntColumn get withholdingRate => integer().nullable()();
+
+  /// What it bills apart from hours, such as `retainer:3:202612` for a
+  /// retainer's month; null for the rest.
+  TextColumn get billsFor => text().nullable()();
 
   /// The credit sale that holds what the client owes.
   IntColumn get saleId => integer().nullable()();

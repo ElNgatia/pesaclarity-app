@@ -13,11 +13,15 @@ import 'package:pesaclarity/src/data/repositories/hours_repository.dart';
 import 'package:pesaclarity/src/data/repositories/invoices_repository.dart';
 import 'package:pesaclarity/src/domain/accounts/bank_details.dart';
 import 'package:pesaclarity/src/domain/hours/contract.dart';
+import 'package:pesaclarity/src/domain/hours/engagement.dart';
 import 'package:pesaclarity/src/domain/spaces/space.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/contracts/application/contract_providers.dart';
+import 'package:pesaclarity/src/features/contracts/application/engagement_providers.dart';
 import 'package:pesaclarity/src/features/contracts/presentation/contract_invoice_screen.dart';
 import 'package:pesaclarity/src/features/contracts/presentation/contract_screen.dart';
+import 'package:pesaclarity/src/features/contracts/presentation/job_screen.dart';
+import 'package:pesaclarity/src/features/contracts/presentation/retainer_screen.dart';
 import 'package:pesaclarity/src/features/contracts/presentation/time_screen.dart';
 import 'package:pesaclarity/src/features/insights/application/report_sharer.dart';
 import 'package:pesaclarity/src/features/invoices/application/invoice_sender.dart';
@@ -568,5 +572,217 @@ void main() {
     // The day column stays where it was.
     expect(tester.getRect(day), dayAt);
     expect(day.hitTestable(), findsOneWidget);
+  });
+
+  Future<Contract> retainer(ProviderContainer c) async {
+    final repo = c.read(contractsRepositoryProvider);
+    await repo.save(
+      const Contract(
+        client: 'Kamau Ltd',
+        currency: 'KES',
+        pricing: ContractPricing.retainer,
+        rateMinor: 450000,
+        feeMinor: 9000000,
+        includedMinutes: 20 * 60,
+        projects: [ContractProject(name: 'Advisory')],
+      ),
+      at: now,
+    );
+    final k = (await repo.all()).single;
+    for (final (day, h) in [(2, 10), (3, 10), (4, 6)]) {
+      await c
+          .read(hoursRepositoryProvider)
+          .log(
+            client: k.client,
+            what: 'Advisory',
+            project: 'Advisory',
+            day: CalendarDate(2026, 11, day),
+            minutes: h * 60,
+            at: now,
+            projectId: k.projects.single.id,
+          );
+    }
+    return k;
+  }
+
+  testAppWidgets('the contract form keeps a retainer: fee, hours, rate '
+      'over, rollover and invoice day', (tester) async {
+    final c = await pump(tester, const ContractScreen(client: 'Kamau Ltd'));
+    await tester.tap(find.byKey(const Key('contract-pricing')));
+    await settleFrames(tester);
+    await tester.tap(find.text('A monthly retainer').last);
+    await settleFrames(tester);
+    expect(find.byKey(const Key('contract-min-days')), findsNothing);
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('contract-fee')),
+        matching: find.byType(TextField),
+      ),
+      '90000',
+    );
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('contract-rate')),
+        matching: find.byType(TextField),
+      ),
+      '4500',
+    );
+    await tester.enterText(find.byKey(const Key('contract-included')), '20');
+    await tester.enterText(find.byKey(const Key('contract-invoice-day')), '1');
+    await tester.tap(find.byKey(const Key('contract-rollover')));
+    await settleFrames(tester);
+    await tester.tap(find.text(Rollover.nextMonth.label).last);
+    await settleFrames(tester);
+    await tester.enterText(
+      find.byKey(const Key('contract-project-0')),
+      'Advisory',
+    );
+    await tester.ensureVisible(find.byKey(const Key('contract-save')));
+    await tester.tap(find.byKey(const Key('contract-save')));
+    await settleFrames(tester);
+
+    final saved = (await c.read(contractsRepositoryProvider).all()).single;
+    expect(saved.pricing, ContractPricing.retainer);
+    expect(saved.feeMinor, 9000000);
+    expect(saved.rateMinor, 450000);
+    expect(saved.includedMinutes, 20 * 60);
+    expect(saved.rollover, Rollover.nextMonth);
+    expect(saved.invoiceDay, 1);
+    expect((saved.minDays, saved.maxDays), (null, null));
+  });
+
+  testAppWidgets("a retainer's month: hours of the cap and the extra hours", (
+    tester,
+  ) async {
+    final setup = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    final k = await retainer(setup);
+    setup.dispose();
+    await pump(
+      tester,
+      RetainerScreen(contractId: k.id!, month: YearMonth(2026, 11)),
+    );
+    expect(find.text('26 of 20 hours'), findsOneWidget);
+    expect(
+      find.text('6 hours over the cap, billed at KES 4,500 an hour'),
+      findsOneWidget,
+    );
+    expect(find.text('Extra 6 h × 4,500'), findsOneWidget);
+    expect(find.text('KES 27,000'), findsOneWidget);
+    expect(find.text('1st'), findsOneWidget);
+    expect(find.text('Preview December invoice'), findsOneWidget);
+  });
+
+  testAppWidgets("a retainer's invoice: the fee and the extra hours, and "
+      'its hours lock', (tester) async {
+    final setup = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    final k = await retainer(setup);
+    setup.dispose();
+    final c = await pump(
+      tester,
+      ContractInvoiceScreen(contractId: k.id!, month: YearMonth(2026, 11)),
+    );
+    expect(find.text('Monthly fee'), findsOneWidget);
+    expect(find.text('Extra hours'), findsOneWidget);
+    expect(find.text('KES 117,000.00'), findsWidgets);
+    await tester.tap(find.byKey(const Key('contract-send')));
+    await settleFrames(tester);
+
+    final invoice = (await c.read(invoicesRepositoryProvider).all()).single;
+    expect(invoice.billsFor, 'retainer:${k.id}:202611');
+    expect(invoice.totals.feesMinor, 11700000);
+    expect(invoice.lines.map((l) => l.amountMinor), [9000000, 2700000]);
+    expect(await c.read(hoursRepositoryProvider).unbilled(), isEmpty);
+    final month = await c.refresh(
+      contractMonthProvider((contract: k.id!, month: YearMonth(2026, 11)))
+          .future,
+    );
+    expect(month!.retainerInvoiced, isTrue);
+    expect(month.currenciesToBill, isEmpty);
+  });
+
+  testAppWidgets('a job by milestones: mark done to invoice, done to invoice '
+      'later, a change, and what is held back on its own invoice', (
+    tester,
+  ) async {
+    final setup = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => now),
+        activeSpaceProvider.overrideWithValue(_space),
+      ],
+    );
+    final id = await setup
+        .read(engagementActionsProvider)
+        .save(
+          const Engagement(
+            client: 'Wanjiru Crafts',
+            name: 'Shop website',
+            currency: 'KES',
+            quoteMinor: 40000000,
+            retention: 1000,
+            milestones: [
+              Milestone(name: 'Deposit', percent: 3000),
+              Milestone(name: 'Design done', percent: 2000),
+              Milestone(name: 'Site live', percent: 4000),
+            ],
+          ),
+        );
+    setup.dispose();
+    final c = await pump(tester, JobScreen(jobId: id));
+    expect(find.text('Deposit 30%'), findsOneWidget);
+
+    // A change grows every share.
+    await tester.tap(find.byKey(const Key('job-add-change')));
+    await settleFrames(tester);
+    await tester.enterText(find.byKey(const Key('change-name')), 'Blog');
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const Key('change-amount')),
+        matching: find.byType(TextField),
+      ),
+      '45000',
+    );
+    await tester.tap(find.byKey(const Key('change-save')));
+    await settleFrames(tester);
+    expect(find.text('Quoted KES 400,000 · 1 change +45,000'), findsOneWidget);
+    expect(find.text('133,500'), findsOneWidget);
+    expect(find.text('Deposit: invoice 133,500'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('job-mark-done')));
+    await settleFrames(tester);
+    var invoices = await c.read(invoicesRepositoryProvider).all();
+    expect(invoices.single.totals.feesMinor, 13350000);
+    expect(invoices.single.lines.single.name, 'Shop website: Deposit');
+    expect(invoices.single.lines.single.detail, '30% of 445,000');
+
+    // Done now, invoiced later: it waits on Today's To bill.
+    await tester.tap(find.byKey(const Key('job-done-later')));
+    await settleFrames(tester);
+    final toBill = await c.refresh(otherToBillProvider.future);
+    expect(toBill.single.label, 'Shop website: Design done');
+    expect(toBill.single.amount.minorUnits, 8900000);
+    expect(find.text('Design done: invoice 89,000'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('job-invoice')));
+    await settleFrames(tester);
+    expect(await c.refresh(otherToBillProvider.future), isEmpty);
+
+    // The last milestone done: what is held back gets its own invoice,
+    // due 60 days on.
+    await tester.tap(find.byKey(const Key('job-mark-done')));
+    await settleFrames(tester);
+    invoices = await c.read(invoicesRepositoryProvider).all();
+    expect(invoices.map((i) => i.totals.feesMinor), [
+      4450000,
+      17800000,
+      8900000,
+      13350000,
+    ]);
+    final held = invoices.first;
+    expect(held.dueOn, CalendarDate(2026, 11, 30).addDays(60));
+    expect(find.byKey(const Key('job-mark-done')), findsNothing);
   });
 }

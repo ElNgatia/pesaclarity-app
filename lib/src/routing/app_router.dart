@@ -27,6 +27,8 @@ import '../features/business_insights/presentation/make_report_screen.dart';
 import '../features/close/presentation/close_day_screen.dart';
 import '../features/contracts/presentation/contract_invoice_screen.dart';
 import '../features/contracts/presentation/contract_screen.dart';
+import '../features/contracts/presentation/job_screen.dart';
+import '../features/contracts/presentation/retainer_screen.dart';
 import '../features/contracts/presentation/time_screen.dart';
 import '../features/currency/presentation/base_currency_screen.dart';
 import '../features/currency/presentation/converter_screen.dart';
@@ -271,6 +273,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   AppRoute(
                     path: 'spaces/sells',
                     builder: (context, state) => const WhatYouSellScreen(),
+                  ),
+                  AppRoute(
+                    path: 'spaces/charge',
+                    builder: (context, state) => const HowYouChargeScreen(),
                   ),
                   AppRoute(
                     path: 'spaces/start',
@@ -630,6 +636,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                   AppRoute(
+                    path: 'job',
+                    builder: (context, state) => JobFormScreen(
+                      client: state.uri.queryParameters['client'] ?? '',
+                      jobId: int.tryParse(
+                        state.uri.queryParameters['id'] ?? '',
+                      ),
+                    ),
+                  ),
+                  AppRoute(
                     path: 'supplier/:id',
                     builder: (context, state) => SupplierStatementScreen(
                       debtId: int.parse(state.pathParameters['id']!),
@@ -651,6 +666,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   AppRoute(
                     path: 'services',
                     builder: (context, state) => const StockScreen(),
+                  ),
+                  AppRoute(
+                    path: 'retainer',
+                    builder: (context, state) => RetainerScreen(
+                      contractId:
+                          int.tryParse(
+                            state.uri.queryParameters['contract'] ?? '',
+                          ) ??
+                          0,
+                      month: YearMonth.fromKey(
+                        int.tryParse(
+                              state.uri.queryParameters['month'] ?? '',
+                            ) ??
+                            202601,
+                      ),
+                    ),
+                  ),
+                  AppRoute(
+                    path: 'job',
+                    builder: (context, state) => JobScreen(
+                      jobId:
+                          int.tryParse(state.uri.queryParameters['id'] ?? '') ??
+                          0,
+                    ),
                   ),
                   AppRoute(
                     path: 'contract-invoice',

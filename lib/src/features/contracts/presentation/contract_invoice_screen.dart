@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
-import '../../../core/time/clock.dart';
 import '../../../domain/accounts/account_info.dart';
 import '../../../domain/accounts/bank_details.dart';
 import '../../../domain/hours/contract.dart';
@@ -105,26 +104,28 @@ class _ContractInvoiceScreenState extends ConsumerState<ContractInvoiceScreen> {
   ) {
     final c = month.contract;
     final bill = month.toBillIn(widget.currency);
-    final cur = bill.currency;
     final accounts = ref.watch(namedAccountsProvider).value ?? const [];
     final payId = _changed ? _payInto : c.payIntoAccountId;
     final payTo = accounts.where((a) => a.id == payId).firstOrNull;
     final bank = payTo == null
         ? null
         : ref.watch(bankDetailsProvider).value?[payTo.id];
-    final due = CalendarDate.local(ref.watch(clockProvider)())
-        .addDays(c.dueDays);
+    final draft = ref
+        .read(contractActionsProvider)
+        .draft(month, currency: widget.currency);
+    final cur = draft.currency ?? c.currency;
+    final hours = c.isRetainer ? month.retainer.usedMinutes : bill.minutes;
     String plain(int minor) =>
         formatMoney(Money(minor, currency: cur), withCurrency: false);
     String money(int minor) =>
         formatMoney(Money(minor, currency: cur), alwaysShowMinorUnits: true);
     final muted = theme.textTheme.bodySmall!.copyWith(color: colors.textMuted);
-    if (bill.lines.isEmpty) {
+    if (draft.lines.isEmpty) {
       return ListView(
         padding: const EdgeInsets.all(Layout.gutter),
         children: [
           EmptyNote(
-            month.invoiced
+            month.invoiced || month.retainerInvoiced
                 ? "${monthName(widget.month)}'s hours are on an invoice "
                       'already.'
                 : 'Hours you log for ${monthName(widget.month)} show here.',
@@ -143,17 +144,17 @@ class _ContractInvoiceScreenState extends ConsumerState<ContractInvoiceScreen> {
         GroupedSection(
           children: [
             LabelValueRow(label: 'To', value: c.client),
-            LabelValueRow(label: 'Due', value: shortDate(due)),
+            LabelValueRow(label: 'Due', value: shortDate(draft.dueOn!)),
           ],
         ),
         const SizedBox(height: 12),
         GroupedSection(
           children: [
-            for (final l in bill.lines)
+            for (final (i, l) in draft.lines.indexed)
               LabelValueRow(
-                key: Key('contract-line-${l.project.id}'),
-                label: l.project.name,
-                detail: bill.detail(l, plain),
+                key: Key('contract-line-$i'),
+                label: l.name,
+                detail: l.detail,
                 value: plain(l.amountMinor),
               ),
             LabelValueRow(
@@ -162,23 +163,23 @@ class _ContractInvoiceScreenState extends ConsumerState<ContractInvoiceScreen> {
               strong: true,
               detail: c.pricing == ContractPricing.byDay
                   ? '${daysText(bill.billedMinutes, c.dayMinutes)} days · '
-                        '${hoursText(bill.minutes)} h'
-                  : '${hoursText(bill.minutes)} h',
-              value: money(bill.totalMinor),
+                        '${hoursText(hours)} h'
+                  : '${hoursText(hours)} h',
+              value: money(draft.totals.feesMinor),
             ),
-            if (bill.withheldMinor > 0)
+            if (draft.totals.withheldMinor > 0)
               LabelValueRow(
                 key: const Key('contract-withheld'),
                 label: 'Withholding ${rateText(c.withholdingRate!)}',
                 detail: 'Client pays this to KRA',
-                value: '−${plain(bill.withheldMinor)}',
+                value: '−${plain(draft.totals.withheldMinor)}',
               ),
             LabelValueRow(
               key: const Key('contract-net'),
               label: 'You receive',
               strong: true,
               valueColor: colors.successText,
-              value: money(bill.netMinor),
+              value: money(draft.totals.feesMinor - draft.totals.withheldMinor),
             ),
           ],
         ),
@@ -228,7 +229,7 @@ class _ContractInvoiceScreenState extends ConsumerState<ContractInvoiceScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          'These ${hoursText(bill.minutes)} hours lock once sent, so they '
+          'These ${hoursText(hours)} hours lock once sent, so they '
           "can't be billed twice.",
           textAlign: TextAlign.center,
           style: muted,

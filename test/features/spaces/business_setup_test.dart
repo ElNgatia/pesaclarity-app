@@ -113,6 +113,10 @@ void main() {
           builder: (_, _) => const WhatYouSellScreen(),
         ),
         GoRoute(
+          path: AppRoutes.howYouCharge,
+          builder: (_, _) => const HowYouChargeScreen(),
+        ),
+        GoRoute(
           path: AppRoutes.startRecords,
           builder: (_, _) => const StartRecordsScreen(),
         ),
@@ -135,6 +139,25 @@ void main() {
     expect(find.textContaining('No stock'), findsWidgets);
     await tester.tap(find.byKey(const Key('sells-continue')));
     await settleFrames(tester);
+
+    // A services business says how it charges: as many ways as apply,
+    // kept with its setup.
+    expect(find.text('How do you charge?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('charge-retainer')));
+    await settleFrames(tester);
+    await tester.tap(find.byKey(const Key('charge-project')));
+    await settleFrames(tester);
+    await tester.ensureVisible(find.byKey(const Key('charge-commission')));
+    await tester.tap(find.byKey(const Key('charge-commission')));
+    await settleFrames(tester);
+    await tester.ensureVisible(find.byKey(const Key('charge-continue')));
+    await tester.tap(find.byKey(const Key('charge-continue')));
+    await settleFrames(tester);
+    expect(c.read(businessSetupProvider).value!.charges, {
+      ChargeBy.retainer,
+      ChargeBy.project,
+      ChargeBy.commission,
+    });
 
     expect(find.text('Start your records'), findsOneWidget);
     expect(

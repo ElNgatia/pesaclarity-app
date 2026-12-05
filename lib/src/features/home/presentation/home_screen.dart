@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/money/money.dart';
+import '../../../core/money/money_format.dart';
 import '../../../core/perf/startup_timeline.dart';
 import '../../../core/time/clock.dart';
 import '../../../domain/books/business_report.dart';
@@ -23,6 +25,7 @@ import '../../../theme/pesa_colors.dart';
 import '../../app_status/presentation/app_notice_cards.dart';
 import '../../ask/presentation/ask_entry.dart';
 import '../../business_insights/application/business_report_providers.dart';
+import '../../contracts/application/engagement_providers.dart';
 import '../../hours/application/hours_providers.dart';
 import '../../hours/presentation/log_hours_sheet.dart';
 import '../../income/application/income_providers.dart';
@@ -579,10 +582,21 @@ class _HoursCards extends ConsumerWidget {
     final today = CalendarDate.local(ref.watch(clockProvider)());
     final week = ref.watch(weekHoursProvider(weekStart(today))).value;
     final unbilled = ref.watch(unbilledHoursProvider).value ?? const [];
-    if (week == null || (week.entries.isEmpty && unbilled.isEmpty)) {
+    final others = ref.watch(otherToBillProvider).value ?? const [];
+    if (week == null ||
+        (week.entries.isEmpty && unbilled.isEmpty && others.isEmpty)) {
       return const SizedBox.shrink();
     }
     final unbilledMinutes = unbilled.fold(0, (sum, e) => sum + e.minutes);
+    final currencies = {for (final o in others) o.amount.currency};
+    final othersText = currencies.length == 1
+        ? formatMoney(
+            Money(
+              others.fold(0, (sum, o) => sum + o.amount.minorUnits),
+              currency: currencies.single,
+            ),
+          )
+        : '${others.length}';
     final muted = theme.textTheme.bodySmall!.copyWith(color: colors.textMuted);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -603,14 +617,27 @@ class _HoursCards extends ConsumerWidget {
               trailing: _AmountThen(_plain(context, week.amountMinor)),
               onTap: () => context.push(AppRoutes.hoursWeek),
             ),
-            if (unbilledMinutes > 0) ...[
+            if (unbilledMinutes > 0 || others.isNotEmpty) ...[
               const Divider(height: 1),
               ListTile(
                 key: const Key('today-hours-unbilled'),
                 title: const Text('To bill'),
-                subtitle: Text('Since your last invoices', style: muted),
-                trailing: _AmountThen('${hoursText(unbilledMinutes)} h'),
-                onTap: () => context.push(AppRoutes.hoursWeek),
+                subtitle: Text(
+                  [
+                    if (unbilledMinutes > 0) 'Since your last invoices',
+                    for (final o in others)
+                      '${o.label} ${formatMoney(o.amount, withCurrency: false)}',
+                  ].join(' · '),
+                  style: muted,
+                ),
+                trailing: _AmountThen(
+                  unbilledMinutes > 0
+                      ? '${hoursText(unbilledMinutes)} h'
+                      : othersText,
+                ),
+                onTap: () => context.push(
+                  unbilledMinutes > 0 ? AppRoutes.hoursWeek : AppRoutes.stock,
+                ),
               ),
             ],
           ],

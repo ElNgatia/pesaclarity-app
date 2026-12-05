@@ -10,12 +10,14 @@ import '../../../core/time/clock.dart';
 import '../../../data/database/database_providers.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/categories_repository.dart';
+import '../../../data/repositories/contracts_repository.dart';
 import '../../../data/repositories/lending_repository.dart';
 import '../../../data/repositories/plan_repository.dart';
 import '../../../data/repositories/subscriptions_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/budget/budget_alerts.dart';
 import '../../../domain/habits/check_in_reminder.dart';
+import '../../../domain/hours/hours.dart';
 import '../../../domain/people/people.dart';
 import '../../../domain/plan/month_plan.dart';
 import '../../../domain/reminders/daily_amount_reminders.dart';
@@ -284,7 +286,8 @@ class ReminderSync {
     final tax = await _tax(now);
     final checkIn = await _checkIn(now);
     final daily = await _dailyAmount(settings, now);
-    return [...planned, ?collect, ?tax, ?checkIn, ...daily];
+    final retainers = await _retainers(now);
+    return [...planned, ?collect, ?tax, ?checkIn, ...daily, ...retainers];
   }
 
   /// When today's milestone notification was placed.
@@ -369,6 +372,21 @@ class ReminderSync {
       what: what,
       amount: formatMoney(Money(owed), withCurrency: false),
       showAmounts: _ref.read(notificationAmountsVisibleProvider),
+    );
+  }
+
+  /// Each retainer's invoice day, in a business.
+  Future<List<Reminder>> _retainers(DateTime now) async {
+    if (_ref.read(activeSpaceProvider).kind != SpaceKind.business) {
+      return const [];
+    }
+    return retainerReminders(
+      now: now,
+      retainers: [
+        for (final c in await _ref.read(contractsRepositoryProvider).all())
+          if (c.isRetainer)
+            (id: c.id!, client: clientShort(c.client), day: c.invoiceDay),
+      ],
     );
   }
 
