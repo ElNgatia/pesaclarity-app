@@ -1,14 +1,15 @@
+import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/wrapped/year_review.dart';
 import '../../../theme/brand_tokens.dart';
+import '../application/wrap_sounds.dart';
 import '../application/wrapped_providers.dart';
+import 'wrap_share_sheet.dart';
 import 'wrapped_cards.dart';
 
 /// "Your year" for [year], played as a story over the whole screen.
@@ -106,14 +107,12 @@ class _WrapStoryState extends ConsumerState<WrapStory>
     vsync: this,
     duration: const Duration(milliseconds: 2600),
   );
-  final _shareKey = GlobalKey();
+  Timer? _ticks;
 
   late var _index = math.max(0, _cards.indexOf(widget.start));
   var _paused = false;
   late int? _answer = widget.revealed ? widget.review.now.topMonth : null;
   late var _open = widget.revealed;
-  var _hidden = true;
-  var _sharing = false;
 
   List<WrapCard> get _cards => widget.review.cards;
 
@@ -128,8 +127,16 @@ class _WrapStoryState extends ConsumerState<WrapStory>
     _restart();
   }
 
+  /// Plays [sound] when the person turned sounds on, and not while the
+  /// story keeps still: less motion means a quieter story too.
+  void _play(WrapSound sound) {
+    if (_still || ref.read(wrapSoundOnProvider).value != true) return;
+    unawaited(ref.read(wrapSoundPlayerProvider).play(sound));
+  }
+
   @override
   void dispose() {
+    _ticks?.cancel();
     _progress.dispose();
     _float.dispose();
     _confetti.dispose();
@@ -145,6 +152,7 @@ class _WrapStoryState extends ConsumerState<WrapStory>
   void _restart() {
     _progress.stop();
     _progress.value = 0;
+    _ticks?.cancel();
     if (_still) {
       _float.stop();
       return;
@@ -153,6 +161,15 @@ class _WrapStoryState extends ConsumerState<WrapStory>
     final last = _cards[_index] == WrapCard.share;
     if (last) {
       _confetti.forward(from: 0);
+      _play(WrapSound.pop);
+    }
+    if (_counts(_cards[_index])) {
+      // A few ticks while the number counts up.
+      var left = 5;
+      _ticks = Timer.periodic(const Duration(milliseconds: 240), (t) {
+        if (--left <= 0) t.cancel();
+        _play(WrapSound.tick);
+      });
     }
     if (!_paused && !_waits && !last) _progress.forward();
   }
@@ -174,32 +191,21 @@ class _WrapStoryState extends ConsumerState<WrapStory>
     }
   }
 
+  bool _counts(WrapCard card) =>
+      card == WrapCard.moneyIn ||
+      card == WrapCard.leaks ||
+      card == WrapCard.business;
+
   void _answered(int month) {
+    _play(WrapSound.reveal);
     setState(() => _answer = month);
     _restart();
   }
 
   void _flipped() {
+    _play(WrapSound.reveal);
     setState(() => _open = true);
     _restart();
-  }
-
-  Future<void> _share() async {
-    final boundary =
-        _shareKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-    if (boundary == null) return;
-    setState(() => _sharing = true);
-    try {
-      final image = await boundary.toImage(pixelRatio: 3);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (data == null) return;
-      await ref.read(shareYearCardProvider)(
-        data.buffer.asUint8List(),
-        widget.review.year,
-      );
-    } finally {
-      if (mounted) setState(() => _sharing = false);
-    }
   }
 
   WrapCardView _view(WrapCard card) {
@@ -223,46 +229,22 @@ class _WrapStoryState extends ConsumerState<WrapStory>
     final title = yearTitle(r);
     return WrapCardView(
       summary:
-          'Your share card. ${_hidden ? 'Amounts and names are hidden.' : 'Amounts and names are shown.'} '
-          '${[for (final (l, v) in shareRows(r, hidden: _hidden)) '$l: $v'].join('. ')}',
+          'Your share card. Amounts and names are hidden. '
+          '${[for (final (l, v) in shareRows(r, hidden: true)) '$l: $v'].join('. ')}',
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           WrapText(title, size: 16),
           const SizedBox(height: 8),
-          ExcludeSemantics(
-            child: RepaintBoundary(
-              key: _shareKey,
-              child: ShareCardBox(review: r, hidden: _hidden),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _hidden,
-            onChanged: (v) => setState(() => _hidden = v),
-            activeThumbColor: Colors.white,
-            activeTrackColor: BrandTokens.successText,
-            inactiveThumbColor: Colors.white,
-            inactiveTrackColor: Colors.white24,
-            title: const WrapText(
-              'Hide amounts and names',
-              size: 15,
-              weight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
+          ExcludeSemantics(child: ShareCardBox(review: r, hidden: true)),
+          const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Colors.white,
               foregroundColor: BrandTokens.text,
               minimumSize: const Size.fromHeight(52),
-              textStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
             ),
-            onPressed: _sharing ? null : _share,
+            onPressed: () => showWrapShareSheet(context, r),
             child: WrapText(
               'Share my ${r.year}',
               size: 16,
@@ -316,6 +298,9 @@ class _WrapStoryState extends ConsumerState<WrapStory>
                         progress: _progress,
                         paused: _paused,
                         onPause: still ? null : () => _pause(!_paused),
+                        sound: ref.watch(wrapSoundOnProvider).value ?? false,
+                        onSound: (on) =>
+                            ref.read(wrapSoundOnProvider.notifier).set(on),
                       ),
                       Expanded(
                         child: SingleChildScrollView(
@@ -362,6 +347,8 @@ class _Top extends StatelessWidget {
     required this.progress,
     required this.paused,
     required this.onPause,
+    required this.sound,
+    required this.onSound,
   });
 
   final String title;
@@ -370,6 +357,8 @@ class _Top extends StatelessWidget {
   final Animation<double> progress;
   final bool paused;
   final VoidCallback? onPause;
+  final bool sound;
+  final ValueChanged<bool> onSound;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -422,6 +411,14 @@ class _Top extends StatelessWidget {
                 icon: Icon(paused ? Icons.play_arrow : Icons.pause),
                 onPressed: onPause,
               ),
+            IconButton(
+              key: const Key('wrap-sound'),
+              tooltip: sound ? 'Turn sound off' : 'Turn sound on',
+              color: Colors.white,
+              isSelected: sound,
+              icon: Icon(sound ? Icons.volume_up : Icons.volume_off),
+              onPressed: () => onSound(!sound),
+            ),
             IconButton(
               tooltip: 'Close',
               color: Colors.white,
