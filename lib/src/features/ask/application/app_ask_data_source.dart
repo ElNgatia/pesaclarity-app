@@ -54,7 +54,7 @@ class AppAskDataSource implements AskDataSource {
   @override
   Future<List<LedgerEntry>> entries(DateTime from, DateTime to) => _ref
       .read(transactionsRepositoryProvider)
-      .ledgerEntries(from: from, to: to);
+      .categoryEntries(from: from, to: to);
 
   @override
   Future<AskSafeToSpend?> safeToSpend() async {

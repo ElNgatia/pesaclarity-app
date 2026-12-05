@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import '../domain/spaces/business_setup.dart';
 import '../domain/spaces/space.dart';
 import '../features/balances/application/balances_providers.dart';
 import '../features/currency/application/currency_controller.dart';
+import '../features/goals/presentation/goal_mini_bar.dart';
 import '../features/home/presentation/add_menu.dart';
 import '../features/invoices/application/invoice_providers.dart';
 import '../features/privacy/application/consent_controller.dart';
@@ -251,6 +253,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     void select(int index) {
       // A note about the tab being left does not follow to the next one.
       ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+      if (tabs[index].branch.index != current) HapticFeedback.selectionClick();
       final branch = tabs[index].branch.index;
       setState(() => _back.tabTapped(branch, current: current));
       navigationShell.goBranch(branch, initialLocation: branch == current);
@@ -299,18 +302,26 @@ class _AppShellState extends ConsumerState<AppShell> {
                 PillNavigationBar.iPhoneInset,
               )
             : const EdgeInsets.fromLTRB(12, 0, 12, 20),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: PillNavigationBar(
-                destinations: tabs,
-                selectedIndex: selected,
-                glass: iPhone,
-                onSelected: select,
-              ),
+            // The goal being saved for, as a player shows what is playing.
+            if (kind == SpaceKind.personal) const GoalMiniBar(),
+            Row(
+              children: [
+                Expanded(
+                  child: PillNavigationBar(
+                    destinations: tabs,
+                    selectedIndex: selected,
+                    glass: iPhone,
+                    onSelected: select,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const MainAddButton(),
+              ],
             ),
-            const SizedBox(width: 12),
-            const MainAddButton(),
           ],
         ),
       ),

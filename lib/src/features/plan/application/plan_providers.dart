@@ -161,7 +161,7 @@ final planViewProvider = FutureProvider.family<PlanView, YearMonth>((
   final plan = await repository.monthPlan(month);
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(from: month.startInstant, to: month.endInstant);
+      .categoryEntries(from: month.startInstant, to: month.endInstant);
   final review = MonthReview.of(plan, entries, journal: await readJournal(ref));
   final debts = await ref.watch(debtsRepositoryProvider).debts(today: today);
   final hasDebt =
@@ -218,7 +218,7 @@ final paydayProvider = FutureProvider<PaydayProposal?>((ref) async {
   final plan = await repository.monthPlan(month);
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(
+      .categoryEntries(
         from: month.startInstant,
         to: today.addDays(1).startInstant,
       );

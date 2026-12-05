@@ -32,6 +32,7 @@ import '../application/things_to_sort_provider.dart';
 import '../application/upcoming_bills_provider.dart';
 import 'cash_below_zero_card.dart';
 import 'home_cards.dart';
+import 'pattern_cards.dart';
 
 /// Text sizes from which Home's three figures stack, label then amount,
 /// so none is cut. They stack at any size when one is too wide for its
@@ -74,6 +75,8 @@ class PersonalHome extends ConsumerWidget {
         ),
         const _SafeToday(),
         const WithinDailyAmountCard(),
+        const YourWeekCard(),
+        const ForYouShelf(),
         const YourYearHomeCard(),
         const BalanceWarningLine(),
         SectionLabel(

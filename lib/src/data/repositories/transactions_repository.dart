@@ -15,6 +15,7 @@ import '../../domain/ledger/own_transfers.dart';
 import '../../domain/ledger/transaction_detail.dart';
 import '../../domain/payees/payee_directory.dart';
 import '../../domain/payees/payee_identifier.dart';
+import '../../domain/split/split_payment.dart';
 import '../currency/currency_service.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
@@ -29,6 +30,7 @@ import 'payees_repository.dart';
 import 'quiet_account_sides.dart';
 import 'sacco_links.dart';
 import 'savings_links.dart';
+import 'split_repository.dart';
 
 export '../../domain/ledger/transaction_detail.dart';
 export '../../domain/ledger/transaction_info.dart';
@@ -75,6 +77,16 @@ abstract interface class TransactionsRepository {
   ///
   /// With [dayToDayOnly], entries on savings accounts are left out.
   Future<List<LedgerEntry>> ledgerEntries({
+    required DateTime from,
+    required DateTime to,
+    int? tagId,
+    bool dayToDayOnly = false,
+  });
+
+  /// [ledgerEntries] with each split payment read as its parts (see
+  /// `splitIntoParts`): the one source every total by category reads, such
+  /// as budgets, Plan, Insights, exports and Ask.
+  Future<List<LedgerEntry>> categoryEntries({
     required DateTime from,
     required DateTime to,
     int? tagId,
@@ -258,6 +270,8 @@ class DriftTransactionsRepository implements TransactionsRepository {
           await linkSavingsPayments(_db, [...inserted, ...changed]);
           await syncSaccos(_db, transactionIds: [...inserted, ...changed]);
         }
+        // Payments to a payee with a remembered split split themselves.
+        await SplitRepository(_db).applyRules(inserted);
         if (added > 0 || merged > 0) {
           await pairOwnTransfers(from: earliest, to: latest);
         }
@@ -529,6 +543,26 @@ class DriftTransactionsRepository implements TransactionsRepository {
     // What an exchange cost is read in the base, not an account's currency.
     if (ownCurrency != null) return entries;
     return _withExchangeCosts(entries, records, categories);
+  }
+
+  @override
+  Future<List<LedgerEntry>> categoryEntries({
+    required DateTime from,
+    required DateTime to,
+    int? tagId,
+    Set<int>? accountIds,
+    bool dayToDayOnly = false,
+  }) async {
+    // The parts are read beside the entries, not after them.
+    final parts = SplitRepository(_db).partsOf();
+    final entries = await ledgerEntries(
+      from: from,
+      to: to,
+      tagId: tagId,
+      accountIds: accountIds,
+      dayToDayOnly: dayToDayOnly,
+    );
+    return withSplitParts(_db, entries, parts: await parts);
   }
 
   /// The transactions that are a payment and the reversal naming its code,
@@ -956,6 +990,34 @@ class DriftTransactionsRepository implements TransactionsRepository {
       );
 }
 
+/// [entries] with each split payment read as its parts (see
+/// `splitIntoParts`), its parts' categories resolved as a transaction's
+/// are: a subcategory adds up into its parent.
+Future<List<LedgerEntry>> withSplitParts(
+  AppDatabase db,
+  List<LedgerEntry> entries, {
+  Map<int, List<TransactionPart>>? parts,
+}) async {
+  if (entries.isEmpty) return entries;
+  parts ??= await SplitRepository(db).partsOf();
+  if (parts.isEmpty) return entries;
+  final categories = {
+    for (final c in await db.select(db.categories).get()) c.id: c,
+  };
+  return splitIntoParts(entries, parts, (id) {
+    final own = categories[id];
+    if (own == null) return null;
+    final parent = own.parentId == null ? null : categories[own.parentId];
+    final top = parent ?? own;
+    return (
+      categoryId: top.id,
+      subcategoryId: parent == null ? null : own.id,
+      type: top.type,
+      isDailySpending: top.isDailySpending,
+    );
+  });
+}
+
 /// Builds rows read with plain SQL into drift's data classes, as drift's own
 /// mapping would, without its per-column map lookups.
 class _RowReader {
@@ -1285,6 +1347,8 @@ Stream<void> ledgerTableUpdates(AppDatabase db) => db.tableUpdates(
   TableUpdateQuery.onAllTables([
     db.transactions,
     db.transactionTags,
+    db.transactionParts,
+    db.billParts,
     db.declinedTransfers,
     db.payees,
     db.payeeIdentifiers,

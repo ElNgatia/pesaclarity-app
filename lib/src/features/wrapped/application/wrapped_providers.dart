@@ -109,7 +109,7 @@ final yearReviewProvider = FutureProvider.family<YearReview?, int>((
       DriftTransactionsRepository(
         db,
         converter: converter,
-      ).ledgerEntries(from: from, to: to);
+      ).categoryEntries(from: from, to: to);
 
   final (personal, keys) = await inSpace(
     personalSpaceId,

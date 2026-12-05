@@ -26,6 +26,10 @@ class FulizaDailyCharge {
   String toString() => 'FulizaDailyCharge($date, $amountMinor)';
 }
 
+/// The note on the correction "Fuliza is paid" records: the person says
+/// nothing is owed to Fuliza.
+const fulizaPaidNote = 'Fuliza is paid';
+
 /// What M-Pesa's balances show Fuliza did, with no Fuliza message for it.
 enum FulizaAutoKind {
   /// Money came in and M-Pesa kept part of it to repay Fuliza: the
@@ -133,6 +137,20 @@ class FulizaBook {
     }
   }
 
+  /// What repayment [e]'s message says is still owed after it, when it
+  /// says (a full repayment leaves nothing): M-Pesa's figure, over what
+  /// the book worked out.
+  void stated(LedgerEntry e) {
+    final owed = e.owedAfterMinor;
+    if (owed == null) return;
+    if (owed <= 0) {
+      _clear(e.date);
+    } else {
+      _owed = owed;
+      _known = e.date;
+    }
+  }
+
   /// [e]'s balance shows M-Pesa kept [paidMinor] of incoming money for
   /// Fuliza: what was owed, plus [chargesMinor] of daily charges since it
   /// was last known.
@@ -184,9 +202,15 @@ class FulizaBook {
     _clear(e.date);
   }
 
-  /// A balance the person set: below zero is what Fuliza is owed.
+  /// A balance the person set: below zero is what Fuliza is owed. Above
+  /// zero nothing is owed, as M-Pesa repays Fuliza before the wallet holds
+  /// money. At zero the wallet is empty, which says nothing about Fuliza:
+  /// what is owed stays, unless the person said Fuliza is paid
+  /// ([fulizaPaidNote]). So accepting a balance M-Pesa stated never
+  /// changes the Fuliza debt.
   void correction(LedgerEntry e) {
     final stated = e.balanceAfterMinor!;
+    if (stated == 0 && e.note != fulizaPaidNote) return;
     _owed = stated < 0 ? -stated : 0;
     _known = e.date;
     _since = _owed > 0 ? e.date : null;

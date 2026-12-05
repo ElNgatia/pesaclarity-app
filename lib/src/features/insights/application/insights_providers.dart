@@ -72,7 +72,7 @@ Future<(List<LedgerEntry>, JournalBalances?)> _filtered(
   final filter = ref.watch(insightsFilterProvider);
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(from: from, to: to);
+      .categoryEntries(from: from, to: to);
   if (filter.accountIds == null) return (entries, await readJournal(ref));
   return (filter.onPicked(entries), null);
 }
@@ -115,7 +115,7 @@ final firstInsightProvider = FutureProvider<FirstInsight>((ref) async {
   final to = today.addDays(1).startInstant;
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(
+      .categoryEntries(
         from: range.firstDay(today)?.startInstant ?? DateTime.utc(2000),
         to: to,
       );
@@ -216,7 +216,7 @@ final categoryBreakdownProvider =
       // their draws.
       final entries = await ref
           .watch(transactionsRepositoryProvider)
-          .ledgerEntries(
+          .categoryEntries(
             from: previous.start.yearMonth.previous.startInstant,
             to: window.end.startInstant,
           );

@@ -65,7 +65,8 @@ class YearFigures {
     for (final e in all) {
       final date = e.date;
       if (date.isBefore(from) || !date.isBefore(to)) continue;
-      count++;
+      // A split payment is one transaction, however many parts it has.
+      if ((e.splitIndex ?? 0) == 0) count++;
       final spent = spendingOf(e);
       final fees = _feesOf(e, fuliza);
       final inMinor = incomeOf(e);

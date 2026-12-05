@@ -172,7 +172,7 @@ class ReminderSync {
       await _ref.read(planRepositoryProvider).monthPlan(month),
       await _ref
           .read(transactionsRepositoryProvider)
-          .ledgerEntries(
+          .categoryEntries(
             from: month.startInstant,
             to: today.addDays(1).startInstant,
           ),
@@ -226,7 +226,7 @@ class ReminderSync {
     final plans = _ref.read(planRepositoryProvider);
     final entries = await _ref
         .read(transactionsRepositoryProvider)
-        .ledgerEntries(
+        .categoryEntries(
           from: month.addMonths(-2).startInstant,
           to: today.addDays(1).startInstant,
         );

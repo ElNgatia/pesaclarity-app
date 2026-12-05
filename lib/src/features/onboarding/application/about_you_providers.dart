@@ -104,7 +104,7 @@ final recentSpendingProvider = FutureProvider<RecentSpending>((ref) async {
   ];
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(from: from.startInstant, to: now);
+      .categoryEntries(from: from.startInstant, to: now);
   final journal = await readJournal(ref);
   final byId = <int?, int>{};
   for (

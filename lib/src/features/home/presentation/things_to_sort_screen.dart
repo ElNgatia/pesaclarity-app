@@ -24,6 +24,7 @@ import '../../sms/application/read_again.dart';
 import '../../sms/presentation/read_again_home_card.dart';
 import '../../spaces/application/restore_check_providers.dart';
 import '../../spaces/presentation/restore_check_card.dart';
+import '../../split/presentation/split_ask_cards.dart';
 import '../../support/presentation/support_card.dart';
 import '../application/home_safe_provider.dart';
 import '../application/things_to_sort_provider.dart';
@@ -77,6 +78,7 @@ class ThingsToSortScreen extends ConsumerWidget {
                 onTap: () => context.go(AppRoutes.plan),
               ),
             const GoalDipCards(),
+            const SplitAskCards(),
             const _CertificatesCard(),
             SkipThing(
               name: restoreCheckThing,

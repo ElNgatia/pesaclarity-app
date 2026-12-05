@@ -177,7 +177,7 @@ final spaceSummaryProvider = FutureProvider<SpaceSummary?>((ref) async {
   }
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(from: from, to: today.addDays(1).startInstant);
+      .categoryEntries(from: from, to: today.addDays(1).startInstant);
   final categories = await ref.watch(categoriesProvider.future);
   return SpaceSummary.of(
     space.kind,

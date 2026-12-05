@@ -140,10 +140,13 @@ class JournalBalances {
   /// null when the journal has no entry for it (not posted yet, or a
   /// journal of other records). An entry that posted nothing, such as a
   /// Fuliza repayment whose money in already paid what was owed, did
-  /// nothing.
+  /// nothing. Null for one part of a split payment, which reads as its own
+  /// amount: the entry posted the whole payment.
   PostedParts? partsOf(LedgerEntry e) {
     final data = _data;
-    if (e.isBalanceRecord || !data._posted.contains(e.id)) return null;
+    if (e.isBalanceRecord || e.isSplitPart || !data._posted.contains(e.id)) {
+      return null;
+    }
     final key = (e.id, e.currency);
     final known = data._parts[key];
     if (known != null) return known;

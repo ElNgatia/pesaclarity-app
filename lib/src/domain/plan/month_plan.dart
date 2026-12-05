@@ -20,7 +20,16 @@ class PlanLine {
     this.categoryId,
     this.dueDate,
     this.isMarkedPaid = false,
+    this.billName,
+    this.isAbout = false,
   });
+
+  /// For one part of a bill with parts, the bill's name, such as House;
+  /// the line's [name] is the part's.
+  final String? billName;
+
+  /// Whether this part plans for about its recent average.
+  final bool isAbout;
 
   final PlanLineSource source;
 
@@ -54,14 +63,27 @@ class MonthPlan {
     final lines = <PlanLine>[
       for (final bill in recurring)
         for (final due in bill.dueDatesIn(month))
-          PlanLine(
-            source: PlanLineSource.recurring,
-            sourceId: bill.id,
-            name: bill.name,
-            categoryId: bill.categoryId,
-            amountMinor: bill.amountMinor,
-            dueDate: due,
-          ),
+          if (bill.parts.isNotEmpty)
+            for (final part in bill.parts)
+              PlanLine(
+                source: PlanLineSource.recurring,
+                sourceId: bill.id,
+                name: part.name,
+                categoryId: part.categoryId,
+                amountMinor: part.amountMinor,
+                dueDate: due,
+                billName: bill.name,
+                isAbout: part.isAbout,
+              )
+          else
+            PlanLine(
+              source: PlanLineSource.recurring,
+              sourceId: bill.id,
+              name: bill.name,
+              categoryId: bill.categoryId,
+              amountMinor: bill.amountMinor,
+              dueDate: due,
+            ),
       for (final item in items)
         if (item.month == month)
           PlanLine(

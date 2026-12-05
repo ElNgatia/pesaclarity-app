@@ -34,6 +34,7 @@ import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/swipe_to_sort.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
@@ -62,8 +63,12 @@ import '../../settings/application/week_start_provider.dart';
 import '../../sharing/application/share_providers.dart';
 import '../../sharing/presentation/group_sync_widgets.dart';
 import '../../sms/application/message_recheck.dart';
+import '../../split/application/split_providers.dart';
+import '../../split/presentation/split_row.dart';
+import '../../split/presentation/split_screen.dart';
 import '../application/activity_providers.dart';
 import 'move_chosen.dart';
+import 'search_suggestions.dart';
 
 /// The names of [accounts] by id.
 Map<int, String> _names(Map<int, AccountInfo> accounts) => {
@@ -111,6 +116,9 @@ class ActivityScreen extends ConsumerStatefulWidget {
 class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   late var _filter = widget.initialFilter;
   final _search = TextEditingController();
+
+  /// While the search field has focus, searches to try show under it.
+  final _searchFocus = FocusNode();
   var _pages = 1;
 
   /// Transactions chosen with a long press, to move to another space.
@@ -125,8 +133,22 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _searchFocus.addListener(() => setState(() {}));
+  }
+
+  /// Searches for [name], picked from the suggestions.
+  void _pick(String name) {
+    _search.text = name;
+    _update((f) => f.copyWith(query: name));
+    _searchFocus.unfocus();
+  }
+
+  @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -141,6 +163,14 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final from = _filter.from ?? today.addDays(-activityPageDays * _pages);
     final loaded = ref.watch(activityEntriesProvider(from));
     final entries = loaded.value ?? const <LedgerEntry>[];
+    // Split payments by their parts: a category filter lists the part in
+    // that category on its own.
+    final splits = ref.watch(activitySplitsProvider(from)).value ?? const {};
+    final listed = _filter.hasCategory && splits.isNotEmpty
+        ? [
+            for (final e in entries) ...(splits[e.id] ?? [e]),
+          ]
+        : entries;
     final plain = ref.watch(accountInfosProvider).value ?? const {};
     final addedByOnly = ref.watch(addedByLinesProvider).value ?? const {};
     final waiting = ref.watch(myWaitingLinesProvider).value ?? const {};
@@ -208,7 +238,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     // With Fuliza not tracked, its draws and repayments leave the list; the
     // week's money in and out still counts every entry, as before.
     final fulizaRows = fulizaShown(ref, orElse: true);
-    final shown = entries.where(
+    final shown = listed.where(
       (e) =>
           (fulizaRows || !isFulizaKind(e.kind)) &&
           matchesTagFilter(e, tagId) &&
@@ -244,6 +274,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
         MoveChosenBar(chosen: _chosen, onDone: () => setState(_chosen.clear)),
       TextField(
         controller: _search,
+        focusNode: _searchFocus,
         onChanged: (q) => _update((f) => f.copyWith(query: q)),
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
@@ -261,6 +292,12 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 ),
         ),
       ),
+      if (_searchFocus.hasFocus || _filter.query.isNotEmpty)
+        SearchSuggestions(
+          entries: entries,
+          query: _filter.query,
+          onPick: _pick,
+        ),
       const SizedBox(height: 12),
       _Filters(
         filter: _filter,
@@ -351,6 +388,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           fulizaAuto: fulizaAuto,
           asked: asked(line),
           addedBy: addedBy,
+          splits: splits,
         ),
       ),
       // Outside the rows, so a long press never chooses them.
@@ -598,9 +636,13 @@ class _ActivityRow extends StatelessWidget {
     this.fulizaAuto = const {},
     this.asked = false,
     this.addedBy = const {},
+    this.splits = const {},
   });
 
   final ActivityLine line;
+
+  /// Split payments' parts, by transaction id.
+  final Map<int, List<LedgerEntry>> splits;
 
   /// In a shared space, "Added by Jane" under what someone else added, by
   /// transaction id (decision 0031).
@@ -745,6 +787,52 @@ class _ActivityRow extends StatelessWidget {
         amount: _entryAmount(context, entry),
         onTap: () => showTransactionSheet(context, entry.id),
       ),
+      // One part of a split payment, listed on its own by a category filter.
+      EntryLine(:final entry) when entry.isSplitPart => _row(
+        context,
+        avatar: _Avatar.text(_initials(_title(entry)), colors: colors),
+        title: _title(entry),
+        subtitle: DetailLine(
+          '${categoryName(entry) ?? 'Uncategorised'} · ${SplitText.partOfSplit}',
+          _account(entry.accountId),
+          style: muted,
+        ),
+        amount: _entryAmount(context, entry),
+        onTap: () => showTransactionSheet(context, entry.id),
+      ),
+      EntryLine(:final entry) when splits[entry.id] != null => SplitActivityRow(
+        key: Key('activity-split-${entry.id}'),
+        id: entry.id,
+        parts: splits[entry.id]!,
+        partName: (p) =>
+            [?p.note, categoryName(p) ?? 'Uncategorised'].join(' · '),
+        partAmount: (p) =>
+            _orHidden(context, _signed(-p.amountMinor, code: code)),
+        header: (onTap) => _row(
+          context,
+          avatar: _Avatar.text(_initials(_title(entry)), colors: colors),
+          title: _title(entry),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DetailLine(
+                splitTitle(
+                  splits[entry.id]!,
+                  (p) => p.note ?? categoryName(p) ?? 'Part',
+                ),
+                _account(entry.accountId),
+                style: muted,
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Tag(SplitText.chip),
+              ),
+            ],
+          ),
+          amount: _entryAmount(context, entry),
+          onTap: onTap,
+        ),
+      ),
       EntryLine(:final entry) when needsCategory(entry) => _uncategorised(
         context,
         entry,
@@ -760,6 +848,7 @@ class _ActivityRow extends StatelessWidget {
         ),
         amount: _entryAmount(context, entry),
         onTap: () => showTransactionSheet(context, entry.id),
+        swipeLeft: _splitAction(context, entry),
       ),
       OwnTransferLine(:final shown) && final transfer => _row(
         context,
@@ -832,8 +921,27 @@ class _ActivityRow extends StatelessWidget {
         suggestion: name == null ? null : suggestion,
         onDetails: _detailsOf(context, entry),
       ),
+      swipeRight: name == null
+          ? null
+          : (
+              label: 'Accept $name',
+              icon: Icons.check,
+              onAction: () => onAccept(entry, suggestion!),
+            ),
+      swipeLeft: _splitAction(context, entry),
     );
   }
+
+  /// Swiping left splits money out into parts, as the transaction's own
+  /// Split button does.
+  SwipeAction? _splitAction(BuildContext context, LedgerEntry entry) =>
+      entry.isInflow || entry.transferPairId != null
+      ? null
+      : (
+          label: SplitText.action,
+          icon: Icons.call_split,
+          onAction: () => openSplit(context, entry.id),
+        );
 
   /// Opens [entry]'s full sheet in place of the quick one it was asked
   /// from, which has closed by then: from the navigator, which outlives
@@ -864,10 +972,12 @@ class _ActivityRow extends StatelessWidget {
     required Widget amount,
     Widget? trailing,
     VoidCallback? onTap,
+    SwipeAction? swipeRight,
+    SwipeAction? swipeLeft,
   }) {
     final nameStyle = Theme.of(context).textTheme.titleMedium;
     final by = line is EntryLine ? addedBy[(line as EntryLine).entry.id] : null;
-    return InkWell(
+    final tile = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Padding(
@@ -923,6 +1033,7 @@ class _ActivityRow extends StatelessWidget {
         ),
       ),
     );
+    return SwipeToSort(right: swipeRight, left: swipeLeft, child: tile);
   }
 
   Widget _amount(

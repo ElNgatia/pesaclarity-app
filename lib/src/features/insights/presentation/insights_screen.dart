@@ -35,6 +35,7 @@ import '../application/tag_totals_provider.dart';
 import 'health_pillar_sheet.dart';
 import 'insights_filters.dart';
 import 'month_look_back.dart';
+import 'on_repeat_card.dart';
 import 'spending_charts_card.dart';
 import 'tag_totals_card.dart';
 
@@ -237,6 +238,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
         const SizedBox(height: 8),
       ] else
         const SizedBox(height: Layout.cardGap),
+      if (summary.hasData) const OnRepeatSection(),
       const YourYearsTile(),
       if (!summary.hasData)
         const _EmptyCard()

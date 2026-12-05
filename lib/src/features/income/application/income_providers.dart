@@ -106,7 +106,7 @@ Future<List<LedgerEntry>> _dayToDayEntries(
   required DateTime to,
 }) => ref
     .watch(transactionsRepositoryProvider)
-    .ledgerEntries(from: from, to: to, dayToDayOnly: true);
+    .categoryEntries(from: from, to: to, dayToDayOnly: true);
 
 /// This week against a usual one, with the fund. Savings accounts are left
 /// out (see [_dayToDayEntries]).
@@ -258,7 +258,7 @@ final planHistoryProvider = FutureProvider<PlanHistory?>((ref) async {
   final windowStart = today.addDays(-protectWindowDays).startInstant;
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(
+      .categoryEntries(
         from: opened.isBefore(windowStart) ? opened : windowStart,
         to: today.addDays(1).startInstant,
       );

@@ -21,6 +21,27 @@ class PlanCategory {
   final bool isDailySpending;
 }
 
+/// One part of a bill, such as Water inside House.
+class BillPart {
+  const BillPart({
+    required this.name,
+    required this.amountMinor,
+    this.categoryId,
+    this.isAbout = false,
+  });
+
+  final String name;
+  final int? categoryId;
+
+  /// What it plans for: fixed, or for an [isAbout] part what it came to on
+  /// average over the last 3 months (see `aboutAmount`).
+  final int amountMinor;
+
+  /// Whether the amount changes month to month and is planned as about
+  /// its recent average, such as water.
+  final bool isAbout;
+}
+
 /// A bill, budget or income that repeats, such as rent, school fees, a monthly
 /// food budget or a salary.
 class RecurringBill {
@@ -32,6 +53,7 @@ class RecurringBill {
     required this.startDate,
     this.categoryId,
     this.endDate,
+    this.parts = const [],
   });
 
   final int id;
@@ -39,6 +61,10 @@ class RecurringBill {
   final int? categoryId;
   final int amountMinor;
   final RecurrenceFrequency frequency;
+
+  /// Its parts, such as Rent and Water inside House: each its own plan line
+  /// in its own category. Empty for a bill that is one amount.
+  final List<BillPart> parts;
 
   /// The first due date; later ones follow from it.
   final CalendarDate startDate;

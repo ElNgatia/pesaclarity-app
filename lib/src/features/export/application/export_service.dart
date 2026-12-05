@@ -165,7 +165,7 @@ class ExportService {
         final from = scope.from ?? _allTimeFrom;
         final to = scope.to ?? _allTimeTo;
         final entries =
-            (await _ledger.ledgerEntries(
+            (await _ledger.categoryEntries(
               from: from,
               to: to,
               tagId: scope.tagId,
@@ -214,7 +214,7 @@ class ExportService {
           tables: [payeesTable(await _exports.payees())],
         );
       case FullWorkbookExport():
-        final entries = await _ledger.ledgerEntries(
+        final entries = await _ledger.categoryEntries(
           from: _allTimeFrom,
           to: _allTimeTo,
         );

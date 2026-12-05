@@ -217,6 +217,7 @@ class WalletWalk {
           final inflow = repaying[e.id];
           if (inflow == null) {
             book.repay(e.amountMinor, e.date);
+            book.stated(e);
           } else {
             // Counted with the money it came from.
             adjust[e.id] = e.amountMinor;
@@ -233,6 +234,7 @@ class WalletWalk {
           final r = repaidBy[e.id];
           if (r != null) {
             book.repay(r.amountMinor, r.date);
+            book.stated(r);
             lastRepayment = r;
             adjust[e.id] = -r.amountMinor;
             delta -= r.amountMinor;
@@ -319,6 +321,13 @@ class WalletWalk {
   /// Fuliza owed once [e] is counted: zero for accounts that cannot owe
   /// Fuliza, and for entries the walk did not count.
   int owedAfter(LedgerEntry e) => _owedAfter[e.id] ?? 0;
+
+  /// Fuliza owed just before [e] is counted: what the entry before it left
+  /// owed, or nothing for the first.
+  int owedBefore(LedgerEntry e) {
+    final i = entries.indexWhere((x) => x.id == e.id);
+    return i > 0 ? owedAfter(entries[i - 1]) : 0;
+  }
 
   /// The Fuliza debt after the entries; nothing for other accounts.
   late final FulizaDebt fuliza;

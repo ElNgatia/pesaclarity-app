@@ -302,7 +302,7 @@ class _AccountRow extends ConsumerWidget {
                   Text(
                     shownMoney(
                       context,
-                      balance.heldMinor,
+                      balance.shownMinor,
                       currency: balance.opening.currency,
                     ),
                     style: AppTypography.rowAmount(theme.colorScheme.onSurface),
@@ -341,7 +341,7 @@ class _AccountSheet extends ConsumerWidget {
     final last = balance.lastCorrection;
     return SheetBody(
       title: balance.account.name,
-      subtitle: money(balance.heldMinor),
+      subtitle: money(balance.shownMinor),
       children: [
         if (balance.fulizaOwedMinor > 0)
           Card(

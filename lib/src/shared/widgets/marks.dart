@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/layout.dart';
 import '../../theme/pesa_colors.dart';
+import 'pressable.dart';
 
 /// What a [Tag] or [Notice] is about, which sets its colour.
 enum Tone {
@@ -150,6 +151,17 @@ class IconBadge extends StatelessWidget {
   }
 }
 
+/// Up to two letters for [name]: the first of its first two words, or
+/// the first two of a single word, such as `NV` for Naivas.
+String initialsOf(String name) {
+  final words = name.trim().split(RegExp(r'\s+'));
+  if (words.length > 1 && words[1].isNotEmpty) {
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+  final w = words.first;
+  return (w.length >= 2 ? w.substring(0, 2) : w).toUpperCase();
+}
+
 /// A name's initials in a square the size and shape of an [IconBadge]:
 /// neutral, as an Activity row's are, or [tinted] with the brand, as an
 /// account's letter on Balances is.
@@ -237,7 +249,11 @@ class PillButton extends StatelessWidget {
             icon: Icon(icon, size: 18),
             label: Text(label),
           );
-    return tooltip == null ? button : Tooltip(message: tooltip, child: button);
+    // Gives way a little while pressed, as the app's buttons do.
+    final pressed = Pressable(enabled: onPressed != null, child: button);
+    return tooltip == null
+        ? pressed
+        : Tooltip(message: tooltip, child: pressed);
   }
 }
 

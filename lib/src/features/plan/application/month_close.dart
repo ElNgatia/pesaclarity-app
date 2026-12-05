@@ -28,7 +28,7 @@ Future<List<YearMonth>> closeFinishedMonths({
     now: now,
   );
   for (final month in months) {
-    final entries = await transactions.ledgerEntries(
+    final entries = await transactions.categoryEntries(
       from: month.startInstant,
       to: month.endInstant,
     );
@@ -93,7 +93,7 @@ Future<bool> settleCarriedArrears({
   }
   if (months.isEmpty) return false;
   // One read for every month looked at; each review keeps its own month's.
-  final entries = await transactions.ledgerEntries(
+  final entries = await transactions.categoryEntries(
     from: months.first.startInstant,
     to: months.last.endInstant,
   );

@@ -100,13 +100,16 @@ part 'app_database.g.dart';
     DeletedTransactions,
     DailyAmounts,
     SkippedItems,
+    TransactionParts,
+    SplitRules,
+    BillParts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 59;
+  int get schemaVersion => 60;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -538,6 +541,18 @@ class AppDatabase extends _$AppDatabase {
         await _addColumnIfMissing(m, invoices, invoices.certificateOn);
         if (!await _exists('table', invoicePayments.actualTableName)) {
           await m.createTable(invoicePayments);
+        }
+      }
+      // Split payments, remembered splits and bills with parts.
+      if (from < 60) {
+        for (final TableInfo<Table, Object?> table in [
+          transactionParts,
+          splitRules,
+          billParts,
+        ]) {
+          if (!await _exists('table', table.actualTableName)) {
+            await m.createTable(table);
+          }
         }
       }
       // Plain English names: the seeded giving category, unless renamed.

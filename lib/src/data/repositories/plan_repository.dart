@@ -10,6 +10,7 @@ import '../../domain/plan/surplus_split.dart';
 import '../../domain/time/calendar.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
+import 'split_repository.dart';
 
 /// The monthly plan: recurring bills and budgets, one-offs and arrears, and
 /// frozen month-end snapshots.
@@ -94,6 +95,8 @@ class DriftPlanRepository implements PlanRepository {
     final items = await (_db.select(
       _db.budgetItems,
     )..where((b) => b.month.equals(month.key))).get();
+    final parts = await SplitRepository(_db)
+        .billParts([for (final r in recurring) r.id], month: month);
 
     return MonthPlan.build(
       month: month,
@@ -116,6 +119,7 @@ class DriftPlanRepository implements PlanRepository {
             frequency: r.frequency,
             startDate: CalendarDate.local(r.startDate),
             endDate: r.endDate == null ? null : CalendarDate.local(r.endDate!),
+            parts: parts[r.id] ?? const [],
           ),
       ],
       items: [for (final b in items) _budgetItem(b)],

@@ -33,6 +33,8 @@ import '../../lending/application/lending_providers.dart';
 import '../../lending/presentation/loan_from_transaction.dart';
 import '../../savings/application/savings_providers.dart';
 import '../../spaces/application/spaces_providers.dart';
+import '../../split/application/split_providers.dart';
+import '../../split/presentation/split_screen.dart';
 import '../application/payee_actions.dart';
 import '../application/payee_providers.dart';
 import 'category_picker.dart';
@@ -375,6 +377,22 @@ class _Body extends ConsumerWidget {
           const SizedBox(height: 20),
           Text('Receipt ${r.receiptNo}', style: theme.textTheme.bodySmall),
         ],
+        // Money out can be split into parts, each in its own category.
+        if (!isIn && r.transferPairId == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: OutlinedButton.icon(
+              key: const Key('transaction-split'),
+              icon: const Icon(Icons.call_split),
+              label: Text(
+                (ref.watch(transactionPartsProvider(r.id)).value ?? const [])
+                        .isEmpty
+                    ? SplitText.action
+                    : SplitText.editSplit,
+              ),
+              onPressed: () => openSplit(context, r.id),
+            ),
+          ),
       ],
     );
   }

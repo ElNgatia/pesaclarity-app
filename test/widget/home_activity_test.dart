@@ -203,7 +203,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'naivas');
     await tester.pumpAndSettle();
-    expect(find.text('Naivas Juja City'), findsOneWidget);
+    // The row, and the payee suggested under the search field.
+    expect(find.text('Naivas Juja City'), findsNWidgets(2));
+    expect(
+      find.byKey(const Key('search-payee-Naivas Juja City')),
+      findsOneWidget,
+    );
     expect(find.text('Employer Ltd'), findsNothing);
   });
 

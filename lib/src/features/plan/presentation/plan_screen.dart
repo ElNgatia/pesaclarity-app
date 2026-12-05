@@ -673,26 +673,59 @@ class _LinesSection extends ConsumerWidget {
           Card(
             child: Column(
               children: [
-                for (final (i, line) in lines.indexed) ...[
+                for (final (i, group) in _grouped(lines).indexed) ...[
                   if (i > 0) const Divider(height: 1),
-                  ListTile(
-                    title: Text(line.name),
-                    subtitle: Text(_describe(line, names)),
-                    trailing: Text(
-                      _amount(context, line.amountMinor),
-                      style: AppTypography.rowAmount(
-                        theme.colorScheme.onSurface,
+                  if (group.length == 1)
+                    ListTile(
+                      title: Text(group.single.name),
+                      subtitle: Text(_describe(group.single, names)),
+                      trailing: Text(
+                        _amount(context, group.single.amountMinor),
+                        style: AppTypography.rowAmount(
+                          theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      onTap: () => showPlanItemSheet(
+                        context,
+                        month: month,
+                        line: group.single,
+                      ),
+                    )
+                  else
+                    _BillWithParts(
+                      parts: group,
+                      describe: _describe(group.first, names),
+                      amount: (minor) => _amount(context, minor),
+                      onTap: () => showPlanItemSheet(
+                        context,
+                        month: month,
+                        line: group.first,
                       ),
                     ),
-                    onTap: () =>
-                        showPlanItemSheet(context, month: month, line: line),
-                  ),
                 ],
               ],
             ),
           ),
       ],
     );
+  }
+
+  /// [lines] with a bill's parts together, in the order they come.
+  static List<List<PlanLine>> _grouped(List<PlanLine> lines) {
+    final groups = <List<PlanLine>>[];
+    for (final line in lines) {
+      final last = groups.lastOrNull?.first;
+      if (line.billName != null &&
+          last != null &&
+          last.billName != null &&
+          last.sourceId == line.sourceId &&
+          last.dueDate == line.dueDate) {
+        groups.last.add(line);
+      } else {
+        groups.add([line]);
+      }
+    }
+    return groups;
   }
 
   static int _byDue(PlanLine a, PlanLine b) {
@@ -713,6 +746,72 @@ class _LinesSection extends ConsumerWidget {
         line.isMarkedPaid ? 'Carried forward, paid' : 'Carried forward',
     };
     return '$what · $category';
+  }
+}
+
+/// A bill with parts: "House · 2 parts", then each part on its own line,
+/// "Water · about" for one that follows its last 3 months.
+class _BillWithParts extends StatelessWidget {
+  const _BillWithParts({
+    required this.parts,
+    required this.describe,
+    required this.amount,
+    required this.onTap,
+  });
+
+  final List<PlanLine> parts;
+  final String describe;
+  final String Function(int minor) amount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium!.copyWith(
+      color: PesaColors.of(context).textMuted,
+    );
+    final figure = AppTypography.rowAmount(theme.colorScheme.onSurface);
+    final total = parts.fold(0, (s, p) => s + p.amountMinor);
+    return InkWell(
+      key: Key('plan-bill-parts-${parts.first.sourceId}'),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${parts.first.billName} · ${parts.length} parts',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                Text(amount(total), style: figure),
+              ],
+            ),
+            Text(describe.split(' · ').first, style: muted),
+            const SizedBox(height: 6),
+            for (final part in parts)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 12, top: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        part.isAbout ? '${part.name} · about' : part.name,
+                        style: muted,
+                      ),
+                    ),
+                    Text(amount(part.amountMinor), style: muted),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
