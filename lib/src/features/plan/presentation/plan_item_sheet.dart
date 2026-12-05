@@ -15,6 +15,7 @@ import '../../../shared/widgets/form_fields.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../debts/presentation/debts_screen.dart' show monthLabel;
 import '../../payees/presentation/category_picker.dart';
+import '../../split/presentation/bill_parts_sheet.dart';
 import '../application/plan_providers.dart';
 
 /// Opens the form to add a bill, income or one-off to [month], or to edit
@@ -199,6 +200,22 @@ class _PlanItemFormState extends ConsumerState<PlanItemForm> {
               value: _paid,
               onChanged: (v) => setState(() => _paid = v),
             ),
+          if (widget.bill case final bill?) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('plan-item-parts'),
+              icon: const Icon(Icons.call_split),
+              label: const Text(BillPartsText.open),
+              onPressed: () {
+                final navigator = Navigator.of(context)..pop();
+                showBillPartsSheet(
+                  navigator.context,
+                  recurringId: bill.id,
+                  billName: bill.name,
+                );
+              },
+            ),
+          ],
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _saving ? null : _save,

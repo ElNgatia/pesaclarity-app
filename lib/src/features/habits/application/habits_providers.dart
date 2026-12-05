@@ -82,7 +82,7 @@ final _habitRecordsProvider = FutureProvider<_HabitRecords?>((ref) async {
   final from = today.addDays(-noSpendLookBackDays);
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(
+      .categoryEntries(
         from: from.startInstant,
         to: today.addDays(1).startInstant,
         dayToDayOnly: true,
@@ -149,7 +149,7 @@ final withinDailyAmountProvider = FutureProvider<WithinDailyAmount?>((
   if (amounts.isEmpty) return null;
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(
+      .categoryEntries(
         from: from.startInstant,
         to: today.addDays(1).startInstant,
       );

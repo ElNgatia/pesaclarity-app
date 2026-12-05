@@ -62,6 +62,9 @@ import '../../settings/application/week_start_provider.dart';
 import '../../sharing/application/share_providers.dart';
 import '../../sharing/presentation/group_sync_widgets.dart';
 import '../../sms/application/message_recheck.dart';
+import '../../split/application/split_providers.dart';
+import '../../split/presentation/split_row.dart';
+import '../../split/presentation/split_screen.dart';
 import '../application/activity_providers.dart';
 import 'move_chosen.dart';
 
@@ -141,6 +144,14 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final from = _filter.from ?? today.addDays(-activityPageDays * _pages);
     final loaded = ref.watch(activityEntriesProvider(from));
     final entries = loaded.value ?? const <LedgerEntry>[];
+    // Split payments by their parts: a category filter lists the part in
+    // that category on its own.
+    final splits = ref.watch(activitySplitsProvider(from)).value ?? const {};
+    final listed = _filter.hasCategory && splits.isNotEmpty
+        ? [
+            for (final e in entries) ...(splits[e.id] ?? [e]),
+          ]
+        : entries;
     final plain = ref.watch(accountInfosProvider).value ?? const {};
     final addedByOnly = ref.watch(addedByLinesProvider).value ?? const {};
     final waiting = ref.watch(myWaitingLinesProvider).value ?? const {};
@@ -208,7 +219,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     // With Fuliza not tracked, its draws and repayments leave the list; the
     // week's money in and out still counts every entry, as before.
     final fulizaRows = fulizaShown(ref, orElse: true);
-    final shown = entries.where(
+    final shown = listed.where(
       (e) =>
           (fulizaRows || !isFulizaKind(e.kind)) &&
           matchesTagFilter(e, tagId) &&
@@ -351,6 +362,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           fulizaAuto: fulizaAuto,
           asked: asked(line),
           addedBy: addedBy,
+          splits: splits,
         ),
       ),
       // Outside the rows, so a long press never chooses them.
@@ -598,9 +610,13 @@ class _ActivityRow extends StatelessWidget {
     this.fulizaAuto = const {},
     this.asked = false,
     this.addedBy = const {},
+    this.splits = const {},
   });
 
   final ActivityLine line;
+
+  /// Split payments' parts, by transaction id.
+  final Map<int, List<LedgerEntry>> splits;
 
   /// In a shared space, "Added by Jane" under what someone else added, by
   /// transaction id (decision 0031).
@@ -744,6 +760,52 @@ class _ActivityRow extends StatelessWidget {
         ),
         amount: _entryAmount(context, entry),
         onTap: () => showTransactionSheet(context, entry.id),
+      ),
+      // One part of a split payment, listed on its own by a category filter.
+      EntryLine(:final entry) when entry.isSplitPart => _row(
+        context,
+        avatar: _Avatar.text(_initials(_title(entry)), colors: colors),
+        title: _title(entry),
+        subtitle: DetailLine(
+          '${categoryName(entry) ?? 'Uncategorised'} · ${SplitText.partOfSplit}',
+          _account(entry.accountId),
+          style: muted,
+        ),
+        amount: _entryAmount(context, entry),
+        onTap: () => showTransactionSheet(context, entry.id),
+      ),
+      EntryLine(:final entry) when splits[entry.id] != null => SplitActivityRow(
+        key: Key('activity-split-${entry.id}'),
+        id: entry.id,
+        parts: splits[entry.id]!,
+        partName: (p) =>
+            [?p.note, categoryName(p) ?? 'Uncategorised'].join(' · '),
+        partAmount: (p) =>
+            _orHidden(context, _signed(-p.amountMinor, code: code)),
+        header: (onTap) => _row(
+          context,
+          avatar: _Avatar.text(_initials(_title(entry)), colors: colors),
+          title: _title(entry),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DetailLine(
+                splitTitle(
+                  splits[entry.id]!,
+                  (p) => p.note ?? categoryName(p) ?? 'Part',
+                ),
+                _account(entry.accountId),
+                style: muted,
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Tag(SplitText.chip),
+              ),
+            ],
+          ),
+          amount: _entryAmount(context, entry),
+          onTap: onTap,
+        ),
       ),
       EntryLine(:final entry) when needsCategory(entry) => _uncategorised(
         context,

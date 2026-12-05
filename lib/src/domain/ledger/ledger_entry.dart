@@ -46,6 +46,8 @@ class LedgerEntry {
     this.reversedPair = false,
     this.customerPaidMinor,
     this.hiddenFromTotals = false,
+    this.splitWholeMinor,
+    this.splitIndex,
   }) : currency = currency ?? BaseCurrency.code,
        assert(amountMinor >= 0, 'amountMinor is always positive'),
        assert(feeMinor >= 0, 'feeMinor is always positive');
@@ -189,6 +191,16 @@ class LedgerEntry {
   /// ([LedgerRole.leftOut]).
   final bool hiddenFromTotals;
 
+  /// For one part of a split payment (see `splitIntoParts`), the whole
+  /// payment's amount; null for an entry that is not a part.
+  final int? splitWholeMinor;
+
+  /// Which part of its split payment this is, from 0.
+  final int? splitIndex;
+
+  /// Whether this is one part of a split payment.
+  bool get isSplitPart => splitWholeMinor != null;
+
   /// Where this entry stands among entries at the same time.
   int get order => placeId ?? id;
 
@@ -216,98 +228,130 @@ class LedgerEntry {
     int? accountId,
     int? exchangeCostMinor,
     bool? hiddenFromTotals,
-  }) => LedgerEntry(
-    id: id,
-    accountId: accountId ?? this.accountId,
-    occurredAt: occurredAt,
-    amountMinor: amountMinor,
-    direction: direction,
-    kind: kind,
-    currency: currency,
-    feeMinor: feeMinor,
-    payeeId: payeeId,
-    categoryId: categoryId,
-    subcategoryId: subcategoryId,
-    categoryType: categoryType,
-    isDailySpending: isDailySpending,
-    categoryIsAuto: categoryIsAuto,
-    needsPurpose: needsPurpose,
+  }) => _with(
     transferPairId: transferPairId ?? this.transferPairId,
-    transferAccountId: transferAccountId,
-    source: source,
-    payeeName: payeeName,
-    leakType: leakType,
-    tagIds: tagIds,
-    counterpartyName: counterpartyName,
-    counterpartyKind: counterpartyKind,
-    counterpartyValue: counterpartyValue,
-    note: note,
-    balanceAfterMinor: balanceAfterMinor,
-    claimedBalanceMinor: claimedBalanceMinor,
-    owedAfterMinor: owedAfterMinor,
-    owedDueAt: owedDueAt,
-    originalAmountMinor: originalAmountMinor,
-    originalCurrency: originalCurrency,
+    accountId: accountId ?? this.accountId,
     exchangeCostMinor: exchangeCostMinor ?? this.exchangeCostMinor,
-    linkedSpaceId: linkedSpaceId,
-    heldForAccountId: heldForAccountId,
-    placeId: placeId,
-    lentLoanId: lentLoanId,
-    repaysFamilyLoan: repaysFamilyLoan,
-    reversedPair: reversedPair,
-    customerPaidMinor: customerPaidMinor,
     hiddenFromTotals: hiddenFromTotals ?? this.hiddenFromTotals,
   );
 
   /// This own transfer as plain money out or in, for a view of some
   /// accounts that leaves out the account at the other end: it reads as
   /// spending going out and income coming in.
-  LedgerEntry asMoneyOutOrIn() => LedgerEntry(
-    id: id,
-    accountId: accountId,
-    occurredAt: occurredAt,
-    amountMinor: amountMinor,
-    direction: direction,
+  LedgerEntry asMoneyOutOrIn() => _with(
     kind: TransactionKind.bank,
-    currency: currency,
-    feeMinor: feeMinor,
-    payeeId: payeeId,
-    categoryId: categoryId,
-    subcategoryId: subcategoryId,
+    transferPairId: null,
+    transferAccountId: null,
     categoryType:
         categoryType == CategoryType.transfer ||
             categoryType == CategoryType.savings
         ? null
         : categoryType,
-    isDailySpending: isDailySpending,
-    categoryIsAuto: categoryIsAuto,
-    needsPurpose: needsPurpose,
-    source: source,
-    payeeName: payeeName,
-    leakType: leakType,
-    tagIds: tagIds,
-    counterpartyName: counterpartyName,
-    counterpartyKind: counterpartyKind,
-    counterpartyValue: counterpartyValue,
-    note: note,
-    balanceAfterMinor: balanceAfterMinor,
-    claimedBalanceMinor: claimedBalanceMinor,
-    owedAfterMinor: owedAfterMinor,
-    owedDueAt: owedDueAt,
-    originalAmountMinor: originalAmountMinor,
-    originalCurrency: originalCurrency,
-    exchangeCostMinor: exchangeCostMinor,
-    linkedSpaceId: linkedSpaceId,
-    heldForAccountId: heldForAccountId,
-    placeId: placeId,
-    lentLoanId: lentLoanId,
-    repaysFamilyLoan: repaysFamilyLoan,
-    reversedPair: reversedPair,
-    customerPaidMinor: customerPaidMinor,
-    hiddenFromTotals: hiddenFromTotals,
   );
+
+  /// Part [index] of this split payment, of [wholeMinor] in all, with its
+  /// own amount and category. Only the [last] part keeps the balances the
+  /// message reported after the payment, so a balance read part by part
+  /// checks against them once the whole payment has moved.
+  LedgerEntry asPart({
+    required int amountMinor,
+    required int feeMinor,
+    required int wholeMinor,
+    required int index,
+    required int? categoryId,
+    required int? subcategoryId,
+    required CategoryType? categoryType,
+    required bool isDailySpending,
+    required String? note,
+    required bool last,
+  }) => _with(
+    amountMinor: amountMinor,
+    balanceAfterMinor: last ? balanceAfterMinor : null,
+    claimedBalanceMinor: last ? claimedBalanceMinor : null,
+    owedAfterMinor: last ? owedAfterMinor : null,
+    feeMinor: feeMinor,
+    categoryId: categoryId,
+    subcategoryId: subcategoryId,
+    categoryType: categoryType,
+    isDailySpending: isDailySpending,
+    categoryIsAuto: false,
+    note: note,
+    splitWholeMinor: wholeMinor,
+    splitIndex: index,
+  );
+
+  LedgerEntry _with({
+    int? amountMinor,
+    int? feeMinor,
+    TransactionKind? kind,
+    Object? accountId = _keep,
+    Object? transferPairId = _keep,
+    Object? transferAccountId = _keep,
+    Object? exchangeCostMinor = _keep,
+    Object? categoryId = _keep,
+    Object? subcategoryId = _keep,
+    Object? categoryType = _keep,
+    Object? note = _keep,
+    Object? balanceAfterMinor = _keep,
+    Object? claimedBalanceMinor = _keep,
+    Object? owedAfterMinor = _keep,
+    bool? isDailySpending,
+    bool? categoryIsAuto,
+    bool? hiddenFromTotals,
+    int? splitWholeMinor,
+    int? splitIndex,
+  }) {
+    T keep<T>(Object? given, T own) =>
+        identical(given, _keep) ? own : given as T;
+    return LedgerEntry(
+      id: id,
+      accountId: keep(accountId, this.accountId),
+      occurredAt: occurredAt,
+      amountMinor: amountMinor ?? this.amountMinor,
+      direction: direction,
+      kind: kind ?? this.kind,
+      currency: currency,
+      feeMinor: feeMinor ?? this.feeMinor,
+      payeeId: payeeId,
+      categoryId: keep(categoryId, this.categoryId),
+      subcategoryId: keep(subcategoryId, this.subcategoryId),
+      categoryType: keep(categoryType, this.categoryType),
+      isDailySpending: isDailySpending ?? this.isDailySpending,
+      categoryIsAuto: categoryIsAuto ?? this.categoryIsAuto,
+      needsPurpose: needsPurpose,
+      transferPairId: keep(transferPairId, this.transferPairId),
+      transferAccountId: keep(transferAccountId, this.transferAccountId),
+      source: source,
+      payeeName: payeeName,
+      leakType: leakType,
+      tagIds: tagIds,
+      counterpartyName: counterpartyName,
+      counterpartyKind: counterpartyKind,
+      counterpartyValue: counterpartyValue,
+      note: keep(note, this.note),
+      balanceAfterMinor: keep(balanceAfterMinor, this.balanceAfterMinor),
+      claimedBalanceMinor: keep(claimedBalanceMinor, this.claimedBalanceMinor),
+      owedAfterMinor: keep(owedAfterMinor, this.owedAfterMinor),
+      owedDueAt: owedDueAt,
+      originalAmountMinor: originalAmountMinor,
+      originalCurrency: originalCurrency,
+      exchangeCostMinor: keep(exchangeCostMinor, this.exchangeCostMinor),
+      linkedSpaceId: linkedSpaceId,
+      heldForAccountId: heldForAccountId,
+      placeId: placeId,
+      lentLoanId: lentLoanId,
+      repaysFamilyLoan: repaysFamilyLoan,
+      reversedPair: reversedPair,
+      customerPaidMinor: customerPaidMinor,
+      hiddenFromTotals: hiddenFromTotals ?? this.hiddenFromTotals,
+      splitWholeMinor: splitWholeMinor ?? this.splitWholeMinor,
+      splitIndex: splitIndex ?? this.splitIndex,
+    );
+  }
 
   @override
   String toString() =>
       'LedgerEntry($id, ${kind.name} ${direction.name} $amountMinor $currency)';
 }
+
+const Object _keep = Object();

@@ -14,7 +14,7 @@ final upcomingBillsProvider = FutureProvider<List<UpcomingBill>>((ref) async {
   final plans = ref.watch(planRepositoryProvider);
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(from: month.startInstant, to: month.next.endInstant);
+      .categoryEntries(from: month.startInstant, to: month.next.endInstant);
   return upcomingBills(
     thisMonth: await plans.monthPlan(month),
     nextMonth: await plans.monthPlan(month.next),

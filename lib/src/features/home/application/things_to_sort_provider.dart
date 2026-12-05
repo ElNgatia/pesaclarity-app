@@ -24,6 +24,7 @@ import '../../settings/application/week_start_provider.dart';
 import '../../sms/application/read_again.dart';
 import '../../spaces/application/restore_check_providers.dart';
 import '../../spaces/application/spaces_providers.dart';
+import '../../split/application/split_providers.dart';
 import '../../support/application/support_providers.dart';
 import '../../support/domain/support.dart';
 import 'goal_dips_provider.dart';
@@ -109,6 +110,12 @@ final thingsToSortProvider = Provider<List<SortThing>>((ref) {
   }
   for (final dip in ref.watch(goalDipsProvider).value ?? const <GoalDip>[]) {
     if (!dip.seen) things.add(SortThing(needs, '${dip.goal.name} dipped'));
+  }
+  final asks = ref.watch(splitAsksProvider).value?.length ?? 0;
+  if (asks > 0) {
+    things.add(
+      SortThing(needs, '$asks ${asks == 1 ? 'split' : 'splits'} to check'),
+    );
   }
   final skipped = ref.watch(skippedKeysProvider);
   bool shown(String name) => !skipped.contains(skippedThingKey(name));

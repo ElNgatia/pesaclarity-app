@@ -1765,3 +1765,64 @@ class SkippedItems extends Table {
   @override
   Set<Column> get primaryKey => {key};
 }
+
+/// The parts of a split payment, such as rent and water paid together. A
+/// payment with parts counts in each part's category; they add up to its
+/// amount, its fee aside.
+@DataClassName('TransactionPartRow')
+class TransactionParts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get transactionId =>
+      integer().references(Transactions, #id, onDelete: KeyAction.cascade)();
+
+  /// The part's place in the split, from 0.
+  IntColumn get position => integer()();
+  IntColumn get amountMinor => integer()();
+  IntColumn get categoryId => integer().nullable().references(
+    Categories,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+  TextColumn get note => text().nullable()();
+
+  /// Another space the part belongs to; null for this space.
+  TextColumn get spaceId => text().nullable()();
+}
+
+/// "Split every payment to this payee like this": a remembered split that
+/// new payments to [payeeId] take by themselves.
+@DataClassName('SplitRuleRow')
+class SplitRules extends Table {
+  IntColumn get payeeId =>
+      integer().references(Payees, #id, onDelete: KeyAction.cascade)();
+
+  /// `SplitRule.toJson`.
+  TextColumn get rule => text()();
+
+  /// Leave a payment unsplit and ask when the split looks off.
+  BoolColumn get askIfOff => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {payeeId};
+}
+
+/// The parts of a Plan bill, such as Rent and Water inside House. A part
+/// with no amount plans for about what it came to over the last 3 months.
+@DataClassName('BillPartRow')
+class BillParts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get recurringId =>
+      integer().references(Recurring, #id, onDelete: KeyAction.cascade)();
+  IntColumn get position => integer()();
+  TextColumn get name => text().withLength(min: 1, max: 80)();
+  IntColumn get categoryId => integer().nullable().references(
+    Categories,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+
+  /// The fixed amount, or for an "about" part, what it plans for until
+  /// there are months to average.
+  IntColumn get amountMinor => integer()();
+  BoolColumn get isAbout => boolean().withDefault(const Constant(false))();
+}

@@ -1,11 +1,14 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/categories/default_categories.dart';
 import '../../domain/categories/subcategories.dart';
 import '../../domain/export/export_tables.dart';
 import '../../domain/payees/payee_identifier.dart';
+import '../../domain/split/split_payment.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
+import 'split_repository.dart';
 
 /// Reads everything exports need, with names already looked up.
 abstract interface class ExportRepository {
@@ -75,6 +78,7 @@ class DriftExportRepository implements ExportRepository {
       }
     }
 
+    final split = await SplitRepository(_db).partsOf();
     final query =
         _db.select(t).join([
             innerJoin(_db.accounts, _db.accounts.id.equalsExp(t.accountId)),
@@ -115,6 +119,16 @@ class DriftExportRepository implements ExportRepository {
             receiptNo: r.receiptNo,
             isOwnTransfer: r.transferPairId != null,
             isHidden: r.hiddenFromTotals,
+            parts: [
+              for (final p in split[r.id] ?? const <TransactionPart>[])
+                if (categories[p.categoryId] ?? uncategorisedName
+                    case final category)
+                  (
+                    name: p.note ?? category,
+                    category: category,
+                    amountMinor: p.amountMinor,
+                  ),
+            ],
           );
         }(),
     ];

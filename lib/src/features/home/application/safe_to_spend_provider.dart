@@ -39,7 +39,7 @@ final safeToSpendTodayProvider = FutureProvider<SafeToSpend?>((ref) async {
   final from = historyStart.isBefore(first) ? historyStart : first;
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(
+      .categoryEntries(
         from: from.startInstant,
         to: today.addDays(1).startInstant,
       );

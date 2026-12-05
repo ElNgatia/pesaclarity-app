@@ -1,5 +1,6 @@
 import '../../core/export/export_table.dart';
 import '../../core/money/money.dart';
+import '../../core/money/money_format.dart';
 import '../categories/default_categories.dart';
 import '../enums.dart';
 import '../tags/tag_totals.dart';
@@ -25,6 +26,7 @@ class ExportTransaction {
     this.receiptNo,
     this.isOwnTransfer = false,
     this.isHidden = false,
+    this.parts = const [],
   }) : currency = currency ?? BaseCurrency.code;
 
   final int id;
@@ -58,6 +60,10 @@ class ExportTransaction {
   /// Hidden from totals (decision 0036): still exported, and marked.
   final bool isHidden;
 
+  /// A split payment's parts: name (or category), category and amount.
+  /// Empty when it is not split.
+  final List<({String name, String category, int amountMinor})> parts;
+
   /// The name to show for the other party.
   String get party =>
       payeeName ?? counterpartyName ?? counterpartyValue ?? kindLabel(kind);
@@ -85,6 +91,8 @@ ExportTable transactionsTable(
     'Hidden from totals',
     'Receipt',
     'Source',
+    // Last, so the columns before it stay where they were.
+    'Parts',
   ],
   rows: [
     for (final t in transactions)
@@ -109,6 +117,13 @@ ExportTable transactionsTable(
         t.isHidden ? 'Yes' : null,
         t.receiptNo,
         sourceLabel(t.source),
+        t.parts.isEmpty
+            ? null
+            : [
+                for (final p in t.parts)
+                  '${p.name}: ${p.category} '
+                      '${formatMoney(Money(p.amountMinor, currency: t.currency), withCurrency: false)}',
+              ].join('; '),
       ],
   ],
 );
