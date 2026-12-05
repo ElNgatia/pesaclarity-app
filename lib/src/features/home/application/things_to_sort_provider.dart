@@ -15,6 +15,7 @@ import '../../accounts/application/my_accounts_providers.dart';
 import '../../app_status/application/app_status_providers.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../income/application/income_providers.dart';
+import '../../invoices/application/invoice_payments.dart';
 import '../../onboarding/application/about_you_providers.dart';
 import '../../plan/application/budget_alert_providers.dart';
 import '../../review/application/review_providers.dart';
@@ -94,6 +95,17 @@ final thingsToSortProvider = Provider<List<SortThing>>((ref) {
   }
   for (final alert in ref.watch(nearBudgetAlertsProvider)) {
     things.add(SortThing(needs, '${alert.name} at ${alert.usedPercent}%'));
+  }
+  final certificates = ref.watch(missingCertificatesProvider);
+  if (certificates > 0) {
+    things.add(
+      SortThing(
+        needs,
+        certificates == 1
+            ? 'a withholding certificate'
+            : '$certificates withholding certificates',
+      ),
+    );
   }
   for (final dip in ref.watch(goalDipsProvider).value ?? const <GoalDip>[]) {
     if (!dip.seen) things.add(SortThing(needs, '${dip.goal.name} dipped'));

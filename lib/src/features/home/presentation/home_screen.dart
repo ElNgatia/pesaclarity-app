@@ -7,6 +7,7 @@ import '../../../core/money/money_format.dart';
 import '../../../core/perf/startup_timeline.dart';
 import '../../../core/time/clock.dart';
 import '../../../domain/books/business_report.dart';
+import '../../../domain/documents/invoice.dart';
 import '../../../domain/hours/hours.dart';
 import '../../../domain/income/income_sources.dart';
 import '../../../domain/ledger/activity_feed.dart';
@@ -29,6 +30,7 @@ import '../../contracts/application/engagement_providers.dart';
 import '../../hours/application/hours_providers.dart';
 import '../../hours/presentation/log_hours_sheet.dart';
 import '../../income/application/income_providers.dart';
+import '../../invoices/application/invoice_providers.dart';
 import '../../profile/presentation/profile_photo_widgets.dart';
 import '../../review/presentation/review_spike_card.dart';
 import '../../sales/application/sales_providers.dart';
@@ -583,10 +585,18 @@ class _HoursCards extends ConsumerWidget {
     final week = ref.watch(weekHoursProvider(weekStart(today))).value;
     final unbilled = ref.watch(unbilledHoursProvider).value ?? const [];
     final others = ref.watch(otherToBillProvider).value ?? const [];
+    final owed = ref.watch(owedTotalsProvider);
+    final open = [
+      for (final v
+          in ref.watch(invoicesProvider).value ?? const <InvoiceView>[])
+        if (v.status != InvoiceStatus.paid) v,
+    ];
+    final owes = owed != null && owed.waitingMinor > 0;
     if (week == null ||
-        (week.entries.isEmpty && unbilled.isEmpty && others.isEmpty)) {
+        (week.entries.isEmpty && unbilled.isEmpty && others.isEmpty && !owes)) {
       return const SizedBox.shrink();
     }
+    final late = open.where((v) => v.status == InvoiceStatus.overdue).length;
     final unbilledMinutes = unbilled.fold(0, (sum, e) => sum + e.minutes);
     final currencies = {for (final o in others) o.amount.currency};
     final othersText = currencies.length == 1
@@ -638,6 +648,25 @@ class _HoursCards extends ConsumerWidget {
                 onTap: () => context.push(
                   unbilledMinutes > 0 ? AppRoutes.hoursWeek : AppRoutes.stock,
                 ),
+              ),
+            ],
+            if (owes) ...[
+              const Divider(height: 1),
+              ListTile(
+                key: const Key('today-owed'),
+                title: const Text('Owed to you'),
+                subtitle: Text(
+                  [
+                    if (late > 0) '$late overdue',
+                    if (open.length > late) '${open.length - late} not yet due',
+                  ].join(' · '),
+                  style: muted,
+                ),
+                trailing: _AmountThen(
+                  '${owed.approx ? '≈ ' : ''}'
+                  '${_plain(context, owed.waitingMinor)}',
+                ),
+                onTap: () => context.push(AppRoutes.invoices),
               ),
             ],
           ],

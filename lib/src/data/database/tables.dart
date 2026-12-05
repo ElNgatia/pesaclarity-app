@@ -1443,6 +1443,49 @@ class Invoices extends Table {
   /// The credit sale that holds what the client owes.
   IntColumn get saleId => integer().nullable()();
   DateTimeColumn get createdAt => dateTime()();
+
+  /// The account [payTo] names, so money into it can be matched; null for
+  /// the usual way to pay.
+  IntColumn get payToAccountId => integer().nullable()();
+
+  /// When the client's withholding certificate came; null while waiting.
+  DateTimeColumn get certificateOn => dateTime().nullable()();
+}
+
+/// A payment on an invoice: how much of it is paid, and, for one in a
+/// foreign currency, what arrived, what landed and at what rates.
+@DataClassName('InvoicePaymentRecord')
+class InvoicePayments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get invoiceId =>
+      integer().references(Invoices, #id, onDelete: KeyAction.cascade)();
+
+  /// The money in it came with; null when it is not in an account.
+  IntColumn get transactionId => integer().nullable()();
+  DateTimeColumn get paidOn => dateTime()();
+
+  /// How much of the invoice it pays, in the invoice's currency.
+  IntColumn get appliedMinor => integer()();
+
+  /// What was invoiced (after withholding) and what arrived, in the
+  /// invoice's currency.
+  IntColumn get invoicedMinor => integer()();
+  IntColumn get arrivedMinor => integer()();
+
+  /// What landed, in [receivedCurrency].
+  IntColumn get receivedMinor => integer()();
+  TextColumn get receivedCurrency => text()();
+
+  /// The bank's rate and the reference rate, in millionths.
+  IntColumn get bankRateMicros => integer()();
+  IntColumn get referenceRateMicros => integer()();
+
+  /// Paid against the invoice's credit sale, which counts it.
+  BoolColumn get onSale => boolean().withDefault(const Constant(false))();
+
+  /// The person counts the bank costs as a bank charge for tax.
+  BoolColumn get bankCharge => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
 }
 
 /// One line of an invoice: fees (hours or items) or a cost passed on.

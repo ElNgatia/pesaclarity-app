@@ -27,6 +27,7 @@ import '../../categoriser/presentation/category_suggestion_sheet.dart';
 import '../../currency/presentation/payment_rate_card.dart';
 import '../../documents/presentation/receipt_sheet.dart';
 import '../../income/presentation/what_was_this_sheet.dart';
+import '../../invoices/presentation/invoice_payment_widgets.dart';
 import '../../lending/application/lending_actions.dart';
 import '../../lending/application/lending_providers.dart';
 import '../../lending/presentation/loan_from_transaction.dart';
@@ -291,6 +292,7 @@ class _Body extends ConsumerWidget {
           outflow: !isIn,
           onEdit: () => showEditTransactionSheet(context, detail.manualEntry),
         ),
+        if (isIn) InvoiceSuggestionCard(transactionId: r.id),
         const SizedBox(height: 16),
         PaymentRateCard(r),
         Card(

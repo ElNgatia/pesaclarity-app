@@ -352,6 +352,7 @@ class ContractActions {
       ],
       hourIds: bill.entryIds,
       payTo: payTo == null ? null : payToText(payTo, bank: bank),
+      payToAccountId: payTo?.id,
     );
   }
 
@@ -396,6 +397,7 @@ class ContractActions {
             ],
       hourIds: bill.entryIds,
       payTo: payTo == null ? null : payToText(payTo, bank: bank),
+      payToAccountId: payTo?.id,
       billsFor: retainerBillsFor(c.id!, month.month.key),
     );
   }

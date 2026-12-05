@@ -15,6 +15,7 @@ import '../../../data/repositories/sales_repository.dart';
 import '../../../data/repositories/tax_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/documents/invoice.dart';
+import '../../../domain/documents/invoice_payment.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/hours/hours.dart';
 import '../../../domain/sales/sale_parts.dart';
@@ -31,11 +32,27 @@ class InvoiceView {
     required this.paidMinor,
     required this.status,
     this.attached = 0,
+    this.payments = const [],
   });
 
   final StoredInvoice invoice;
   final int paidMinor;
   final InvoiceStatus status;
+
+  /// The payments recorded on it, oldest first.
+  final List<InvoicePayment> payments;
+
+  /// The day it was paid in full; null while open or with no payment
+  /// recorded.
+  CalendarDate? get paidOn =>
+      status == InvoiceStatus.paid ? payments.lastOrNull?.paidOn : null;
+
+  /// Its withholding certificate's status; null when nothing is withheld.
+  CertificateStatus? get certificate => invoice.totals.withheldMinor <= 0
+      ? null
+      : invoice.certificateOn == null
+      ? CertificateStatus.waiting
+      : CertificateStatus.received;
 
   /// How many documents go with it.
   final int attached;
@@ -55,18 +72,27 @@ final invoicesProvider = FutureProvider<List<InvoiceView>>((ref) async {
   final attached = await ref
       .watch(documentsRepositoryProvider)
       .attachmentCounts();
+  final payments = <int, List<InvoicePayment>>{};
+  for (final p in await repo.payments()) {
+    payments.putIfAbsent(p.invoiceId, () => []).add(p);
+  }
   return [
     for (final i in await repo.all())
       () {
         // What the client pays is the invoice less what they withhold; the
         // withheld share is paid as tax, so it counts as paid here too.
         final onSale = paid[i.saleId] ?? 0;
+        final own = payments[i.id] ?? const <InvoicePayment>[];
+        final apart = own
+            .where((p) => !p.onSale)
+            .fold(0, (sum, p) => sum + p.appliedMinor);
         final paidMinor = onSale >= i.totals.totalMinor
             ? i.totals.toPayMinor
-            : onSale;
+            : onSale + apart;
         return InvoiceView(
           i,
           paidMinor: paidMinor,
+          payments: own,
           attached: attached[i.id] ?? 0,
           status: invoiceStatus(
             toPayMinor: i.totals.toPayMinor,
@@ -267,10 +293,7 @@ class InvoicesController {
       for (final a in await _ref.read(accountsRepositoryProvider).openings())
         a.id: a.type,
     };
-    final linked = {
-      ...await _ref.read(salesRepositoryProvider).linkedTransactions(),
-      ...await _ref.read(quickRecordsRepositoryProvider).linkedTransactions(),
-    };
+    final linked = await linkedMoneyIn(_ref);
     final used = <int>{};
     var settled = 0;
     for (final v in open.reversed) {
@@ -285,12 +308,28 @@ class InvoicesController {
                     types[e.accountId] == AccountType.bank) &&
                 !e.occurredAt.isBefore(i.issuedOn.startInstant) &&
                 e.amountMinor == i.totals.toPayMinor &&
-                _sameClient(e.payeeName ?? e.counterpartyName, i.client),
+                sameClient(e.payeeName ?? e.counterpartyName, i.client),
           )
           .firstOrNull;
       if (match == null) continue;
       used.add(match.id);
       await _ref.read(salesControllerProvider).customerPaidBy(match, i.client);
+      await _ref.read(invoicesRepositoryProvider).addPayments([
+        InvoicePayment(
+          invoiceId: i.id,
+          transactionId: match.id,
+          paidOn: CalendarDate.local(match.occurredAt),
+          appliedMinor: i.totals.toPayMinor,
+          onSale: true,
+          breakdown: FxBreakdown.of(
+            invoiceCurrency: i.currency,
+            receivedCurrency: i.currency,
+            invoicedMinor: i.totals.toPayMinor,
+            arrivedMinor: match.amountMinor,
+            receivedMinor: match.amountMinor,
+          ),
+        ),
+      ], at: _ref.read(clockProvider)());
       if (i.totals.withheldMinor > 0) {
         await _ref
             .read(taxRepositoryProvider)
@@ -306,12 +345,13 @@ class InvoicesController {
   }
 }
 
-/// Whether [sender] names [client]: their first words agree.
-bool _sameClient(String? sender, String client) {
-  if (sender == null) return false;
-  String first(String s) => s.trim().toLowerCase().split(RegExp(r'\s+')).first;
-  return first(sender) == first(client);
-}
+/// The money in already taken for a sale, a record or an invoice.
+Future<Set<int>> linkedMoneyIn(Ref ref) async => {
+  ...await ref.read(salesRepositoryProvider).linkedTransactions(),
+  ...await ref.read(quickRecordsRepositoryProvider).linkedTransactions(),
+  for (final p in await ref.read(invoicesRepositoryProvider).payments())
+    ?p.transactionId,
+};
 
 final invoicesControllerProvider = Provider<InvoicesController>(
   InvoicesController.new,

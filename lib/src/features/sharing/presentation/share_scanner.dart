@@ -45,9 +45,19 @@ String? scannedProblem(String? text, ShareCodeKind expect) {
 
 /// The camera, full screen, until a code of the right kind is read.
 class ShareScanScreen extends StatefulWidget {
-  const ShareScanScreen({required this.expect, super.key});
+  const ShareScanScreen({
+    required this.expect,
+    this.title,
+    this.problemOf,
+    super.key,
+  });
 
   final ShareCodeKind expect;
+
+  /// For a code other than a share code: the bar's title, and why a
+  /// scanned text is not the code wanted (null when it is).
+  final String? title;
+  final String? Function(String? text)? problemOf;
 
   @override
   State<ShareScanScreen> createState() => _ShareScanScreenState();
@@ -75,7 +85,10 @@ class _ShareScanScreenState extends State<ShareScanScreen> {
     final join = widget.expect == ShareCodeKind.joinRequest;
     return Scaffold(
       appBar: AppBar(
-        title: Text(join ? 'Scan their join request' : 'Scan the invite'),
+        title: Text(
+          widget.title ??
+              (join ? 'Scan their join request' : 'Scan the invite'),
+        ),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,7 +119,11 @@ class _ShareScanScreenState extends State<ShareScanScreen> {
               onDetect: (capture) {
                 if (_done) return;
                 final text = capture.barcode.text;
-                final problem = scannedProblem(text, widget.expect);
+                final problem =
+                    widget.problemOf?.call(text) ??
+                    (widget.problemOf == null
+                        ? scannedProblem(text, widget.expect)
+                        : null);
                 if (problem == null) {
                   _done = true;
                   Navigator.of(context).pop(text.trim());

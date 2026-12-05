@@ -14,6 +14,7 @@ import '../../accounts/presentation/line_questions.dart';
 import '../../app_status/presentation/app_notice_cards.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../habits/presentation/habits_home_cards.dart';
+import '../../invoices/application/invoice_payments.dart';
 import '../../onboarding/presentation/about_you_cards.dart';
 import '../../plan/presentation/budget_alert_cards.dart';
 import '../../review/presentation/skip_widgets.dart';
@@ -76,6 +77,7 @@ class ThingsToSortScreen extends ConsumerWidget {
                 onTap: () => context.go(AppRoutes.plan),
               ),
             const GoalDipCards(),
+            const _CertificatesCard(),
             SkipThing(
               name: restoreCheckThing,
               title: 'The restore check',
@@ -110,6 +112,30 @@ class ThingsToSortScreen extends ConsumerWidget {
             const AppNoticeCards(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Invoices paid with tax withheld whose certificate has not come.
+class _CertificatesCard extends ConsumerWidget {
+  const _CertificatesCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(missingCertificatesProvider);
+    if (count == 0) return const SizedBox.shrink();
+    return Card(
+      child: ListTile(
+        key: const Key('sort-certificates'),
+        title: Text(
+          count == 1
+              ? 'A withholding certificate to collect'
+              : '$count withholding certificates to collect',
+        ),
+        subtitle: const Text('Ask the client; mark it received on the invoice'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.push(AppRoutes.invoices),
       ),
     );
   }

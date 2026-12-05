@@ -26,6 +26,7 @@ import '../../ask/presentation/ask_entry.dart';
 import '../../ask/presentation/ask_strings.dart';
 import '../../home/application/health_index_provider.dart';
 import '../../home/presentation/your_month_section.dart';
+import '../../wrapped/presentation/your_years_screen.dart';
 import '../application/insights_providers.dart';
 import '../application/insights_report.dart';
 import '../application/month_labels.dart';
@@ -236,6 +237,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
         const SizedBox(height: 8),
       ] else
         const SizedBox(height: Layout.cardGap),
+      const YourYearsTile(),
       if (!summary.hasData)
         const _EmptyCard()
       else ...[

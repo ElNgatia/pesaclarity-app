@@ -21,6 +21,7 @@ import '../features/sms/application/sms_capture_providers.dart';
 import '../features/spaces/application/business_setup_providers.dart';
 import '../features/spaces/application/spaces_providers.dart';
 import '../features/spaces/presentation/money_repair_sheets.dart';
+import '../features/wrapped/presentation/your_years_screen.dart';
 import '../shared/accessibility.dart';
 import '../shared/semantic_ids.dart';
 import '../theme/pesa_colors.dart';
@@ -219,6 +220,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.listen(saleMatcherProvider, (_, _) {});
     ref.listen(invoiceMatcherProvider, (_, _) {});
     ref.listen(personalPayMatcherProvider, (_, _) {});
+    openYourYearOnce(context, ref);
     // Records from before money between spaces, put right once, and what
     // that changed (decision 0027, section 8).
     ref.listen(moneyRepairProvider, (_, next) {

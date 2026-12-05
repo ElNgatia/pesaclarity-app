@@ -43,6 +43,7 @@ import '../features/hours/presentation/hours_screen.dart';
 import '../features/income/presentation/income_sources_screen.dart';
 import '../features/income/presentation/week_by_week_screen.dart';
 import '../features/insights/presentation/category_breakdown_screen.dart';
+import '../features/invoices/presentation/invoice_payment_screen.dart';
 import '../features/invoices/presentation/invoices_screen.dart';
 import '../features/invoices/presentation/make_invoice_screen.dart';
 import '../features/lending/presentation/lending_screen.dart';
@@ -88,6 +89,8 @@ import '../features/subscriptions/presentation/subscriptions_screen.dart';
 import '../features/support/presentation/gifts_screen.dart';
 import '../features/support/presentation/support_screen.dart';
 import '../features/tax/presentation/tax_screen.dart';
+import '../features/wrapped/presentation/your_year_screen.dart';
+import '../features/wrapped/presentation/your_years_screen.dart';
 import 'app_page.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
@@ -139,6 +142,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       AppRoute(
         path: AppRoutes.chooseSpace,
         builder: (context, state) => const ChooseSpaceScreen(),
+      ),
+      AppRoute(
+        path: '/your-year/:year',
+        builder: (context, state) =>
+            YourYearScreen(year: int.parse(state.pathParameters['year']!)),
+      ),
+      AppRoute(
+        path: AppRoutes.yourYears,
+        builder: (context, state) => const YourYearsScreen(),
       ),
       AppRoute(
         path: AppRoutes.closeDay,
@@ -625,6 +637,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                         path: 'new',
                         builder: (context, state) => MakeInvoiceScreen(
                           client: state.uri.queryParameters['client'],
+                        ),
+                      ),
+                      AppRoute(
+                        path: 'payment',
+                        builder: (context, state) => InvoicePaymentScreen(
+                          invoiceIds: [
+                            for (final id
+                                in (state.uri.queryParameters['ids'] ?? '')
+                                    .split(','))
+                              ?int.tryParse(id),
+                          ],
+                          transactionId: int.tryParse(
+                            state.uri.queryParameters['money'] ?? '',
+                          ),
                         ),
                       ),
                     ],

@@ -25,6 +25,7 @@ import '../../plan/presentation/budget_alert_cards.dart';
 import '../../review/presentation/review_spike_card.dart';
 import '../../settings/application/week_start_provider.dart';
 import '../../support/presentation/support_card.dart';
+import '../../wrapped/presentation/your_years_screen.dart';
 import '../application/home_period_providers.dart';
 import '../application/home_safe_provider.dart';
 import '../application/things_to_sort_provider.dart';
@@ -73,6 +74,7 @@ class PersonalHome extends ConsumerWidget {
         ),
         const _SafeToday(),
         const WithinDailyAmountCard(),
+        const YourYearHomeCard(),
         const BalanceWarningLine(),
         SectionLabel(
           view?.sincePayday ?? false ? 'Since payday' : 'This month',

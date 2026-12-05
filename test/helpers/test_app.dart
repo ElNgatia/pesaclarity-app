@@ -26,6 +26,7 @@ import 'package:pesaclarity/src/features/sms/application/sms_capture_providers.d
 import 'package:pesaclarity/src/features/sms/application/sms_ingestor.dart';
 import 'package:pesaclarity/src/features/sms/data/sms_source.dart';
 import 'package:pesaclarity/src/features/statements/application/statement_importer.dart';
+import 'package:pesaclarity/src/features/wrapped/application/wrapped_providers.dart';
 import 'package:pesaclarity/src/routing/app_shell.dart';
 import 'package:pesaclarity/src/shared/widgets/form_fields.dart';
 import 'package:pesaclarity/src/shared/widgets/marks.dart';
@@ -69,7 +70,8 @@ AppDatabase openTestDatabase() {
 /// Pumps the whole app on [db], as if launched fresh, with [sms] (an empty
 /// inbox by default) in place of the phone's messages, fakes for
 /// notifications and email unless given, and any [overrides]. Without [auth]
-/// the build behaves as one with no server configured.
+/// the build behaves as one with no server configured. "Your year" opens
+/// by itself only with [yourYearOpens].
 ///
 /// App lock reads its settings from [secureStore] (empty, so no lock, by
 /// default) and uses [biometrics] in place of the fingerprint prompt.
@@ -86,6 +88,7 @@ Future<void> pumpApp(
   SecureStore? secureStore,
   BiometricAuthenticator? biometrics,
   String region = 'KE',
+  bool yourYearOpens = false,
   List<Override> overrides = const [],
 }) async {
   await tester.pumpWidget(
@@ -118,6 +121,10 @@ Future<void> pumpApp(
         privacyPolicyProvider.overrideWithValue(AsyncData(bundledPolicy())),
         // A Kenyan phone unless given, so setup suggests KES.
         deviceRegionProvider.overrideWithValue(region),
+        // Tests run on the real date: in December "Your year" would open
+        // over whatever they check, unless a test asks for it.
+        if (!yourYearOpens)
+          wrapOpensItselfProvider.overrideWith((ref) async => null),
         ...overrides,
       ],
       child: const PesaClarityApp(),

@@ -11,6 +11,10 @@ dependencies:
   flutter:
     sdk: flutter
   archive: ^4.6.0
+  # The optional "Your year" sounds (assets/sounds, made by
+  # tool/make_sounds.py). Plain Kotlin and Swift over the platforms' own
+  # players: no native library or Google service, so the foss build keeps it.
+  audioplayers: ^6.8.1
   barcode: ^2.2.9
   # Reads join requests and invites from the other phone's QR code.
   # zxing-cpp, compiled from source by its build, with the camera plugin
@@ -81,6 +85,8 @@ flutter:
   assets:
     - assets/policy/
     - assets/tax/
+    # Made by tool/make_sounds.py from sine waves: no one else's rights.
+    - assets/sounds/
     # Ask's question reader, exported by pesaclarity-ml (akili ask-reader).
     - assets/models/ask/
     # The message reader, exported by pesaclarity-ml (akili reader).

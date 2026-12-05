@@ -19,6 +19,12 @@ abstract final class AppRoutes {
 
   static const home = '/home';
 
+  /// "Your year" for [year], played as a story.
+  static String yourYear(int year) => '/your-year/$year';
+
+  /// Every year with transactions, each with its story.
+  static const yourYears = '/your-years';
+
   /// "Which space?" after unlocking, when the app is set to ask.
   static const chooseSpace = '/choose-space';
 
@@ -174,6 +180,19 @@ abstract final class AppRoutes {
   static String newInvoice({String? client}) => Uri(
     path: '/people/invoices/new',
     queryParameters: client == null ? null : {'client': client},
+  ).toString();
+
+  /// Recording a payment on [invoiceIds], with the money in
+  /// [transactionId] when known.
+  static String invoicePayment(
+    Iterable<int> invoiceIds, {
+    int? transactionId,
+  }) => Uri(
+    path: '/people/invoices/payment',
+    queryParameters: {
+      'ids': invoiceIds.join(','),
+      'money': ?transactionId?.toString(),
+    },
   ).toString();
 
   /// A client's contract, new or to edit.
