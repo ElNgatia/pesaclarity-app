@@ -2,6 +2,21 @@
 
 All notable changes to the app. Versions follow [semantic versioning](https://semver.org): until 1.0, a `feat` bumps the minor version and a `fix` the patch. Entries from 0.2.0 on are written by release-please from commit titles (pull request titles until pull requests into `dev` were rebase-merged).
 
+## [0.5.17](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.16...v0.5.17) (2026-12-05)
+
+
+### Features
+
+* **contracts:** consultant contracts, month grid and contract invoices (phase 1) ([#557](https://github.com/pesaclarity/pesaclarity-app/issues/557)) ([9eaf4d1](https://github.com/pesaclarity/pesaclarity-app/commit/9eaf4d10260f49198165c7b7edc2126daca7b35a))
+* My plan ([#549](https://github.com/pesaclarity/pesaclarity-app/issues/549)) ([73c0d7d](https://github.com/pesaclarity/pesaclarity-app/commit/73c0d7de0f0ae045cc639632817990620f627b6f))
+* **services:** how you charge, monthly retainers and jobs by milestone ([#561](https://github.com/pesaclarity/pesaclarity-app/issues/561)) ([3c2f63e](https://github.com/pesaclarity/pesaclarity-app/commit/3c2f63eb7e72a2e6d56008ce4f48a298f5002229))
+
+
+### Fixes
+
+* **contracts:** foreign invoices in owed totals, an invoice a currency, bank details ([#558](https://github.com/pesaclarity/pesaclarity-app/issues/558)) ([69c1005](https://github.com/pesaclarity/pesaclarity-app/commit/69c10052a7a7f733ac78975dd77a6d410cf97eb4))
+* **contracts:** month grid keeps the day fixed and scrolls projects and Hrs; contrast check measures where text is drawn ([#559](https://github.com/pesaclarity/pesaclarity-app/issues/559)) ([2dcb901](https://github.com/pesaclarity/pesaclarity-app/commit/2dcb9013e0028680ff772431ec5b2cbc8b77ff6d))
+
 ## [0.5.16](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.15...v0.5.16) (2026-12-02)
 
 
