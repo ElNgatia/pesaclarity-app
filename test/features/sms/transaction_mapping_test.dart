@@ -73,6 +73,29 @@ void main() {
     );
   });
 
+  test('a full Fuliza repayment leaves nothing owed', () {
+    // Synthetic message in M-Pesa's "fully pay" wording, read by the real
+    // bundled pack, whose rule settles the debt (engine 0.5.0).
+    final parsed = _parse(
+      SmsMessage(
+        sender: 'MPESA',
+        body:
+            'TJC0000009 Confirmed. Ksh 1,010.00 from your M-PESA has been '
+            'used to fully pay your outstanding Fuliza M-PESA. Available '
+            'Fuliza M-PESA limit is Ksh 2,000.00. M-PESA balance is '
+            'Ksh 490.00.',
+        receivedAt: DateTime.utc(2026, 10, 27, 6),
+      ),
+    );
+    expect(parsed.type, TransactionType.fulizaRepayment);
+    expect(parsed.owedMinor, 0);
+
+    final row = transactionFromParsed(parsed, accountId: 7);
+    expect(row.kind.value, TransactionKind.fulizaRepayment);
+    expect(row.amountMinor.value, 101000);
+    expect(row.owedAfterMinor.value, 0);
+  });
+
   test('normalises counterparties so payees apply', () {
     expect(
       counterpartyIdentifier(_parse(mpesaTill())),
