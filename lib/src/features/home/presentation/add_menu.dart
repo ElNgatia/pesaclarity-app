@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/widgets/app_sheet.dart';
+import '../../../shared/widgets/pressable.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../activity/presentation/add_transaction_sheet.dart';
 import '../../sales/presentation/records_sheets.dart';
@@ -101,23 +102,26 @@ class MainAddButton extends ConsumerWidget {
         button: true,
         label: tooltip,
         excludeSemantics: true,
-        child: Material(
-          key: const Key('home-add'),
-          color: scheme.primary,
-          shape: const CircleBorder(),
-          // A soft lift in light; flat in dark.
-          elevation: PesaColors.of(context).floatingElevation,
-          shadowColor: const Color(0x40000000),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => business
-                ? context.push(AppRoutes.sell)
-                : canImport
-                ? showAddMenu(context)
-                : showAddTransactionSheet(context),
-            child: SizedBox.square(
-              dimension: size,
-              child: Icon(Icons.add, size: 28, color: scheme.onPrimary),
+        child: Pressable(
+          haptic: true,
+          child: Material(
+            key: const Key('home-add'),
+            color: scheme.primary,
+            shape: const CircleBorder(),
+            // A soft lift in light; flat in dark.
+            elevation: PesaColors.of(context).floatingElevation,
+            shadowColor: const Color(0x40000000),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => business
+                  ? context.push(AppRoutes.sell)
+                  : canImport
+                  ? showAddMenu(context)
+                  : showAddTransactionSheet(context),
+              child: SizedBox.square(
+                dimension: size,
+                child: Icon(Icons.add, size: 28, color: scheme.onPrimary),
+              ),
             ),
           ),
         ),

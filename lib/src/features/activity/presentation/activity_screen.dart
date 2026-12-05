@@ -34,6 +34,7 @@ import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../shared/widgets/swipe_to_sort.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
@@ -67,6 +68,7 @@ import '../../split/presentation/split_row.dart';
 import '../../split/presentation/split_screen.dart';
 import '../application/activity_providers.dart';
 import 'move_chosen.dart';
+import 'search_suggestions.dart';
 
 /// The names of [accounts] by id.
 Map<int, String> _names(Map<int, AccountInfo> accounts) => {
@@ -114,6 +116,9 @@ class ActivityScreen extends ConsumerStatefulWidget {
 class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   late var _filter = widget.initialFilter;
   final _search = TextEditingController();
+
+  /// While the search field has focus, searches to try show under it.
+  final _searchFocus = FocusNode();
   var _pages = 1;
 
   /// Transactions chosen with a long press, to move to another space.
@@ -128,8 +133,22 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _searchFocus.addListener(() => setState(() {}));
+  }
+
+  /// Searches for [name], picked from the suggestions.
+  void _pick(String name) {
+    _search.text = name;
+    _update((f) => f.copyWith(query: name));
+    _searchFocus.unfocus();
+  }
+
+  @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -255,6 +274,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
         MoveChosenBar(chosen: _chosen, onDone: () => setState(_chosen.clear)),
       TextField(
         controller: _search,
+        focusNode: _searchFocus,
         onChanged: (q) => _update((f) => f.copyWith(query: q)),
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
@@ -272,6 +292,12 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 ),
         ),
       ),
+      if (_searchFocus.hasFocus || _filter.query.isNotEmpty)
+        SearchSuggestions(
+          entries: entries,
+          query: _filter.query,
+          onPick: _pick,
+        ),
       const SizedBox(height: 12),
       _Filters(
         filter: _filter,
@@ -822,6 +848,7 @@ class _ActivityRow extends StatelessWidget {
         ),
         amount: _entryAmount(context, entry),
         onTap: () => showTransactionSheet(context, entry.id),
+        swipeLeft: _splitAction(context, entry),
       ),
       OwnTransferLine(:final shown) && final transfer => _row(
         context,
@@ -894,8 +921,27 @@ class _ActivityRow extends StatelessWidget {
         suggestion: name == null ? null : suggestion,
         onDetails: _detailsOf(context, entry),
       ),
+      swipeRight: name == null
+          ? null
+          : (
+              label: 'Accept $name',
+              icon: Icons.check,
+              onAction: () => onAccept(entry, suggestion!),
+            ),
+      swipeLeft: _splitAction(context, entry),
     );
   }
+
+  /// Swiping left splits money out into parts, as the transaction's own
+  /// Split button does.
+  SwipeAction? _splitAction(BuildContext context, LedgerEntry entry) =>
+      entry.isInflow || entry.transferPairId != null
+      ? null
+      : (
+          label: SplitText.action,
+          icon: Icons.call_split,
+          onAction: () => openSplit(context, entry.id),
+        );
 
   /// Opens [entry]'s full sheet in place of the quick one it was asked
   /// from, which has closed by then: from the navigator, which outlives
@@ -926,10 +972,12 @@ class _ActivityRow extends StatelessWidget {
     required Widget amount,
     Widget? trailing,
     VoidCallback? onTap,
+    SwipeAction? swipeRight,
+    SwipeAction? swipeLeft,
   }) {
     final nameStyle = Theme.of(context).textTheme.titleMedium;
     final by = line is EntryLine ? addedBy[(line as EntryLine).entry.id] : null;
-    return InkWell(
+    final tile = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Padding(
@@ -985,6 +1033,7 @@ class _ActivityRow extends StatelessWidget {
         ),
       ),
     );
+    return SwipeToSort(right: swipeRight, left: swipeLeft, child: tile);
   }
 
   Widget _amount(
