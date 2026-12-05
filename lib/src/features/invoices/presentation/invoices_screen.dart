@@ -60,14 +60,23 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     final today = CalendarDate.local(ref.watch(clockProvider)());
     String plain(int minor) =>
         moneyOrHidden(minor, hidden: hidden, withCurrency: false);
-    final open = [
-      for (final v in views ?? const <InvoiceView>[])
-        if (v.status != InvoiceStatus.paid) v,
-    ];
-    final waiting = open.fold(0, (sum, v) => sum + v.leftMinor);
-    final overdue = open
-        .where((v) => v.status == InvoiceStatus.overdue)
-        .fold(0, (sum, v) => sum + v.leftMinor);
+    // The totals are in the base currency, an invoice in another, such as
+    // a contract's, at today's rate; each other currency also shows in
+    // its own.
+    final owed =
+        ref.watch(owedTotalsProvider) ??
+        const OwedTotals(waitingMinor: 0, overdueMinor: 0);
+    String total(int minor) =>
+        owed.approx && !hidden ? 'approx ${plain(minor)}' : plain(minor);
+    String? inOwn(int Function(({int waiting, int overdue}) t) pick) {
+      final parts = [
+        for (final MapEntry(:key, :value) in owed.foreign.entries)
+          if (pick(value) > 0)
+            moneyOrHidden(pick(value), hidden: hidden, currency: key),
+      ];
+      return parts.isEmpty ? null : 'Includes ${parts.join(', ')}';
+    }
+
     final shown = [
       for (final v in views ?? const <InvoiceView>[])
         if (switch (_filter) {
@@ -106,12 +115,14 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                     FigureTile(
                       key: const Key('invoices-waiting'),
                       label: 'Waiting to be paid',
-                      value: plain(waiting),
+                      value: total(owed.waitingMinor),
+                      note: inOwn((t) => t.waiting),
                     ),
                     FigureTile(
                       key: const Key('invoices-overdue'),
                       label: 'Overdue',
-                      value: plain(overdue),
+                      value: total(owed.overdueMinor),
+                      note: inOwn((t) => t.overdue),
                     ),
                   ],
                 ),
@@ -210,7 +221,9 @@ class _InvoiceRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  plain(t.toPayMinor),
+                  i.currency == BaseCurrency.code
+                      ? plain(t.toPayMinor)
+                      : '${i.currency} ${plain(t.toPayMinor)}',
                   style: AppTypography.rowAmount(theme.colorScheme.onSurface),
                 ),
                 const SizedBox(height: 2),

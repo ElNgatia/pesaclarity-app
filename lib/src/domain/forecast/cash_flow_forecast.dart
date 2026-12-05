@@ -162,7 +162,7 @@ class CashFlowForecast {
   ///
   /// [entries] should cover today's month and the [paceWindowDays] before
   /// today. Scheduled flows come from [plan], which must be today's month;
-  /// see [scheduledFlows].
+  /// see [scheduledFlows]. A [pace] the person set replaces the learnt one.
   factory CashFlowForecast.project({
     required int balanceMinor,
     required CalendarDate today,
@@ -170,6 +170,7 @@ class CashFlowForecast {
     required Iterable<LedgerEntry> entries,
     CalendarDate? historyFrom,
     String? currency,
+    SpendingPace? pace,
   }) {
     currency ??= BaseCurrency.code;
     if (!plan.month.contains(today)) {
@@ -177,7 +178,7 @@ class CashFlowForecast {
     }
     final list = entries.where((e) => e.currency == currency).toList();
     final scheduledIds = scheduledCategoryIds(plan);
-    final pace = SpendingPace.fromHistory(
+    pace ??= SpendingPace.fromHistory(
       list,
       today: today,
       scheduledCategoryIds: scheduledIds,

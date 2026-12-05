@@ -12,6 +12,7 @@ class HourEntry {
     this.billable = true,
     this.rateMinor,
     this.invoiceId,
+    this.projectId,
   });
 
   final int id;
@@ -25,6 +26,9 @@ class HourEntry {
   /// The rate an hour.
   final int? rateMinor;
   final int? invoiceId;
+
+  /// The contract project it was logged on; null for hours logged freely.
+  final int? projectId;
 
   bool get toBill => billable && invoiceId == null;
 

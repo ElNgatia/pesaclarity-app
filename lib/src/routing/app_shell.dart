@@ -107,28 +107,51 @@ const businessTabs = [
   ),
 ];
 
-/// A services business's tabs: its customers are clients, and what it
-/// sells is services.
+/// A services business's tabs: Today, its clients, the time it bills, its
+/// invoices and Insights. Time is the Stock branch and Invoices the Money
+/// branch, each showing a services business its own screen there.
 final serviceTabs = [
+  businessTabs.first,
   for (final t in businessTabs)
-    switch (t.branch) {
-      ShellBranch.people => PillDestination(
+    if (t.branch == ShellBranch.people)
+      PillDestination(
         id: t.id,
         branch: t.branch,
         icon: t.icon,
         selectedIcon: t.selectedIcon,
         label: 'Clients',
       ),
-      ShellBranch.stock => PillDestination(
-        id: t.id,
-        branch: t.branch,
-        icon: Icons.work_outline,
-        selectedIcon: Icons.work,
-        label: 'Services',
-      ),
-      _ => t,
-    },
+  const PillDestination(
+    id: SemanticIds.navStock,
+    branch: ShellBranch.stock,
+    icon: Icons.schedule_outlined,
+    selectedIcon: Icons.schedule,
+    label: 'Time',
+  ),
+  const PillDestination(
+    id: SemanticIds.navMoney,
+    branch: ShellBranch.money,
+    icon: Icons.request_quote_outlined,
+    selectedIcon: Icons.request_quote,
+    label: 'Invoices',
+  ),
+  businessTabs.last,
 ];
+
+/// [services] for a business that sells only services, else [other]: the
+/// screen a shared branch shows.
+class ForServices extends ConsumerWidget {
+  const ForServices({required this.services, required this.other, super.key});
+
+  final Widget services;
+  final Widget other;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sells = ref.watch(businessSetupProvider).value?.sells;
+    return sells == BusinessSells.services ? services : other;
+  }
+}
 
 /// The tabs for a space of [kind]; a business that sells only [services]
 /// has clients.

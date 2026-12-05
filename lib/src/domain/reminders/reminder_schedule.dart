@@ -1,5 +1,6 @@
 import '../../core/money/money.dart';
 import '../../core/money/money_format.dart';
+import '../hours/contract.dart';
 import '../plan/month_plan.dart';
 import '../time/calendar.dart';
 import 'recurring_charges.dart';
@@ -17,6 +18,7 @@ enum ReminderKind {
   budget,
   dailyAmount,
   dailyAmountMilestone,
+  retainerInvoice,
 }
 
 /// One local notification to show at [at].
@@ -345,4 +347,36 @@ Reminder? taxReminder({
         ? 'About $amount, from your records. Pay it on KRA iTax or M-Pesa.'
         : 'An estimate from your records is on the Tax screen.',
   );
+}
+
+/// The id of a retainer's invoice-day reminder for contract [contractId].
+int retainerReminderId(int contractId) =>
+    collectReminderId + 100 + contractId % 800;
+
+/// A reminder at 9:00 local time on each retainer's next invoice day that
+/// its invoice is ready to look over and send; the app sends nothing by
+/// itself. [retainers] are each contract's id, client and day of the month.
+List<Reminder> retainerReminders({
+  required DateTime now,
+  required List<({int id, String client, int day})> retainers,
+}) {
+  final local = now.toLocal();
+  final today = CalendarDate(local.year, local.month, local.day);
+  DateTime nine(CalendarDate d) => DateTime(d.year, d.month, d.day, 9);
+  Reminder at(({int id, String client, int day}) r) {
+    var day = nextInvoiceDay(today, r.day);
+    if (!nine(day).isAfter(local)) {
+      day = nextInvoiceDay(today.addDays(1), r.day);
+    }
+    return Reminder(
+      id: retainerReminderId(r.id),
+      kind: ReminderKind.retainerInvoice,
+      at: nine(day).toUtc(),
+      title: "${r.client}'s retainer invoice",
+      body: 'Look it over and send it.',
+      target: '${r.id}',
+    );
+  }
+
+  return [for (final r in retainers) at(r)];
 }

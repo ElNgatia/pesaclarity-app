@@ -10,6 +10,7 @@ import '../../../shared/widgets/form_fields.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/spaces_providers.dart';
+import 'money_markers_card.dart';
 
 /// Adds a space, such as a business, with its own encrypted data.
 class AddSpaceScreen extends ConsumerStatefulWidget {
@@ -23,6 +24,8 @@ class _AddSpaceScreenState extends ConsumerState<AddSpaceScreen> {
   final _name = TextEditingController();
   var _kind = SpaceKind.business;
   var _saving = false;
+  var _tills = <String>[];
+  var _pochi = false;
 
   @override
   void initState() {
@@ -39,7 +42,15 @@ class _AddSpaceScreenState extends ConsumerState<AddSpaceScreen> {
   Future<void> _add() async {
     setState(() => _saving = true);
     final router = GoRouter.of(context);
-    await ref.read(spacesProvider.notifier).add(_name.text, _kind);
+    final business = _kind == SpaceKind.business;
+    await ref
+        .read(spacesProvider.notifier)
+        .add(
+          _name.text,
+          _kind,
+          tills: business ? _tills : const [],
+          pochi: business && _pochi,
+        );
     // The new space reads no messages until its accounts are picked. A
     // business then says what it sells and starts its records (underneath).
     router.go(AppRoutes.home);
@@ -56,6 +67,7 @@ class _AddSpaceScreenState extends ConsumerState<AddSpaceScreen> {
     final groupLabel = theme.textTheme.bodyMedium!.copyWith(
       color: colors.textMuted,
     );
+    final muted = theme.textTheme.bodyMedium!.copyWith(color: colors.textMuted);
     final canAdd = _name.text.trim().isNotEmpty && !_saving;
     return Scaffold(
       appBar: AppBar(title: const Text('Add a space')),
@@ -98,15 +110,35 @@ class _AddSpaceScreenState extends ConsumerState<AddSpaceScreen> {
             ),
             const SizedBox(height: 20),
             Text('Which money goes here?', style: groupLabel),
-            const SizedBox(height: 4),
-            Text(
-              'Next, choose the accounts this space reads, such as a bank '
-              'used only for it. Any transaction can also be moved here by '
-              'hand.',
-              style: theme.textTheme.bodyMedium!.copyWith(
-                color: colors.textMuted,
+            const SizedBox(height: Layout.cardGap),
+            if (_kind == SpaceKind.business) ...[
+              MoneyMarkersCard(
+                tills: _tills,
+                pochi: _pochi,
+                onChanged: (tills, pochi) => setState(() {
+                  _tills = tills;
+                  _pochi = pochi;
+                }),
+                accounts: const ListTile(
+                  title: Text('Accounts'),
+                  subtitle: Text(
+                    'Such as a business bank account. Chosen next.',
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                'Everything else on this line stays in Personal. You can '
+                'still move a transaction by hand.',
+                style: muted,
+              ),
+            ] else
+              Text(
+                'Next, choose the accounts this space reads, such as a bank '
+                'used only for it. Any transaction can also be moved here by '
+                'hand.',
+                style: muted,
+              ),
             const SizedBox(height: 24),
             FilledButton(
               key: const Key('space-add'),

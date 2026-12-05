@@ -37,6 +37,9 @@ abstract final class AppRoutes {
   /// A business: opening balances.
   static const startRecords = '/home/spaces/start';
 
+  /// A services business: how it charges its clients.
+  static const howYouCharge = '/home/spaces/charge';
+
   /// A business: which accounts are business, personal or both.
   static const businessOrPersonal = '/home/spaces/routing';
 
@@ -119,6 +122,9 @@ abstract final class AppRoutes {
 
   static const plan = '/plan';
   static const payday = '/plan/payday';
+
+  /// Plan › My plan: how long money must last, the pace and what to protect.
+  static const myPlan = '/plan/my-plan';
   static const goals = '/goals';
   static const debts = '/goals/debts';
   static const lending = '/goals/lending';
@@ -170,6 +176,29 @@ abstract final class AppRoutes {
     queryParameters: client == null ? null : {'client': client},
   ).toString();
 
+  /// A client's contract, new or to edit.
+  static String contract(String client) => Uri(
+    path: '/people/contract',
+    queryParameters: {'client': client},
+  ).toString();
+
+  /// A job priced as a whole with milestones: [id]'s to edit, or a new
+  /// one for [client].
+  static String jobForm({String client = '', int? id}) => Uri(
+    path: '/people/job',
+    queryParameters: {'client': client, 'id': ?id?.toString()},
+  ).toString();
+
+  /// A job's milestones, paid and to invoice.
+  static String job(int id) =>
+      Uri(path: '/stock/job', queryParameters: {'id': '$id'}).toString();
+
+  /// A retainer's [month], a `YearMonth` key.
+  static String retainer(int contractId, int month) => Uri(
+    path: '/stock/retainer',
+    queryParameters: {'contract': '$contractId', 'month': '$month'},
+  ).toString();
+
   /// What the business owes one supplier, and has paid.
   static String supplierStatement(int debtId) => '/people/supplier/$debtId';
 
@@ -181,6 +210,27 @@ abstract final class AppRoutes {
 
   /// Count stock against the records.
   static const countStock = '/stock/count';
+
+  /// A services business's services, under its Time tab.
+  static const services = '/stock/services';
+
+  /// A contract's invoice for [month], a `YearMonth` key such as 202611,
+  /// in [currency] (null for the contract's).
+  static String contractInvoice(
+    int contractId,
+    int month, {
+    String? currency,
+  }) => Uri(
+    path: '/stock/contract-invoice',
+    queryParameters: {
+      'contract': '$contractId',
+      'month': '$month',
+      'currency': ?currency,
+    },
+  ).toString();
+
+  /// A services business's cash book, under its Invoices tab.
+  static const servicesMoney = '/money/book';
 
   /// Hours logged for clients, by day.
   static const hours = '/stock/hours';

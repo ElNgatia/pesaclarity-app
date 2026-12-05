@@ -6,7 +6,7 @@ import '../../../domain/reader/review_spike.dart';
 import '../../../routing/app_routes.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
-import '../../accounts/domain/institution.dart';
+import '../../accounts/application/institution_catalogue.dart';
 import '../application/review_spike_providers.dart';
 
 /// "KCB messages changed format", for Home, once per spike: tapping opens

@@ -8,6 +8,7 @@ import '../../../data/repositories/plan_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/forecast/cash_flow_forecast.dart';
 import '../../../domain/time/calendar.dart';
+import '../../income/application/my_plan_providers.dart';
 import '../../spaces/application/money_between_spaces_providers.dart';
 
 /// This month's cash-flow forecast for day-to-day accounts (everything but
@@ -15,15 +16,9 @@ import '../../spaces/application/money_between_spaces_providers.dart';
 final cashFlowForecastProvider = FutureProvider<CashFlowForecast?>((ref) async {
   ref.watch(ledgerChangesProvider);
   final today = CalendarDate.local(ref.watch(clockProvider)());
-  final accounts = (await ref.watch(accountsRepositoryProvider).openings())
-      .where((a) => !a.isSavings)
-      .toList();
-  if (accounts.isEmpty) return null;
-
-  var opened = accounts.first.openingDate;
-  for (final a in accounts) {
-    if (a.openingDate.isBefore(opened)) opened = a.openingDate;
-  }
+  final found = await dayToDayOpenings(ref.watch(accountsRepositoryProvider));
+  if (found == null) return null;
+  final (:accounts, :opened) = found;
   final windowStart = today.addDays(-paceWindowDays).startInstant;
   final tomorrow = today.addDays(1).startInstant;
   final entries = await readLedgerHistory(
@@ -42,5 +37,7 @@ final cashFlowForecastProvider = FutureProvider<CashFlowForecast?>((ref) async {
     plan: await ref.watch(planRepositoryProvider).monthPlan(today.yearMonth),
     entries: entries,
     historyFrom: CalendarDate.local(opened),
+    // My plan's own daily pace, when set, replaces the learnt one.
+    pace: (await ref.watch(myPlanProvider.future)).ownPace,
   );
 });

@@ -104,7 +104,18 @@ void main() {
     await _settle(tester);
     await snap(tester);
 
-    await tester.tap(find.textContaining('Groceries and household:').first);
+    // At large text the row sits below the first screen.
+    final groceries = find.text('Groceries and household');
+    await tester.scrollUntilVisible(
+      groceries,
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.tap(groceries.first);
     await _settle(tester);
     await snap(tester, variant: 'category-sheet');
   });

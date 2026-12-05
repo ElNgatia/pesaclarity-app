@@ -12,11 +12,16 @@ import '../../domain/ledger/ledger_entry.dart';
 import '../../domain/ledger/message_identity.dart';
 import '../../domain/ledger/own_accounts.dart';
 import '../../domain/ledger/own_transfers.dart';
+import '../../domain/ledger/transaction_detail.dart';
 import '../../domain/payees/payee_directory.dart';
 import '../../domain/payees/payee_identifier.dart';
-import '../../features/currency/application/currency_controller.dart';
+import '../currency/currency_service.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
+import '../mappers/account_mappers.dart';
+import '../mappers/category_mappers.dart';
+import '../mappers/payee_mappers.dart';
+import '../mappers/transaction_mappers.dart';
 import 'message_links.dart';
 import 'message_twins_store.dart';
 import 'own_moves.dart';
@@ -24,6 +29,10 @@ import 'payees_repository.dart';
 import 'quiet_account_sides.dart';
 import 'sacco_links.dart';
 import 'savings_links.dart';
+
+export '../../domain/ledger/transaction_detail.dart';
+export '../../domain/ledger/transaction_info.dart';
+export 'own_moves.dart' show moveEntryOf;
 
 /// The ledger of transactions from SMS, statements and manual entry.
 abstract interface class TransactionsRepository {
@@ -122,46 +131,6 @@ abstract interface class TransactionsRepository {
   /// One transaction with its account, payee and category, updating as any
   /// of them change. Emits null once the transaction is gone.
   Stream<TransactionDetail?> watchDetail(int id);
-}
-
-/// A transaction as its detail sheet shows it.
-class TransactionDetail {
-  const TransactionDetail({
-    required this.record,
-    required this.account,
-    this.payee,
-    this.category,
-    this.payeeCategory,
-    this.isCategoryAuto = false,
-    this.needsPurpose = false,
-  });
-
-  final TransactionRecord record;
-  final Account account;
-  final Payee? payee;
-
-  /// The override, or else the payee's default, or auto-category; null is Uncategorised.
-  final Category? category;
-
-  /// The payee's default category, which applies without an override.
-  final Category? payeeCategory;
-
-  final bool isCategoryAuto;
-
-  /// Money in from a payee whose money has meant different things, waiting
-  /// for the person to say what it was.
-  final bool needsPurpose;
-
-  bool get isCategoryOverridden => record.categoryOverrideId != null;
-
-  /// The other party's raw identifier, for naming the payee.
-  PayeeIdentifier? get counterparty {
-    final kind = record.counterpartyKind;
-    final value = record.counterpartyValue;
-    return kind == null || value == null
-        ? null
-        : PayeeIdentifier.stored(kind, value);
-  }
 }
 
 class DriftTransactionsRepository implements TransactionsRepository {
@@ -803,7 +772,7 @@ class DriftTransactionsRepository implements TransactionsRepository {
           },
           // The rates kept with the space, not [_converter]: pairing then
           // does not depend on whether the app had read them yet.
-          rateOn: dayRatesOf(await CurrencyController.storedConverter(_db)),
+          rateOn: dayRatesOf(await CurrencyService.storedConverter(_db)),
           declined: declined,
         );
         final all = [...pairs, for (final t in across) t.pair];
@@ -960,15 +929,17 @@ class DriftTransactionsRepository implements TransactionsRepository {
           ? await category(record.autoCategoryId)
           : null;
       return TransactionDetail(
-        record: record,
-        account: row.readTable(_db.accounts),
-        payee: payee,
-        payeeCategory: payeeCategory,
-        category: isOverridden
-            ? await category(record.categoryOverrideId)
-            : needsPurpose
-            ? null
-            : (payeeCategory ?? autoCategory),
+        record: record.toInfo(),
+        account: row.readTable(_db.accounts).toInfo(),
+        payee: payee?.toInfo(),
+        payeeCategory: payeeCategory?.toInfo(),
+        category:
+            (isOverridden
+                    ? await category(record.categoryOverrideId)
+                    : needsPurpose
+                    ? null
+                    : (payeeCategory ?? autoCategory))
+                ?.toInfo(),
         isCategoryAuto:
             !isOverridden && payeeCategory == null && autoCategory != null,
         needsPurpose: needsPurpose,
@@ -1336,6 +1307,11 @@ Stream<void> ledgerTableUpdates(AppDatabase db) => db.tableUpdates(
     db.tabLines,
     db.withheldTaxes,
     db.hourEntries,
+    db.contracts,
+    db.contractProjects,
+    db.engagements,
+    db.milestones,
+    db.jobChanges,
     db.invoices,
     db.invoiceLines,
     db.etimsCosts,

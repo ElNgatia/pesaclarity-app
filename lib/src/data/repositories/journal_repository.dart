@@ -14,7 +14,7 @@ import '../../domain/books/journal_balances.dart';
 import '../../domain/ledger/balances.dart';
 import '../../domain/ledger/cross_currency_transfers.dart';
 import '../../domain/ledger/ledger_entry.dart';
-import '../../features/currency/application/currency_controller.dart';
+import '../currency/currency_service.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
 import 'accounts_repository.dart';
@@ -196,7 +196,7 @@ class JournalRepository {
   });
 
   /// What the rates the exchange entries use were last posted at (see
-  /// [CurrencyController.storedRatesSignature]), as this repository last
+  /// [CurrencyService.storedRatesSignature]), as this repository last
   /// saw it.
   String? _seenRates;
 
@@ -214,7 +214,7 @@ class JournalRepository {
   /// later, or a rate the person set, changes what an exchange cost and
   /// what a card payment abroad took from its account.
   Future<void> _markExchangesIfRatesChanged() async {
-    final signature = await CurrencyController.storedRatesSignature(_db);
+    final signature = await CurrencyService.storedRatesSignature(_db);
     if (signature == _seenRates) return;
     final settings = DriftAppSettingsRepository(_db);
     final posted = await settings.readJson(_ratesPostedKey);
@@ -268,7 +268,7 @@ class JournalRepository {
   /// Reposts [accountIds], or everything. Also says which other accounts
   /// hold the other sides of own transfers whose entry changed.
   Future<(JournalSync, Set<int>)> _repostOnce(Set<int>? accountIds) async {
-    final converter = await CurrencyController.storedConverter(_db);
+    final converter = await CurrencyService.storedConverter(_db);
     final r = await _records(accountIds, converter);
     final byId = {for (final e in r.history) e.id: e};
     // Day rates are read only for a transfer across currencies.

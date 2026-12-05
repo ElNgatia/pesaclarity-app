@@ -157,8 +157,7 @@ class AskAnswersSection extends ConsumerWidget {
     final state = ref.watch(askModelControllerProvider);
     if (!state.settingsVisible) return const SizedBox.shrink();
     final controller = ref.read(askModelControllerProvider.notifier);
-    final theme = Theme.of(context);
-    final red = theme.colorScheme.primary;
+    final red = PesaColors.of(context).link;
     final busy =
         state.phase == AskModelPhase.downloading ||
         state.phase == AskModelPhase.checking;

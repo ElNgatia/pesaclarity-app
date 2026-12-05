@@ -353,7 +353,6 @@ class WeekStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final colors = PesaColors.of(context);
-    final scheme = Theme.of(context).colorScheme;
     (String, String) cell(WithinDay d) {
       if (d.date == today) return (HabitsText.today, 'today');
       if (d.date.isAfter(today)) return ('–', 'to come');
@@ -420,7 +419,7 @@ class WeekStrip extends StatelessWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: isToday ? scheme.primary : colors.border,
+                                color: isToday ? colors.link : colors.border,
                                 width: isToday ? 2 : 1,
                               ),
                             ),

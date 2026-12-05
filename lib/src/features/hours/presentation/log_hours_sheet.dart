@@ -135,6 +135,7 @@ class _LogHoursState extends ConsumerState<_LogHours> {
             billable: _bill,
             rateMinor: rate,
             invoiceId: entry.invoiceId,
+            projectId: entry.projectId,
           ),
         );
       }

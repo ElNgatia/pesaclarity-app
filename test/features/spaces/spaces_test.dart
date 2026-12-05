@@ -121,6 +121,24 @@ void main() {
       expect(sources.picked, {IncomeSource.business});
     });
 
+    test('a business keeps its tills and Pochi', () async {
+      final notifier = container.read(spacesProvider.notifier);
+      final id = await notifier.add(
+        'Stall',
+        SpaceKind.business,
+        tills: ['111222'],
+      );
+      await notifier.setMoneyMarkers(
+        id,
+        tills: ['111222', '33344'],
+        pochi: true,
+      );
+      container.invalidate(spacesProvider);
+      final saved = (await container.read(spacesProvider.future)).last;
+      expect(saved.tills, ['111222', '33344']);
+      expect(saved.pochi, isTrue);
+    });
+
     test('switching back to Personal opens its database', () async {
       await container
           .read(spacesProvider.notifier)

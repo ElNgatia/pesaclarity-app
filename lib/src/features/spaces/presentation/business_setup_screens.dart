@@ -26,82 +26,174 @@ class _WhatYouSellScreenState extends ConsumerState<WhatYouSellScreen> {
   Future<void> _continue(BusinessSells sells) async {
     await ref.read(businessSetupProvider.notifier).chooseSells(sells);
     if (!mounted) return;
-    final started =
-        ref.read(businessSetupProvider).value?.recordsStartedAt != null;
-    context.go(started ? AppRoutes.home : AppRoutes.startRecords);
+    if (sells != BusinessSells.products) {
+      context.go(AppRoutes.howYouCharge);
+      return;
+    }
+    _afterSetupStep(context, ref);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = PesaColors.of(context);
     final saved = ref.watch(businessSetupProvider).value?.sells;
     final picked = _picked ?? saved ?? BusinessSells.products;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('What do you sell?')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          children: [
-            Text(
-              'This sets up the right screens. You can change it later.',
-              style: theme.textTheme.bodyLarge!.copyWith(
-                color: colors.textMuted,
-              ),
-            ),
-            const SizedBox(height: 16),
-            RadioGroup<BusinessSells>(
-              groupValue: picked,
-              onChanged: (s) {
-                if (s != null) setState(() => _picked = s);
-              },
-              child: Column(
-                children: [
-                  for (final (i, s) in BusinessSells.values.indexed) ...[
-                    if (i > 0) const SizedBox(height: Layout.cardGap),
-                    Card(
-                      child: RadioListTile<BusinessSells>(
-                        key: Key('sells-${s.name}'),
-                        value: s,
-                        title: Text(s.label),
-                        subtitle: Text(s.hint),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: Layout.cardGap),
-            Card(
-              child: ListTile(
-                title: Text(switch (picked) {
-                  BusinessSells.products => 'With Products you get',
-                  BusinessSells.services => 'With Services you get',
-                  BusinessSells.both => 'With Both you get',
-                }),
-                subtitle: Text(switch (picked) {
-                  BusinessSells.products =>
-                    'Selling by item, stock and restocking, customers and '
-                        'suppliers, and profit',
-                  BusinessSells.services =>
-                    'Clients, your services and rates, income and costs, and '
-                        'Pay yourself. No stock.',
-                  BusinessSells.both =>
-                    'Everything for products and services, with their profit '
-                        'shown apart',
-                }),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              key: const Key('sells-continue'),
-              onPressed: () => _continue(picked),
-              child: const Text('Continue'),
-            ),
-          ],
+    return _SetupPage(
+      title: 'What do you sell?',
+      intro: 'This sets up the right screens. You can change it later.',
+      children: [
+        RadioGroup<BusinessSells>(
+          groupValue: picked,
+          onChanged: (s) {
+            if (s != null) setState(() => _picked = s);
+          },
+          child: Column(
+            children: [
+              for (final (i, s) in BusinessSells.values.indexed) ...[
+                if (i > 0) const SizedBox(height: Layout.cardGap),
+                Card(
+                  child: RadioListTile<BusinessSells>(
+                    key: Key('sells-${s.name}'),
+                    value: s,
+                    title: Text(s.label),
+                    subtitle: Text(s.hint),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
+        const SizedBox(height: Layout.cardGap),
+        Card(
+          child: ListTile(
+            title: Text(switch (picked) {
+              BusinessSells.products => 'With Products you get',
+              BusinessSells.services => 'With Services you get',
+              BusinessSells.both => 'With Both you get',
+            }),
+            subtitle: Text(switch (picked) {
+              BusinessSells.products =>
+                'Selling by item, stock and restocking, customers and '
+                    'suppliers, and profit',
+              BusinessSells.services =>
+                'Clients, your services and rates, income and costs, and '
+                    'Pay yourself. No stock.',
+              BusinessSells.both =>
+                'Everything for products and services, with their profit '
+                    'shown apart',
+            }),
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          key: const Key('sells-continue'),
+          onPressed: () => _continue(picked),
+          child: const Text('Continue'),
+        ),
+      ],
+    );
+  }
+}
+
+/// A setup question: [intro] under [title], then [children].
+class _SetupPage extends StatelessWidget {
+  const _SetupPage({
+    required this.title,
+    required this.intro,
+    required this.children,
+  });
+
+  final String title;
+  final String intro;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          Text(
+            intro,
+            style: Theme.of(context).textTheme.bodyLarge!
+                .copyWith(color: PesaColors.of(context).textMuted),
+          ),
+          const SizedBox(height: 16),
+          ...children,
+        ],
       ),
+    ),
+  );
+}
+
+/// On to Start your records, or Home once they have started.
+void _afterSetupStep(BuildContext context, WidgetRef ref) {
+  final started =
+      ref.read(businessSetupProvider).value?.recordsStartedAt != null;
+  context.go(started ? AppRoutes.home : AppRoutes.startRecords);
+}
+
+/// "How do you charge?": every way a services business charges, any
+/// number of them. Each client can use a different one. Editable later
+/// from Time.
+class HowYouChargeScreen extends ConsumerStatefulWidget {
+  const HowYouChargeScreen({super.key});
+
+  @override
+  ConsumerState<HowYouChargeScreen> createState() => _HowYouChargeState();
+}
+
+class _HowYouChargeState extends ConsumerState<HowYouChargeScreen> {
+  Set<ChargeBy>? _picked;
+
+  Future<void> _continue(Set<ChargeBy> charges) async {
+    await ref.read(businessSetupProvider.notifier).chooseCharges(charges);
+    if (!mounted) return;
+    final router = GoRouter.of(context);
+    if (ref.read(businessSetupProvider).value?.recordsStartedAt != null &&
+        router.canPop()) {
+      router.pop();
+      return;
+    }
+    _afterSetupStep(context, ref);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final picked =
+        _picked ??
+        ref.watch(businessSetupProvider).value?.charges ??
+        const <ChargeBy>{};
+    return _SetupPage(
+      title: 'How do you charge?',
+      intro: 'Pick all that apply. Each client can use a different one.',
+      children: [
+        Card(
+          child: Column(
+            children: [
+              for (final c in ChargeBy.values)
+                CheckboxListTile(
+                  key: Key('charge-${c.name}'),
+                  value: picked.contains(c),
+                  onChanged: (on) => setState(
+                    () => _picked = on ?? false
+                        ? {...picked, c}
+                        : ({...picked}..remove(c)),
+                  ),
+                  title: Text(c.label),
+                  subtitle: Text(c.hint),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          key: const Key('charge-continue'),
+          onPressed: picked.isEmpty ? null : () => _continue(picked),
+          child: const Text('Continue'),
+        ),
+      ],
     );
   }
 }

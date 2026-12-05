@@ -387,6 +387,9 @@ abstract final class AppTheme {
       listTileTheme: ListTileThemeData(
         minVerticalPadding: 12,
         iconColor: scheme.onSurfaceVariant,
+        // A selected row reads in link red: brand red is a fill only in
+        // dark (2.9:1 on a card).
+        selectedColor: colors.link,
         titleTextStyle: textTheme.bodyLarge,
         subtitleTextStyle: textTheme.bodySmall,
       ),

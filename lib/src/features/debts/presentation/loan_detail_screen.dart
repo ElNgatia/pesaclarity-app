@@ -15,7 +15,7 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
-import '../../accounts/domain/institution.dart';
+import '../../accounts/application/institution_catalogue.dart';
 import '../application/debts_overview_provider.dart';
 import 'debt_sheet.dart';
 import 'debts_screen.dart' show debtRateLabel;

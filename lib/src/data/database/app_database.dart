@@ -67,6 +67,11 @@ part 'app_database.g.dart';
     WithheldTaxes,
     DocumentFiles,
     HourEntries,
+    Contracts,
+    ContractProjects,
+    Engagements,
+    Milestones,
+    JobChanges,
     Invoices,
     InvoiceLines,
     EtimsCosts,
@@ -100,7 +105,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 55;
+  int get schemaVersion => 58;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -485,6 +490,45 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 55 && !await _exists('table', skippedItems.actualTableName)) {
         await m.createTable(skippedItems);
+      }
+      // Consultant contracts: contracts, their projects, the project hours
+      // are logged on, and the account an invoice is paid into.
+      if (from < 56) {
+        for (final TableInfo<Table, Object?> table in [
+          contracts,
+          contractProjects,
+        ]) {
+          if (!await _exists('table', table.actualTableName)) {
+            await m.createTable(table);
+          }
+        }
+        await _addColumnIfMissing(m, hourEntries, hourEntries.projectId);
+        await _addColumnIfMissing(m, invoices, invoices.payTo);
+      }
+      // The withholding rate an invoice was made with, such as a contract's.
+      if (from < 57) {
+        await _addColumnIfMissing(m, invoices, invoices.withholdingRate);
+      }
+      // Retainers, and jobs priced as a whole with milestones.
+      if (from < 58) {
+        for (final column in [
+          contracts.feeMinor,
+          contracts.includedMinutes,
+          contracts.rollover,
+          contracts.invoiceDay,
+        ]) {
+          await _addColumnIfMissing(m, contracts, column);
+        }
+        await _addColumnIfMissing(m, invoices, invoices.billsFor);
+        for (final TableInfo<Table, Object?> table in [
+          engagements,
+          milestones,
+          jobChanges,
+        ]) {
+          if (!await _exists('table', table.actualTableName)) {
+            await m.createTable(table);
+          }
+        }
       }
       // Plain English names: the seeded giving category, unless renamed.
       if (from < 17) {

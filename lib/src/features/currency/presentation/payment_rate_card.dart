@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/money/exchange_rates.dart';
-import '../../../data/database/app_database.dart';
+import '../../../domain/ledger/transaction_info.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/format/date_labels.dart';
 import '../../../shared/widgets/amounts_hidden.dart';
@@ -24,7 +24,7 @@ String ratePair(String base, String code, double baseBuys) => baseBuys >= 1
 class PaymentRateCard extends ConsumerWidget {
   const PaymentRateCard(this.record, {super.key});
 
-  final TransactionRecord record;
+  final TransactionInfo record;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -104,7 +104,7 @@ class PaymentRateCard extends ConsumerWidget {
 class BaseAmountLine extends ConsumerWidget {
   const BaseAmountLine(this.record, {super.key});
 
-  final TransactionRecord record;
+  final TransactionInfo record;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -124,7 +124,7 @@ class BaseAmountLine extends ConsumerWidget {
 /// round that reads as more than one, and saves it on [record].
 Future<void> showRateGotDialog(
   BuildContext context, {
-  required TransactionRecord record,
+  required TransactionInfo record,
   required String base,
   double? current,
   bool dayRateBack = false,
@@ -146,7 +146,7 @@ class _RateGotDialog extends ConsumerStatefulWidget {
     required this.dayRateBack,
   });
 
-  final TransactionRecord record;
+  final TransactionInfo record;
   final String base;
   final double? current;
 

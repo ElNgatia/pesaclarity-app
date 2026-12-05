@@ -1,3 +1,5 @@
+import 'money_markers.dart';
+
 /// The space every install starts with. Its database is the original file,
 /// and it also keeps app-wide settings and the list of spaces.
 const personalSpaceId = 'personal';
@@ -42,7 +44,13 @@ enum SpaceKind {
 /// One set of money kept apart: its own encrypted database with accounts,
 /// categories, Plan, goals and insights.
 class Space {
-  const Space({required this.id, required this.name, required this.kind});
+  const Space({
+    required this.id,
+    required this.name,
+    required this.kind,
+    this.tills = const [],
+    this.pochi = false,
+  });
 
   static const personal = Space(
     id: personalSpaceId,
@@ -54,12 +62,28 @@ class Space {
   final String name;
   final SpaceKind kind;
 
+  /// Buy Goods till numbers whose payments belong here (issue #149).
+  final List<String> tills;
+
+  /// Whether payments to the line's Pochi la Biashara belong here.
+  final bool pochi;
+
   /// Letters for the space's badge: `Vegetable stall` is `V`.
   String get initial =>
       name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
 
-  Space copyWith({String? name, SpaceKind? kind}) =>
-      Space(id: id, name: name ?? this.name, kind: kind ?? this.kind);
+  Space copyWith({
+    String? name,
+    SpaceKind? kind,
+    List<String>? tills,
+    bool? pochi,
+  }) => Space(
+    id: id,
+    name: name ?? this.name,
+    kind: kind ?? this.kind,
+    tills: tills ?? this.tills,
+    pochi: pochi ?? this.pochi,
+  );
 
   static Space? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -68,10 +92,27 @@ class Space {
     final kind = SpaceKind.values.asNameMap()[json['kind']];
     if (id is! String || name is! String || kind == null) return null;
     if (!RegExp(r'^[a-z0-9]{1,32}$').hasMatch(id)) return null;
-    return Space(id: id, name: name, kind: kind);
+    final tills = json['tills'];
+    return Space(
+      id: id,
+      name: name,
+      kind: kind,
+      tills: [
+        if (tills is List)
+          for (final t in tills)
+            if (t is String && isTillNumber(t)) t,
+      ],
+      pochi: json['pochi'] == true,
+    );
   }
 
-  Map<String, Object?> toJson() => {'id': id, 'name': name, 'kind': kind.name};
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'kind': kind.name,
+    if (tills.isNotEmpty) 'tills': tills,
+    if (pochi) 'pochi': true,
+  };
 }
 
 /// Every space, Personal first.

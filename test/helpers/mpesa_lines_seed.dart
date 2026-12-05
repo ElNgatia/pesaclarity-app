@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/core/time/clock.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
+import 'package:pesaclarity/src/data/mappers/review_mappers.dart';
 import 'package:pesaclarity/src/data/repositories/app_settings_repository.dart';
 import 'package:pesaclarity/src/data/repositories/institutions_repository.dart';
 import 'package:pesaclarity/src/domain/accounts/mpesa_lines.dart';
@@ -207,7 +208,7 @@ Widget asSheet(Widget sheet) => Scaffold(
 );
 
 Widget whichLine(SeededLines seeded) =>
-    asSheet(WhichLineSheet(item: seeded.waiting!));
+    asSheet(WhichLineSheet(item: seeded.waiting!.toInfo()));
 
 Widget sameLine([SeededLines? _]) => asSheet(const SameLineSheet());
 

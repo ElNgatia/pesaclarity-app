@@ -4,13 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
+import '../../../domain/accounts/account_info.dart';
+import '../../../domain/enums.dart';
+import '../../../domain/ledger/manual_entry.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/adaptive/adaptive.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/form_fields.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../accounts/application/my_accounts_providers.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../payees/presentation/category_picker.dart';
 import '../../sharing/application/share_providers.dart';
@@ -28,7 +31,7 @@ Future<void> showAddTransactionSheet(BuildContext context) =>
 /// hand, to save changes over it (decision 0036).
 Future<void> showEditTransactionSheet(
   BuildContext context,
-  TransactionRecord record,
+  ManualEntry record,
 ) => showAppSheet<void>(
   context: context,
   builder: (context) => AddTransactionSheet(editing: record),
@@ -44,7 +47,7 @@ class AddTransactionSheet extends ConsumerStatefulWidget {
   const AddTransactionSheet({this.editing, super.key});
 
   /// The transaction typed in by hand that this form edits.
-  final TransactionRecord? editing;
+  final ManualEntry? editing;
 
   @override
   ConsumerState<AddTransactionSheet> createState() =>
@@ -89,12 +92,12 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
 
   /// The currency of the account the money is in: the base currency for
   /// the cash account made when there is none.
-  String _currency(Map<int, Account> accounts) {
+  String _currency(Map<int, AccountInfo> accounts) {
     final id = _accountId ?? accounts.keys.firstOrNull;
     return accounts[id]?.currency ?? ref.read(baseCurrencyProvider);
   }
 
-  Future<void> _save(CalendarDate today, Map<int, Account> accounts) async {
+  Future<void> _save(CalendarDate today, Map<int, AccountInfo> accounts) async {
     if (!_form.currentState!.validate()) return;
     final currency = _currency(accounts);
     // The field has checked it reads in the account's currency.
@@ -169,7 +172,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final today = CalendarDate.local(ref.watch(clockProvider)());
-    final accounts = ref.watch(activityAccountsProvider).value ?? const {};
+    final accounts = ref.watch(accountInfosProvider).value ?? const {};
     final date = _date ?? today;
     final base = ref.watch(baseCurrencyProvider);
     final shared = ref.watch(shareOverviewProvider).value;
@@ -186,7 +189,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               .convert(typed, currency, ref.read(clockProvider)());
     // Accounts in more than one currency show theirs.
     final mixed = accounts.values.map((a) => a.currency).toSet().length > 1;
-    String accountLabel(Account a) =>
+    String accountLabel(AccountInfo a) =>
         mixed ? '${a.name} · ${a.currency}' : a.name;
 
     final muted = theme.textTheme.bodyMedium!.copyWith(

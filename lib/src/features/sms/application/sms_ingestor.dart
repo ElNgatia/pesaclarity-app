@@ -1,11 +1,14 @@
 import 'dart:isolate';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:ujumbe/ujumbe.dart';
 
 import '../../../data/database/app_database.dart'
     show TransactionRecord, TransactionsCompanion;
+import '../../../data/mappers/review_mappers.dart'
+    show ReviewDraftToTransaction;
+import '../../../data/mappers/transaction_mappers.dart'
+    show MessageTransactionRow;
 import '../../../data/repositories/accounts_repository.dart';
 import '../../../data/repositories/message_reads_repository.dart';
 import '../../../data/repositories/reader_templates_repository.dart';
@@ -586,9 +589,9 @@ class SmsIngestor {
         for (final item in pending[key]!)
           switch (item) {
             ParsedTransaction() =>
-              transactionFromParsed(item, accountId: accountId).copyWith(
-                readBy: Value(readByOf(item)),
-                otherBalanceMinor: Value(otherBalances[item.rawHash]),
+              transactionFromParsed(item, accountId: accountId).withReading(
+                readBy: readByOf(item),
+                otherBalanceMinor: otherBalances[item.rawHash],
               ),
             (
               final ReviewDraft draft,
@@ -666,7 +669,7 @@ class SmsIngestor {
     var fresh = transactionFromParsed(
       parsed,
       accountId: row.accountId,
-    ).copyWith(otherBalanceMinor: Value(otherBalance));
+    ).withOtherBalance(otherBalance);
     // A message that prints no time is placed when it arrived: the time
     // stored for that arrival, by whichever stamp a read took, stays.
     if (!parsed.timeFromMessage &&
@@ -677,21 +680,19 @@ class SmsIngestor {
           alsoAt: sentAt,
           namesItself: false,
         )) {
-      fresh = fresh.copyWith(
-        occurredAt: Value(row.occurredAt),
-        dedupeKey: Value(
-          dedupeKeyFor(
-            receipt: parsed.receipt,
-            amountMinor: parsed.amountMinor,
-            time: row.occurredAt,
-          ),
+      fresh = fresh.placedAt(
+        row.occurredAt,
+        dedupeKeyFor(
+          receipt: parsed.receipt,
+          amountMinor: parsed.amountMinor,
+          time: row.occurredAt,
         ),
       );
     }
     // Kept under a key of its own beside other money with its code: it
     // keeps that key.
     if (isKeyOfItsOwn(row.dedupeKey, fresh.dedupeKey.value)) {
-      fresh = fresh.copyWith(dedupeKey: Value(row.dedupeKey));
+      fresh = fresh.withDedupeKey(row.dedupeKey);
     }
     final readBy = readByOf(parsed);
     // The fee and balance a statement's line gave it stand over the

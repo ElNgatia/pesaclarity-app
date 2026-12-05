@@ -3,8 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart' hide Tag;
+import '../../../domain/accounts/account_info.dart';
 import '../../../domain/books/cash_book.dart' show CashColumn;
+import '../../../domain/categories/category_info.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/ledger/activity_lines.dart';
 import '../../../domain/spaces/money_between_spaces.dart';
 import '../../../domain/time/calendar.dart';
@@ -21,6 +23,7 @@ import '../../../shared/widgets/states.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../accounts/application/mpesa_lines_providers.dart';
+import '../../accounts/application/my_accounts_providers.dart';
 import '../../activity/application/activity_providers.dart';
 import '../../payees/presentation/transaction_sheet.dart';
 import '../../spaces/application/money_between_spaces_providers.dart';
@@ -46,8 +49,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     final from = today.addDays(1 - cashBookPageDays * _pages);
     final loaded = ref.watch(cashBookProvider(from));
     final book = loaded.value;
-    final accounts = ref.watch(activityAccountsProvider).value ?? const {};
-    final categories = ref.watch(activityCategoriesProvider).value ?? const {};
+    final accounts = ref.watch(accountInfosProvider).value ?? const {};
+    final categories =
+        ref.watch(activityCategoryInfosProvider).value ?? const {};
     final hidden = AmountsHidden.of(context);
     // With one M-Pesa line here, its tile says which.
     final hiddenLines = ref.watch(hiddenLineAccountsProvider);
@@ -180,8 +184,8 @@ class CashBookRow extends StatelessWidget {
   });
 
   final ActivityLine line;
-  final Map<int, Account> accounts;
-  final Map<int, Category> categories;
+  final Map<int, AccountInfo> accounts;
+  final Map<int, CategoryInfo> categories;
   final String Function(int minor) plain;
 
   String _account(int id) => switch (accounts[id]) {

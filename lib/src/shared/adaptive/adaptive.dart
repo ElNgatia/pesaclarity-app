@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/time/calendar.dart';
 import '../../theme/layout.dart';
 import '../../theme/pesa_colors.dart';
 import '../widgets/choice_menu.dart';
@@ -72,6 +73,26 @@ Future<DateTime?> pickDate(
   firstDate: firstDate,
   lastDate: lastDate,
 );
+
+/// Picks a calendar day from [first] to [last], starting on [initial].
+/// Returns null when dismissed.
+Future<CalendarDate?> pickDay(
+  BuildContext context, {
+  required CalendarDate initial,
+  required CalendarDate first,
+  required CalendarDate last,
+}) async {
+  DateTime asDay(CalendarDate d) => DateTime(d.year, d.month, d.day);
+  final chosen = await pickDate(
+    context,
+    initialDate: asDay(initial),
+    firstDate: asDay(first),
+    lastDate: asDay(last),
+  );
+  return chosen == null
+      ? null
+      : CalendarDate(chosen.year, chosen.month, chosen.day);
+}
 
 /// Picks a run of days in the calendar. Returns null when dismissed.
 Future<DateTimeRange?> pickDateRange(

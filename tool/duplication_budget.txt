@@ -5,7 +5,4 @@
 # It only goes down: after removing a repeat, run
 # `dart tool/duplication.dart --lower`. To let it go up, say why in the pull
 # request and change the number by hand.
-#
-# 1083 were measured when the budget was set. The other 40 are room for the
-# pull requests that were already on their way; `--lower` takes them out.
-duplicated_lines=1123
+duplicated_lines=1105

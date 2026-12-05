@@ -1,9 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/app_database.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/export/export_tables.dart';
 import '../../../domain/payees/payee_identifier.dart';
+import '../../../domain/payees/payee_info.dart';
 import '../../../shared/names.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
@@ -27,7 +28,7 @@ import 'payee_numbers.dart';
 Future<int?> showPayeeSheet(
   BuildContext context, {
   PayeeIdentifier? identifier,
-  Payee? payee,
+  PayeeInfo? payee,
   String? suggestedName,
   bool? moneyIn,
   VoidCallback? onDetails,
@@ -56,7 +57,7 @@ class PayeeSheet extends ConsumerStatefulWidget {
   });
 
   final PayeeIdentifier? identifier;
-  final Payee? payee;
+  final PayeeInfo? payee;
   final String? suggestedName;
 
   /// The way the money moved, when the sheet opens from one transaction.

@@ -17,6 +17,7 @@ String reminderRoute(ReminderKind kind) => switch (kind) {
   ReminderKind.payday => AppRoutes.payday,
   ReminderKind.collect => AppRoutes.people,
   ReminderKind.tax => AppRoutes.tax,
+  ReminderKind.retainerInvoice => AppRoutes.invoices,
   ReminderKind.weeklyCheckIn => AppRoutes.insights,
   ReminderKind.cardCharge => AppRoutes.subscriptions,
   ReminderKind.safeToSpend ||

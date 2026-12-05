@@ -17,6 +17,7 @@ import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
+import '../../accounts/application/my_accounts_providers.dart';
 import '../../activity/application/activity_providers.dart';
 import '../../books/presentation/money_screen.dart';
 import '../../sales/presentation/pay_sheet.dart';
@@ -292,8 +293,9 @@ class _CashBook extends ConsumerWidget {
     final colors = PesaColors.of(context);
     final loaded = ref.watch(reportCashBookProvider(period));
     final book = loaded.value;
-    final accounts = ref.watch(activityAccountsProvider).value ?? const {};
-    final categories = ref.watch(activityCategoriesProvider).value ?? const {};
+    final accounts = ref.watch(accountInfosProvider).value ?? const {};
+    final categories =
+        ref.watch(activityCategoryInfosProvider).value ?? const {};
     final today = CalendarDate.local(ref.watch(clockProvider)());
     if (book == null && loaded.hasError) {
       return ErrorView(

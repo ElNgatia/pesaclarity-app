@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ujumbe/ujumbe.dart';
 
 import '../../../domain/accounts/mpesa_lines.dart';
@@ -7,7 +5,6 @@ import '../../../domain/enums.dart';
 
 /// A bank or mobile money provider whose SMS the app can read, backed by
 /// its ujumbe parser pack.
-@immutable
 class Institution {
   const Institution(this.pack, {required this.type});
 
@@ -49,10 +46,6 @@ List<Institution> catalogueFromPacks(Iterable<ParserPack> packs) {
         : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
   );
 }
-
-final institutionCatalogueProvider = Provider<List<Institution>>(
-  (ref) => institutionCatalogue,
-);
 
 /// The institutions of [catalogue] a space reads with [selected] switched
 /// on, in catalogue order: those switched on, and M-Pesa when the space

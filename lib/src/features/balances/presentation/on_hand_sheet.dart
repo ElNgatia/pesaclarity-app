@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/app_database.dart';
+import '../../../domain/accounts/account_info.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
 import '../../../domain/goals/goals_aside.dart';
 import '../../../routing/app_routes.dart';
@@ -12,7 +12,7 @@ import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../accounts/application/mpesa_lines_providers.dart';
-import '../../activity/application/activity_providers.dart';
+import '../../accounts/application/my_accounts_providers.dart';
 import '../../goals/application/goals_aside_providers.dart';
 import '../../goals/presentation/goals_aside_text.dart';
 import '../../spaces/application/money_between_spaces_providers.dart';
@@ -34,7 +34,7 @@ class OnHandSheet extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = PesaColors.of(context);
     final onHand = ref.watch(onHandProvider).value;
-    final accounts = ref.watch(activityAccountsProvider).value ?? const {};
+    final accounts = ref.watch(accountInfosProvider).value ?? const {};
     if (onHand == null) return const SheetBody(children: []);
     final between = ref.watch(moneyBetweenSpacesProvider).value;
     final goalNames = [
@@ -45,11 +45,11 @@ class OnHandSheet extends ConsumerWidget {
     String money(int minor) => shownMoney(context, minor);
     // The main M-Pesa line first among the lines, then the second.
     final lines = ref.watch(mpesaLinesProvider).value ?? MpesaLines.empty;
-    final byLine = byLineOrder(lines, [
+    final byLine = byLineInfoOrder(lines, [
       for (final a in accounts.values)
         if (lineOfReference(a.reference) != null) a.id,
     ]);
-    int order(Account? a, Account? b, int ia, int ib) =>
+    int order(AccountInfo? a, AccountInfo? b, int ia, int ib) =>
         a == null || b == null ? ia.compareTo(ib) : byLine(a, b);
     return SheetBody(
       title: BalanceText.onHandTitle(

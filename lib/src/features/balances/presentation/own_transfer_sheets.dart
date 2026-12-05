@@ -7,13 +7,12 @@ import '../../../core/money/balance_visibility.dart';
 import '../../../core/money/money.dart';
 import '../../../core/money/money_format.dart';
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart';
-import '../../../data/repositories/balances_repository.dart';
-import '../../../data/repositories/own_moves.dart';
-import '../../../data/repositories/transactions_repository.dart';
+import '../../../domain/accounts/account_info.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/ledger/activity_lines.dart';
 import '../../../domain/ledger/cross_currency_transfers.dart';
 import '../../../domain/ledger/ledger_entry.dart';
+import '../../../domain/ledger/own_move_question.dart';
 import '../../../domain/savings/savings_account.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../shared/format/date_labels.dart';
@@ -22,17 +21,19 @@ import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/marks.dart';
 import '../../../theme/pesa_colors.dart';
-import '../../activity/application/activity_providers.dart';
+import '../../accounts/application/my_accounts_providers.dart';
 import '../../currency/application/currency_controller.dart';
 import '../../savings/application/savings_providers.dart';
 import '../../savings/presentation/savings_account_screen.dart';
+import '../application/balance_actions.dart';
 import '../application/balances_providers.dart';
 import 'balance_text.dart';
 import 'balances_screen.dart';
 
-/// "KCB → M-Pesa", for an own transfer's line.
-String transferTitle(OwnTransferLine line, Map<int, Account> accounts) {
-  String name(int? id) => accounts[id]?.name ?? 'Account';
+/// "KCB → M-Pesa", for an own transfer's line, with the accounts' [names]
+/// by id.
+String transferTitle(OwnTransferLine line, Map<int, String> names) {
+  String name(int? id) => names[id] ?? 'Account';
   final out = line.outflow;
   final into = line.inflow;
   if (out != null && into != null) {
@@ -54,12 +55,12 @@ String transferTitle(OwnTransferLine line, Map<int, Account> accounts) {
 String transferSubtitle(
   BuildContext context,
   OwnTransferLine line,
-  Map<int, Account> accounts,
+  Map<int, String> names,
 ) {
   final shown = line.shown;
   final other = shown.transferAccountId;
   if (shown.transferPairId == null && other != null) {
-    return BalanceText.waitingFor(accounts[other]?.name ?? 'Account');
+    return BalanceText.waitingFor(names[other] ?? 'Account');
   }
   final fee = line.outflow?.feeMinor ?? 0;
   return [
@@ -76,13 +77,15 @@ String transferSubtitle(
 class OwnTransferSubtitle extends ConsumerWidget {
   const OwnTransferSubtitle(
     this.line,
-    this.accounts, {
+    this.names, {
     required this.style,
     super.key,
   });
 
   final OwnTransferLine line;
-  final Map<int, Account> accounts;
+
+  /// The accounts' names by id.
+  final Map<int, String> names;
   final TextStyle style;
 
   @override
@@ -96,7 +99,7 @@ class OwnTransferSubtitle extends ConsumerWidget {
       );
     }
     return Text(
-      transferSubtitle(context, line, accounts),
+      transferSubtitle(context, line, names),
       style: style,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
@@ -149,7 +152,10 @@ class _OwnTransferSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accounts = ref.watch(activityAccountsProvider).value ?? const {};
+    final accounts = ref.watch(accountInfosProvider).value ?? const {};
+    final names = {
+      for (final MapEntry(:key, :value) in accounts.entries) key: value.name,
+    };
     final today = CalendarDate.local(ref.watch(clockProvider)());
     final shown = line.shown;
     final savings = ref.watch(savingsEntryProvider(shown.id)).value;
@@ -163,10 +169,10 @@ class _OwnTransferSheet extends ConsumerWidget {
     final across =
         out != null && into != null && isCrossCurrencyPair(out, into);
     return SheetBody(
-      title: transferTitle(line, accounts),
+      title: transferTitle(line, names),
       subtitle: question != null
           ? BalanceText.moveQuestion
-          : transferSubtitle(context, line, accounts),
+          : transferSubtitle(context, line, names),
       children: [
         Card(
           child: Column(
@@ -220,9 +226,7 @@ class _OwnTransferSheet extends ConsumerWidget {
     Future<void> answer({required bool yes}) async {
       final navigator = Navigator.of(context);
       final messenger = ScaffoldMessenger.of(context);
-      await ref
-          .read(transactionsRepositoryProvider)
-          .answerOwnMove(question.outflowId, question.inflowId, yes: yes);
+      await answerOwnMove(ref, question, yes: yes);
       navigator.pop();
       messenger.showSnackBar(
         SnackBar(
@@ -255,7 +259,7 @@ class _OwnTransferSheet extends ConsumerWidget {
   List<Widget> _savingsPart(
     BuildContext context,
     SavingsEntryLink savings,
-    Map<int, Account> accounts,
+    Map<int, AccountInfo> accounts,
   ) {
     final name = accounts[savings.accountId]?.name ?? 'Savings';
     return [
@@ -286,12 +290,7 @@ class _OwnTransferSheet extends ConsumerWidget {
     onPressed: () async {
       final navigator = Navigator.of(context);
       final messenger = ScaffoldMessenger.of(context);
-      final transactions = ref.read(transactionsRepositoryProvider);
-      if (shown.transferPairId != null) {
-        await transactions.unmatch(shown.id);
-      } else {
-        await transactions.setTransferAccount(shown.id, null);
-      }
+      await unmatchOwnTransfer(ref, shown);
       navigator.pop();
       messenger.showSnackBar(
         const SnackBar(content: Text(BalanceText.unmatched)),
@@ -359,7 +358,7 @@ List<Widget> _exchangeRows(
 class OwnMoneySection extends ConsumerWidget {
   const OwnMoneySection(this.record, {super.key});
 
-  final TransactionRecord record;
+  final LedgerEntry record;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -368,7 +367,7 @@ class OwnMoneySection extends ConsumerWidget {
     // Entries on a savings app, such as Chumz interest, belong to its page.
     final savings = ref.watch(savingsEntryProvider(record.id)).value;
     if (savings != null) {
-      final accounts = ref.watch(activityAccountsProvider).value ?? const {};
+      final accounts = ref.watch(accountInfosProvider).value ?? const {};
       final name = accounts[savings.accountId]?.name ?? 'Savings';
       return Padding(
         padding: const EdgeInsets.only(top: 12),
@@ -390,9 +389,7 @@ class OwnMoneySection extends ConsumerWidget {
           key: const Key('transaction-undo-correction'),
           onPressed: () async {
             final navigator = Navigator.of(context);
-            await ref
-                .read(balancesRepositoryProvider)
-                .undoCorrection(record.id);
+            await undoCorrection(ref, record.id);
             navigator.pop();
           },
           child: const Text('Undo this correction'),
@@ -402,7 +399,7 @@ class OwnMoneySection extends ConsumerWidget {
     if (record.transferPairId != null || record.transferAccountId != null) {
       return const SizedBox.shrink();
     }
-    final accounts = ref.watch(activityAccountsProvider).value ?? const {};
+    final accounts = ref.watch(accountInfosProvider).value ?? const {};
     final others = [
       for (final a in accounts.values)
         if (a.id != record.accountId) a,
@@ -434,9 +431,11 @@ class OwnMoneySection extends ConsumerWidget {
     Future<void> match(int partnerId) async {
       final navigator = Navigator.of(context);
       final messenger = ScaffoldMessenger.of(context);
-      await ref
-          .read(transactionsRepositoryProvider)
-          .match(isIn ? partnerId : record.id, isIn ? record.id : partnerId);
+      await matchOwnTransfer(
+        ref,
+        isIn ? partnerId : record.id,
+        isIn ? record.id : partnerId,
+      );
       navigator.pop();
       messenger.showSnackBar(
         const SnackBar(content: Text(BalanceText.matched)),
@@ -462,9 +461,7 @@ class OwnMoneySection extends ConsumerWidget {
       );
       if (chosen == null || !context.mounted) return;
       final navigator = Navigator.of(context);
-      await ref
-          .read(transactionsRepositoryProvider)
-          .setTransferAccount(record.id, chosen);
+      await setTransferAccount(ref, record.id, chosen);
       navigator.pop();
     }
 

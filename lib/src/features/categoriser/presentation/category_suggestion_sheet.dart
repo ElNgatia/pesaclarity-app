@@ -3,12 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart' hide Tag;
-import '../../../data/repositories/categories_repository.dart';
-import '../../../data/repositories/category_suggestions_repository.dart';
+import '../../../domain/categories/category_info.dart';
 import '../../../domain/categoriser/suggester.dart';
 import '../../../domain/categoriser/use_for_all.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/lending/loan_link.dart';
 import '../../../domain/payees/payee_identifier.dart';
@@ -74,16 +72,14 @@ Future<void> confirmCategory(
   final messenger = ScaffoldMessenger.maybeOf(context);
   final navigator = Navigator.maybeOf(context);
   final route = ModalRoute.of(context);
-  await container
-      .read(categorySuggestionsRepositoryProvider)
-      .confirm(
-        entry,
-        categoryId: categoryId,
-        at: container.read(clockProvider)(),
-        suggestion: suggestion,
-      );
+  await confirmEntryCategory(
+    container,
+    entry,
+    categoryId: categoryId,
+    suggestion: suggestion,
+  );
   final payee = entry.payeeName ?? entry.counterpartyName;
-  final categories = container.read(categoryListProvider).value ?? const [];
+  final categories = container.read(categoryInfoListProvider).value ?? const [];
   final category = categories.where((c) => c.id == categoryId).firstOrNull;
   final sameParty =
       entry.payeeId != null ||
@@ -267,11 +263,8 @@ Future<LoanLink?> _loanOf(
   CategoryChoice? choice,
 ) async => switch (choice) {
   LoanChoice(:final link) => link,
-  ChosenCategory(:final id?) => loanLinkOfCategory(
-    ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(categoriesRepositoryProvider),
+  ChosenCategory(:final id?) => loanLinkOfChosenCategory(
+    ProviderScope.containerOf(context, listen: false),
     _loanLinks(context, entry),
     loanSubjectOf(entry),
     id,
@@ -337,7 +330,8 @@ class _CategorySuggestionSheetState
     final colors = PesaColors.of(context);
     final entry = widget.entry;
     final suggestion = widget.suggestion;
-    final all = ref.watch(categoryListProvider).value ?? const <Category>[];
+    final all =
+        ref.watch(categoryInfoListProvider).value ?? const <CategoryInfo>[];
     final byId = {for (final c in all) c.id: c};
     final suggested = suggestion == null ? null : byId[suggestion.categoryId];
     return SheetBody(

@@ -3,13 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/time/clock.dart';
-import '../../../data/database/app_database.dart' show ReviewItem;
 import '../../../domain/enums.dart';
 import '../../../domain/ledger/balance_check.dart';
 import '../../../domain/ledger/fuliza_debt.dart';
 import '../../../domain/ledger/gap_leads.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/reader/message_reading.dart';
+import '../../../domain/review/review_item_info.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/format/date_labels.dart';
@@ -541,7 +541,7 @@ final gapWaitingProvider = Provider.family<List<WaitingMessage>, int>((
   final reader = ref.watch(messageReaderProvider).value;
   return [
     for (final item
-        in ref.watch(pendingReviewProvider).value ?? const <ReviewItem>[])
+        in ref.watch(pendingReviewProvider).value ?? const <ReviewItemInfo>[])
       if (item.institutionId == institution)
         _waiting(item.id, item.receivedAt, reader?.read(item.body ?? '')),
   ];

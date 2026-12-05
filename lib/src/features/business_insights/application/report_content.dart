@@ -7,13 +7,13 @@ import '../../../domain/books/cash_book.dart';
 import '../../../domain/books/report_setup.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/ledger/activity_lines.dart';
+import '../../../domain/ledger/ledger_labels.dart';
 import '../../../domain/sales/payment_labels.dart';
 import '../../../domain/stock/stock.dart';
 import '../../../domain/tax/tax_estimate.dart';
 import '../../../domain/tax/tax_pack.dart';
 import '../../../domain/time/calendar.dart';
 import '../../../domain/time/date_formats.dart';
-import '../../../shared/format/ledger_labels.dart';
 import '../../tax/application/tax_providers.dart';
 import 'business_report_providers.dart';
 

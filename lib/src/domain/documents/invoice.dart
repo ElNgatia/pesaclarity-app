@@ -212,6 +212,10 @@ class InvoiceDraft {
     this.timesheet = false,
     this.notes,
     this.hourIds = const [],
+    this.currency,
+    this.payTo,
+    this.withholdingRate,
+    this.billsFor,
   });
 
   final String client;
@@ -227,4 +231,67 @@ class InvoiceDraft {
 
   /// The hours it bills.
   final List<int> hourIds;
+
+  /// Its currency, when not the base currency, such as a contract's.
+  final String? currency;
+
+  /// The account to pay into, in full, for the PDF; null for the
+  /// business's usual way to pay.
+  final String? payTo;
+
+  /// The withholding rate it bills, such as a contract's; null for the
+  /// tax pack's.
+  final BasisPoints? withholdingRate;
+
+  /// What it bills apart from hours, such as a retainer's month (see
+  /// [retainerBillsFor]); null for the rest.
+  final String? billsFor;
+}
+
+/// What a retainer's invoice for [month] (a `YearMonth` key) of contract
+/// [contractId] bills.
+String retainerBillsFor(int contractId, int month) =>
+    'retainer:$contractId:$month';
+
+/// An invoice of [lines] of fees, such as a contract's or a job's: issued
+/// [issuedOn], due [dueDays] later, in [currency], with [withheldMinor]
+/// kept back at [withholdingRate] when the client withholds.
+InvoiceDraft feesInvoice({
+  required String client,
+  required CalendarDate issuedOn,
+  required int dueDays,
+  required String currency,
+  required List<InvoiceLine> lines,
+  BasisPoints? withholdingRate,
+  int withheldMinor = 0,
+  HoursDetail hoursDetail = HoursDetail.total,
+  List<int> hourIds = const [],
+  String? payTo,
+  String? billsFor,
+}) {
+  final fees = lines.fold(0, (sum, l) => sum + l.amountMinor);
+  return InvoiceDraft(
+    client: client,
+    issuedOn: issuedOn,
+    dueOn: issuedOn.addDays(dueDays),
+    billBy: BillBy.hours,
+    hoursDetail: hoursDetail,
+    withholding: withholdingRate == null
+        ? Withholding.none
+        : Withholding.deducts,
+    totals: InvoiceTotals(
+      feesMinor: fees,
+      feesShownMinor: fees,
+      costsMinor: 0,
+      discountMinor: 0,
+      vatMinor: 0,
+      withheldMinor: withheldMinor,
+    ),
+    lines: lines,
+    hourIds: hourIds,
+    currency: currency,
+    payTo: payTo,
+    withholdingRate: withholdingRate,
+    billsFor: billsFor,
+  );
 }

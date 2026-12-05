@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../data/database/app_database.dart';
+import '../../../data/mappers/review_mappers.dart';
 import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/review_inbox_repository.dart';
+import '../../../domain/review/review_item_info.dart';
 import '../../../domain/time/calendar.dart';
 
 /// How many items waiting brings the "Start from a recent date?" card.
@@ -23,7 +24,7 @@ class SortFrom {
   bool asks(CalendarDate date) => day == null || !date.isBefore(day!);
 
   /// Whether message [item] waits to be checked.
-  bool asksMessage(ReviewItem item) =>
+  bool asksMessage(ReviewItemInfo item) =>
       asks(CalendarDate.local(item.receivedAt)) ||
       broughtBack.contains(item.id);
 }
@@ -79,8 +80,11 @@ final sortFromProvider = AsyncNotifierProvider<SortFromController, SortFrom>(
 
 /// Every message waiting to be checked, before any start date, oldest
 /// first: for the counts the sheet shows.
-final allWaitingMessagesProvider = StreamProvider<List<ReviewItem>>(
-  (ref) => ref.watch(reviewInboxRepositoryProvider).watchPending(),
+final allWaitingMessagesProvider = StreamProvider<List<ReviewItemInfo>>(
+  (ref) => ref
+      .watch(reviewInboxRepositoryProvider)
+      .watchPending()
+      .map((items) => [for (final i in items) i.toInfo()]),
 );
 
 /// A message waiting to be checked, as the sorting screens list it.
@@ -96,7 +100,8 @@ final waitingMessagesProvider = Provider<List<WaitingMessage>>((ref) {
   final from = ref.watch(sortFromProvider).value ?? const SortFrom();
   return [
     for (final m
-        in ref.watch(allWaitingMessagesProvider).value ?? const <ReviewItem>[])
+        in ref.watch(allWaitingMessagesProvider).value ??
+            const <ReviewItemInfo>[])
       (
         id: m.id,
         sender: m.sender,

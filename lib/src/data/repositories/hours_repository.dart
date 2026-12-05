@@ -17,6 +17,7 @@ abstract interface class HoursRepository {
     String? project,
     bool billable = true,
     int? rateMinor,
+    int? projectId,
   });
 
   Future<void> update(HourEntry entry);
@@ -54,6 +55,7 @@ class DriftHoursRepository implements HoursRepository {
     billable: r.billable,
     rateMinor: r.rateMinor,
     invoiceId: r.invoiceId,
+    projectId: r.projectId,
   );
 
   @override
@@ -66,6 +68,7 @@ class DriftHoursRepository implements HoursRepository {
     String? project,
     bool billable = true,
     int? rateMinor,
+    int? projectId,
   }) => _db
       .into(_db.hourEntries)
       .insert(
@@ -77,6 +80,7 @@ class DriftHoursRepository implements HoursRepository {
           minutes: minutes,
           billable: Value(billable),
           rateMinor: Value(rateMinor),
+          projectId: Value(projectId),
           createdAt: at,
         ),
       );

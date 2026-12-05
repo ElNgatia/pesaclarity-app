@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/payees/payee_directory.dart';
 import '../../domain/payees/payee_identifier.dart';
+import '../../domain/payees/payee_info.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
+import '../mappers/payee_mappers.dart';
 
 /// Named payees and the raw identifiers that resolve to them.
 ///
@@ -56,7 +58,7 @@ class PayeeSummary {
     this.categoryName,
   });
 
-  final Payee payee;
+  final PayeeInfo payee;
   final List<PayeeIdentifier> identifiers;
   final int transactionCount;
 
@@ -177,7 +179,7 @@ class DriftPayeesRepository implements PayeesRepository {
       return [
         for (final row in rows)
           PayeeSummary(
-            payee: row.readTable(p),
+            payee: row.readTable(p).toInfo(),
             identifiers: byPayee[row.readTable(p).id] ?? const [],
             transactionCount: row.read(count)!,
             categoryName: row.readTableOrNull(c)?.name,

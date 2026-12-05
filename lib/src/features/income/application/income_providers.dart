@@ -8,6 +8,7 @@ import '../../../data/repositories/journal_repository.dart';
 import '../../../data/repositories/plan_repository.dart';
 import '../../../data/repositories/purpose_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
+import '../../../domain/budget/my_plan.dart';
 import '../../../domain/budget/until_next_money.dart';
 import '../../../domain/forecast/cash_flow_forecast.dart';
 import '../../../domain/income/income_pattern.dart';
@@ -16,12 +17,15 @@ import '../../../domain/income/make_it_last.dart';
 import '../../../domain/income/money_purpose.dart';
 import '../../../domain/income/payday.dart';
 import '../../../domain/income/week_by_week.dart';
+import '../../../domain/ledger/balances.dart';
 import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/ledger/ledger_role.dart';
 import '../../../domain/ledger/on_hand.dart';
+import '../../../domain/plan/month_plan.dart';
 import '../../../domain/time/calendar.dart';
 import '../../goals/application/goals_aside_providers.dart';
 import '../../settings/application/week_start_provider.dart';
+import 'my_plan_providers.dart';
 
 /// How money usually comes to the person, as they answered at setup.
 class IncomeSourcesController extends AsyncNotifier<IncomeSources> {
@@ -204,38 +208,92 @@ NextMoneyBasis nextMoneyBasis(
 bool monthlyPlanFits(IncomeSources sources, {required bool hasBudget}) =>
     hasBudget && (sources.salaryOnly || !sources.answered);
 
-/// Safe to spend until the next money, from day-to-day accounts. Null
-/// without any.
-final untilNextMoneyProvider = FutureProvider<UntilNextMoney?>((ref) async {
+/// What the plan reads from the ledger: day-to-day accounts, the entries
+/// since the earliest of their opening and the windows behind the pace and
+/// protected spend, and this month's plan. Null without day-to-day accounts.
+class PlanHistory {
+  const PlanHistory({
+    required this.today,
+    required this.accounts,
+    required this.opened,
+    required this.entries,
+    required this.plan,
+  });
+
+  final CalendarDate today;
+  final List<AccountOpening> accounts;
+  final CalendarDate opened;
+  final List<LedgerEntry> entries;
+  final MonthPlan plan;
+
+  /// Bills' categories: those Plan schedules.
+  Set<int> get billCategoryIds => scheduledCategoryIds(plan);
+
+  /// The pace learnt from spending, before My plan.
+  SpendingPace get learntPace => SpendingPace.fromHistory(
+    entries,
+    today: today,
+    scheduledCategoryIds: billCategoryIds,
+    historyFrom: opened,
+  );
+
+  /// The usual daily spend in every category spent in, bills left out.
+  Map<int, int> get usualDaily => usualDailySpend(
+    entries,
+    today: today,
+    categoryIds: {
+      for (final e in entries)
+        if (e.categoryId case final id? when !billCategoryIds.contains(id)) id,
+    },
+    historyFrom: opened,
+  );
+}
+
+final planHistoryProvider = FutureProvider<PlanHistory?>((ref) async {
   ref.watch(ledgerChangesProvider);
   final today = CalendarDate.local(ref.watch(clockProvider)());
-  final accounts = (await ref.watch(accountsRepositoryProvider).openings())
-      .where((a) => !a.isSavings)
-      .toList();
-  if (accounts.isEmpty) return null;
-  final sources = await ref.watch(incomeSourcesProvider.future);
-  final pattern = await ref.watch(incomePatternProvider.future);
-
-  var opened = accounts.first.openingDate;
-  for (final a in accounts) {
-    if (a.openingDate.isBefore(opened)) opened = a.openingDate;
-  }
-  final windowStart = today.addDays(-paceWindowDays).startInstant;
+  final found = await dayToDayOpenings(ref.watch(accountsRepositoryProvider));
+  if (found == null) return null;
+  final (:accounts, :opened) = found;
+  final windowStart = today.addDays(-protectWindowDays).startInstant;
   final entries = await ref
       .watch(transactionsRepositoryProvider)
       .ledgerEntries(
         from: opened.isBefore(windowStart) ? opened : windowStart,
         to: today.addDays(1).startInstant,
       );
+  return PlanHistory(
+    today: today,
+    accounts: accounts,
+    opened: CalendarDate.local(opened),
+    entries: entries,
+    plan: await ref.watch(planRepositoryProvider).monthPlan(today.yearMonth),
+  );
+});
+
+/// Safe to spend until the next money, from day-to-day accounts. Null
+/// without any. My plan's settings set its end, pace and what is protected.
+final untilNextMoneyProvider = FutureProvider<UntilNextMoney?>((ref) async {
+  final history = await ref.watch(planHistoryProvider.future);
+  if (history == null) return null;
+  final today = history.today;
+  final accounts = history.accounts;
+  final entries = history.entries;
+  final sources = await ref.watch(incomeSourcesProvider.future);
+  final pattern = await ref.watch(incomePatternProvider.future);
+  final settings = await ref.watch(myPlanProvider.future);
   final plans = ref.watch(planRepositoryProvider);
-  final plan = await plans.monthPlan(today.yearMonth);
-  final scheduledIds = scheduledCategoryIds(plan);
+  final plan = history.plan;
+  final scheduledIds = history.billCategoryIds;
 
   // The main payday sets the next money, as Home's since payday block.
   final payday = await ref.watch(paydayProvider.future);
   final basis = nextMoneyBasis(sources, pattern, payday: payday);
   final next = payday?.nextAfter(today) ?? pattern.nextExpected(today);
-  final horizon = basis == NextMoneyBasis.rhythm && next != null
+  final lastDay = settings.lastDayOn(today);
+  final horizon = lastDay != null
+      ? lastDay.addDays(1)
+      : basis == NextMoneyBasis.rhythm && next != null
       ? next
       : today.addDays(rollingPlanDays);
   final bills = [
@@ -269,12 +327,7 @@ final untilNextMoneyProvider = FutureProvider<UntilNextMoney?>((ref) async {
     // Goals kept aside leave On hand as the fund does.
     goalsKeptMinor: (await ref.watch(goalsAsideProvider.future)).totalMinor,
   );
-  final pace = SpendingPace.fromHistory(
-    entries,
-    today: today,
-    scheduledCategoryIds: scheduledIds,
-    historyFrom: CalendarDate.local(opened),
-  );
+  final pace = settings.paceFrom(history.learntPace);
 
   final result = UntilNextMoney.calculate(
     today: today,
@@ -285,9 +338,14 @@ final untilNextMoneyProvider = FutureProvider<UntilNextMoney?>((ref) async {
     billsMinor: bills.fold(0, (sum, b) => sum + b.amountMinor),
     bills: bills,
     spentTodayMinor: spentToday,
-    paceMinor: (pace.weekdayMinor * 5 + pace.weekendMinor * 2) ~/ 7,
+    paceMinor: dailyPaceMinor(pace),
     usualTodayMinor: pace.on(today),
-    historyDays: CalendarDate.local(opened).daysUntil(today),
+    historyDays: history.opened.daysUntil(today),
+    lastDay: lastDay,
+    protectedDailyMinor: protectedDailyMinor(
+      history.usualDaily,
+      settings.protectedCategoryIds.difference(scheduledIds),
+    ),
     nextMoney: next,
     pinnedDailyMinor:
         pin != null && pin.appliesOn(today, latestArrivalId: latest?.id)
@@ -304,6 +362,50 @@ final untilNextMoneyProvider = FutureProvider<UntilNextMoney?>((ref) async {
         .record(today, result.dailyMinor);
   }
   return result;
+});
+
+/// What My plan shows besides its settings: when money comes in, the
+/// learnt pace, each category's usual daily spend, the bills' categories
+/// and the plan they make. Null without day-to-day accounts.
+class MyPlanView {
+  const MyPlanView({
+    required this.moneyComesIn,
+    required this.learntPace,
+    required this.usualDaily,
+    required this.billCategoryIds,
+    required this.plan,
+  });
+
+  final MoneyComesIn moneyComesIn;
+  final SpendingPace learntPace;
+  final Map<int, int> usualDaily;
+  final Set<int> billCategoryIds;
+  final UntilNextMoney? plan;
+}
+
+final myPlanViewProvider = FutureProvider<MyPlanView?>((ref) async {
+  final history = await ref.watch(planHistoryProvider.future);
+  if (history == null) return null;
+  final today = history.today;
+  final pattern = await ref.watch(incomePatternProvider.future);
+  final payday = await ref.watch(paydayProvider.future);
+  return MyPlanView(
+    moneyComesIn: MoneyComesIn.of(
+      plan: history.plan,
+      basis: nextMoneyBasis(
+        await ref.watch(incomeSourcesProvider.future),
+        pattern,
+        payday: payday,
+      ),
+      today: today,
+      next: payday?.nextAfter(today) ?? pattern.nextExpected(today),
+      gapDays: payday?.gapDays ?? pattern.typicalGapDays,
+    ),
+    learntPace: history.learntPace,
+    usualDaily: history.usualDaily,
+    billCategoryIds: history.billCategoryIds,
+    plan: await ref.watch(untilNextMoneyProvider.future),
+  );
 });
 
 /// Money in from people whose money has meant different things, waiting to

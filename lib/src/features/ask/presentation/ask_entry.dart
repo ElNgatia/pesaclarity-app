@@ -118,8 +118,10 @@ class AskBar extends StatelessWidget {
                   margin: const EdgeInsets.all(6),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   constraints: const BoxConstraints(minHeight: height - 12),
+                  // brandSoft, not selected: link red reads 4.5:1 on it in
+                  // dark too.
                   decoration: ShapeDecoration(
-                    color: colors.selected,
+                    color: colors.brandSoft,
                     shape: const StadiumBorder(),
                   ),
                   child: Center(

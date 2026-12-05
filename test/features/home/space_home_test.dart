@@ -126,6 +126,18 @@ void main() {
     for (final quick in ['Got paid', 'Spent', 'Log hours', 'Billed']) {
       expect(find.text(quick), findsOneWidget);
     }
+    // The cash book is a row on Today, above More ways to record.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('quick-money')),
+        matching: find.text('Money'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const Key('quick-money'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('quick-more'))).dy),
+    );
 
     expect(find.text('Vegetable stall'), findsOneWidget);
     expect(find.text('Profit this month'), findsOneWidget);
@@ -157,6 +169,7 @@ void main() {
     for (final quick in ['Bought', 'Got paid', 'Paid', 'Close the day']) {
       expect(find.text(quick), findsOneWidget);
     }
+    expect(find.byKey(const Key('quick-money')), findsNothing);
     // More ways to record is a card of its own, not a red link.
     expect(
       find.descendant(

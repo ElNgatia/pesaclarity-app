@@ -21,6 +21,7 @@ import 'package:pesaclarity/src/features/business_insights/application/report_ma
 import 'package:pesaclarity/src/features/business_insights/presentation/business_insights_screen.dart';
 import 'package:pesaclarity/src/features/business_insights/presentation/full_records_screen.dart';
 import 'package:pesaclarity/src/features/business_insights/presentation/make_report_screen.dart';
+import 'package:pesaclarity/src/features/business_insights/presentation/report_preview_screen.dart';
 import 'package:pesaclarity/src/features/documents/application/document_providers.dart';
 import 'package:pesaclarity/src/features/insights/application/report_sharer.dart';
 import 'package:pesaclarity/src/features/sales/application/sales_providers.dart';

@@ -1,9 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/database/app_database.dart';
+import '../../../domain/categories/category_info.dart';
 import '../../../domain/categories/default_categories.dart';
 import '../../../domain/categories/subcategories.dart';
+import '../../../domain/enums.dart';
 import '../../../domain/export/export_tables.dart';
 import '../../../domain/lending/loan_link.dart';
 import '../../../shared/adaptive/adaptive.dart';
@@ -12,6 +13,7 @@ import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/selector_field.dart';
 import '../../../shared/widgets/states.dart';
+import '../../../theme/pesa_colors.dart';
 import '../application/payee_actions.dart';
 import '../application/payee_providers.dart';
 
@@ -86,14 +88,15 @@ const mostUsedCount = 5;
 /// The [count] categories to show first: the most used, ties in list order;
 /// without enough use, day-to-day ones fill the rest. [selectedId] is always
 /// among them.
-List<Category> mostUsedCategories(
-  List<Category> categories,
+List<CategoryInfo> mostUsedCategories(
+  List<CategoryInfo> categories,
   Map<int, int> usage, {
   int? selectedId,
   int count = mostUsedCount,
 }) {
   final order = {for (final (i, c) in categories.indexed) c.id: i};
-  int rank(Category c) => (usage[c.id] ?? 0) * 2 + (c.isDailySpending ? 1 : 0);
+  int rank(CategoryInfo c) =>
+      (usage[c.id] ?? 0) * 2 + (c.isDailySpending ? 1 : 0);
   final ranked = [...categories]
     ..sort((a, b) {
       final byRank = rank(b).compareTo(rank(a));
@@ -174,7 +177,7 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
     super.dispose();
   }
 
-  Future<void> _create(String name, {Category? parent}) async {
+  Future<void> _create(String name, {CategoryInfo? parent}) async {
     setState(() => _creating = true);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -200,7 +203,8 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
     // when it is the one already chosen.
     final fuliza = fulizaShown(ref, orElse: false);
     final all = [
-      for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
+      for (final c
+          in ref.watch(categoryInfosProvider).value ?? const <CategoryInfo>[])
         if ((widget.allowType?.call(c.type) ?? true) &&
             (!widget.topLevelOnly || c.parentId == null) &&
             (fuliza ||
@@ -214,15 +218,15 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
     final byId = {for (final c in all) c.id: c};
     // Subcategories sit under their parent; one whose parent is not
     // offered here stands on its own.
-    final children = <int, List<Category>>{};
+    final children = <int, List<CategoryInfo>>{};
     for (final c in all) {
       if (c.parentId case final p? when byId.containsKey(p)) {
         (children[p] ??= []).add(c);
       }
     }
-    bool isTop(Category c) =>
+    bool isTop(CategoryInfo c) =>
         c.parentId == null || !byId.containsKey(c.parentId);
-    String path(Category c) => categoryPath(
+    String path(CategoryInfo c) => categoryPath(
       c.name,
       parentName: isTop(c) ? null : byId[c.parentId]!.name,
     );
@@ -270,7 +274,7 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
         if (widget.allowType?.call(t) ?? true) t,
     ];
 
-    final groups = <CategoryType, List<Category>>{};
+    final groups = <CategoryType, List<CategoryInfo>>{};
     for (final c in shown) {
       (groups[c.type] ??= []).add(c);
     }
@@ -280,10 +284,10 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
         : null;
 
     final linked = widget.selectedLink;
-    final accent = theme.colorScheme.primary;
+    final accent = PesaColors.of(context).link;
     // The chosen one reads in the accent colour with a tick, no fill.
     Widget choice(
-      Category c, {
+      CategoryInfo c, {
       required String title,
       String? subtitle,
       double indent = 0,
@@ -306,7 +310,7 @@ class _CategoryPickerState extends ConsumerState<CategoryPicker> {
       );
     }
 
-    List<Widget> tile(Category c) {
+    List<Widget> tile(CategoryInfo c) {
       final subs = children[c.id];
       if (key.isNotEmpty) return [choice(c, title: path(c))];
       if (subs == null) return [choice(c, title: c.name)];
@@ -508,7 +512,8 @@ class CategorySelectorField extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final all = ref.watch(categoriesProvider).value ?? const <Category>[];
+    final all =
+        ref.watch(categoryInfosProvider).value ?? const <CategoryInfo>[];
     final chosen = all.where((c) => c.id == selectedId).firstOrNull;
     final parent = chosen?.parentId == null
         ? null

@@ -469,16 +469,15 @@ class _PaySheetState extends ConsumerState<PaySheet> {
             setState(() => _payBy = by);
             return;
           }
-          DateTime asDay(CalendarDate d) => DateTime(d.year, d.month, d.day);
-          final chosen = await pickDate(
+          final chosen = await pickDay(
             context,
-            initialDate: asDay(picked ?? today.addDays(7)),
-            firstDate: asDay(today),
-            lastDate: asDay(today.addDays(366)),
+            initial: picked ?? today.addDays(7),
+            first: today,
+            last: today.addDays(366),
           );
           if (chosen == null) return;
           setState(() {
-            _picked = CalendarDate(chosen.year, chosen.month, chosen.day);
+            _picked = chosen;
             _payBy = _PayBy.date;
           });
         },

@@ -282,6 +282,7 @@ void main() {
     });
     await show(tester, const SpaceSettingsScreen(spaceId: 'shop1'));
     await tester.ensureVisible(find.byKey(const Key('space-delete')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('space-delete')));
     await tester.pumpAndSettle();
 

@@ -225,9 +225,9 @@ void main() {
     ]);
     expect(tabsFor(SpaceKind.business, services: true).map((t) => t.label), [
       'Today',
-      'Money',
       'Clients',
-      'Services',
+      'Time',
+      'Invoices',
       'Insights',
     ]);
   });

@@ -2,9 +2,12 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/accounts/sacco.dart';
 import '../../domain/debts/check_off.dart';
 import '../../domain/time/calendar.dart';
 import '../database/app_database.dart';
+
+export '../../domain/accounts/sacco.dart' show saccoPaybill;
 
 // A SACCO is one account (decision: SACCOs as one account with both sides):
 // its deposits and shares are the account's balance, and its loan is a debt
@@ -33,12 +36,6 @@ String saccoNameKey(String name) => name
           !const {'sacco', 'ltd', 'limited', 'loan', 'society'}.contains(w),
     )
     .join(' ');
-
-/// The paybill [raw] as kept: its digits.
-String? saccoPaybill(String? raw) {
-  final digits = (raw ?? '').replaceAll(RegExp(r'\D'), '');
-  return digits.isEmpty ? null : digits;
-}
 
 /// How payment [paymentMinor] to a SACCO splits: the deposit up to the
 /// monthly [contributionMinor] first, then the loan up to its
