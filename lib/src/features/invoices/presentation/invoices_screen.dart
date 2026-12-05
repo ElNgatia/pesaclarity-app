@@ -27,6 +27,7 @@ import '../../printing/presentation/print_sheet.dart';
 import '../../reminders/application/business_reminders.dart';
 import '../application/invoice_providers.dart';
 import '../application/invoice_sender.dart';
+import 'invoice_payment_widgets.dart';
 
 enum _Filter {
   all('All'),
@@ -481,6 +482,8 @@ class _ShareInvoiceState extends ConsumerState<_ShareInvoice> {
           icon: const Icon(Icons.print_outlined),
           label: const Text('Print'),
         ),
+        const SizedBox(height: 8),
+        InvoicePaymentRows(i.id),
         const SizedBox(height: 6),
         Text(
           'Made on this phone. Saved to Files or Downloads, or shared through '

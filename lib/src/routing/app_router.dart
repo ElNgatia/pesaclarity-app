@@ -43,6 +43,7 @@ import '../features/hours/presentation/hours_screen.dart';
 import '../features/income/presentation/income_sources_screen.dart';
 import '../features/income/presentation/week_by_week_screen.dart';
 import '../features/insights/presentation/category_breakdown_screen.dart';
+import '../features/invoices/presentation/invoice_payment_screen.dart';
 import '../features/invoices/presentation/invoices_screen.dart';
 import '../features/invoices/presentation/make_invoice_screen.dart';
 import '../features/lending/presentation/lending_screen.dart';
@@ -625,6 +626,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                         path: 'new',
                         builder: (context, state) => MakeInvoiceScreen(
                           client: state.uri.queryParameters['client'],
+                        ),
+                      ),
+                      AppRoute(
+                        path: 'payment',
+                        builder: (context, state) => InvoicePaymentScreen(
+                          invoiceIds: [
+                            for (final id
+                                in (state.uri.queryParameters['ids'] ?? '')
+                                    .split(','))
+                              ?int.tryParse(id),
+                          ],
+                          transactionId: int.tryParse(
+                            state.uri.queryParameters['money'] ?? '',
+                          ),
                         ),
                       ),
                     ],

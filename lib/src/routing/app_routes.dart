@@ -176,6 +176,19 @@ abstract final class AppRoutes {
     queryParameters: client == null ? null : {'client': client},
   ).toString();
 
+  /// Recording a payment on [invoiceIds], with the money in
+  /// [transactionId] when known.
+  static String invoicePayment(
+    Iterable<int> invoiceIds, {
+    int? transactionId,
+  }) => Uri(
+    path: '/people/invoices/payment',
+    queryParameters: {
+      'ids': invoiceIds.join(','),
+      'money': ?transactionId?.toString(),
+    },
+  ).toString();
+
   /// A client's contract, new or to edit.
   static String contract(String client) => Uri(
     path: '/people/contract',

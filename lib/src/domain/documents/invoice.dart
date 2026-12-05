@@ -214,6 +214,7 @@ class InvoiceDraft {
     this.hourIds = const [],
     this.currency,
     this.payTo,
+    this.payToAccountId,
     this.withholdingRate,
     this.billsFor,
   });
@@ -238,6 +239,9 @@ class InvoiceDraft {
   /// The account to pay into, in full, for the PDF; null for the
   /// business's usual way to pay.
   final String? payTo;
+
+  /// The account [payTo] names, so money into it can be matched.
+  final int? payToAccountId;
 
   /// The withholding rate it bills, such as a contract's; null for the
   /// tax pack's.
@@ -267,6 +271,7 @@ InvoiceDraft feesInvoice({
   HoursDetail hoursDetail = HoursDetail.total,
   List<int> hourIds = const [],
   String? payTo,
+  int? payToAccountId,
   String? billsFor,
 }) {
   final fees = lines.fold(0, (sum, l) => sum + l.amountMinor);
@@ -291,6 +296,7 @@ InvoiceDraft feesInvoice({
     hourIds: hourIds,
     currency: currency,
     payTo: payTo,
+    payToAccountId: payToAccountId,
     withholdingRate: withholdingRate,
     billsFor: billsFor,
   );

@@ -74,6 +74,7 @@ part 'app_database.g.dart';
     JobChanges,
     Invoices,
     InvoiceLines,
+    InvoicePayments,
     EtimsCosts,
     RateSnapshots,
     JournalEntries,
@@ -105,7 +106,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 58;
+  int get schemaVersion => 59;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -528,6 +529,15 @@ class AppDatabase extends _$AppDatabase {
           if (!await _exists('table', table.actualTableName)) {
             await m.createTable(table);
           }
+        }
+      }
+      // Invoice payments with what a foreign one cost, the account an
+      // invoice is paid into, and withholding certificates.
+      if (from < 59) {
+        await _addColumnIfMissing(m, invoices, invoices.payToAccountId);
+        await _addColumnIfMissing(m, invoices, invoices.certificateOn);
+        if (!await _exists('table', invoicePayments.actualTableName)) {
+          await m.createTable(invoicePayments);
         }
       }
       // Plain English names: the seeded giving category, unless renamed.

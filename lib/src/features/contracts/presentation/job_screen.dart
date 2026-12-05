@@ -73,7 +73,12 @@ class _JobBodyState extends ConsumerState<_JobBody> {
   String _status(JobLine l) {
     final job = widget.view.job;
     final i = l.invoice;
-    if (l.paid) return 'Paid · ${i!.invoice.number}';
+    if (l.paid) {
+      final on = i!.paidOn;
+      return on == null
+          ? 'Paid · ${i.invoice.number}'
+          : 'Paid ${shortDate(on)} · ${i.invoice.number}';
+    }
     if (i != null) {
       return 'Invoiced ${i.invoice.number} · due '
           '${shortDate(i.invoice.dueOn ?? i.invoice.issuedOn)}';

@@ -399,6 +399,13 @@ class SalesController {
     await _records.link(id, e.id);
   }
 
+  /// Transaction [id] is fees an invoice billed, with no credit sale
+  /// behind it (one in another currency): a sale when it lands.
+  Future<void> invoiceFeesPaid(int id) async {
+    final category = await ensureCategory(_db, salesSeed);
+    await setCategoryOverride(_db, id, category);
+  }
+
   /// [e] is other income, neither a sale nor a customer paying.
   Future<void> otherIncome(LedgerEntry e) async {
     final category = await ensureCategory(_db, otherBusinessIncomeSeed);

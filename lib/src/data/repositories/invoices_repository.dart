@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/money.dart';
 import '../../domain/documents/invoice.dart';
+import '../../domain/documents/invoice_payment.dart';
 import '../../domain/tax/tax_pack.dart';
 import '../../domain/time/calendar.dart';
 import '../database/app_database.dart';
@@ -28,6 +29,8 @@ class StoredInvoice {
     this.payTo,
     this.withholdingRate,
     this.billsFor,
+    this.payToAccountId,
+    this.certificateOn,
   });
 
   final int id;
@@ -54,6 +57,12 @@ class StoredInvoice {
 
   /// What it bills apart from hours; see [InvoiceDraft.billsFor].
   final String? billsFor;
+
+  /// The account [payTo] names; null when not known.
+  final int? payToAccountId;
+
+  /// When the client's withholding certificate came; null while waiting.
+  final CalendarDate? certificateOn;
 }
 
 abstract interface class InvoicesRepository {
@@ -74,6 +83,19 @@ abstract interface class InvoicesRepository {
 
   /// What has been paid on each sale's credit, by sale id.
   Future<Map<int, int>> paidBySale();
+
+  /// Every invoice payment, oldest first.
+  Future<List<InvoicePayment>> payments();
+
+  /// Keeps [payments] together.
+  Future<void> addPayments(
+    List<InvoicePayment> payments, {
+    required DateTime at,
+  });
+
+  /// Notes that invoice [id]'s withholding certificate came [on], or that
+  /// it is still awaited (null).
+  Future<void> setCertificate(int id, DateTime? on);
 }
 
 class DriftInvoicesRepository implements InvoicesRepository {
@@ -113,6 +135,10 @@ class DriftInvoicesRepository implements InvoicesRepository {
         payTo: r.payTo,
         withholdingRate: r.withholdingRate,
         billsFor: r.billsFor,
+        payToAccountId: r.payToAccountId,
+        certificateOn: r.certificateOn == null
+            ? null
+            : CalendarDate.local(r.certificateOn!),
         lines: [
           for (final l in lines)
             InvoiceLine(
@@ -156,6 +182,7 @@ class DriftInvoicesRepository implements InvoicesRepository {
             payTo: Value(d.payTo),
             withholdingRate: Value(d.withholdingRate),
             billsFor: Value(d.billsFor),
+            payToAccountId: Value(d.payToAccountId),
             createdAt: at,
           ),
         );
@@ -225,6 +252,75 @@ class DriftInvoicesRepository implements InvoicesRepository {
     }
     return out;
   }
+
+  @override
+  Future<List<InvoicePayment>> payments() async {
+    final currencies = {
+      for (final r in await _db.select(_db.invoices).get()) r.id: r.currency,
+    };
+    final rows =
+        await (_db.select(_db.invoicePayments)..orderBy([
+              (p) => OrderingTerm.asc(p.paidOn),
+              (p) => OrderingTerm.asc(p.id),
+            ]))
+            .get();
+    return [
+      for (final r in rows)
+        InvoicePayment(
+          id: r.id,
+          invoiceId: r.invoiceId,
+          transactionId: r.transactionId,
+          paidOn: CalendarDate.local(r.paidOn),
+          appliedMinor: r.appliedMinor,
+          onSale: r.onSale,
+          bankCharge: r.bankCharge,
+          breakdown: FxBreakdown(
+            invoiceCurrency: currencies[r.invoiceId] ?? r.receivedCurrency,
+            receivedCurrency: r.receivedCurrency,
+            invoicedMinor: r.invoicedMinor,
+            arrivedMinor: r.arrivedMinor,
+            receivedMinor: r.receivedMinor,
+            bankRate: FxRate(r.bankRateMicros),
+            reference: FxRate(r.referenceRateMicros),
+          ),
+        ),
+    ];
+  }
+
+  @override
+  Future<void> addPayments(
+    List<InvoicePayment> payments, {
+    required DateTime at,
+  }) => _db.transaction(() async {
+    for (final p in payments) {
+      final b = p.breakdown;
+      await _db
+          .into(_db.invoicePayments)
+          .insert(
+            InvoicePaymentsCompanion.insert(
+              invoiceId: p.invoiceId,
+              transactionId: Value(p.transactionId),
+              paidOn: p.paidOn.startInstant,
+              appliedMinor: p.appliedMinor,
+              invoicedMinor: b.invoicedMinor,
+              arrivedMinor: b.arrivedMinor,
+              receivedMinor: b.receivedMinor,
+              receivedCurrency: b.receivedCurrency,
+              bankRateMicros: b.bankRate.micros,
+              referenceRateMicros: b.reference.micros,
+              onSale: Value(p.onSale),
+              bankCharge: Value(p.bankCharge),
+              createdAt: at,
+            ),
+          );
+    }
+  });
+
+  @override
+  Future<void> setCertificate(int id, DateTime? on) =>
+      (_db.update(_db.invoices)..where((i) => i.id.equals(id))).write(
+        InvoicesCompanion(certificateOn: Value(on)),
+      );
 
   @override
   Future<StoredInvoice?> byId(int id) async {
