@@ -2,6 +2,14 @@
 
 All notable changes to the app. Versions follow [semantic versioning](https://semver.org): until 1.0, a `feat` bumps the minor version and a `fix` the patch. Entries from 0.2.0 on are written by release-please from commit titles (pull request titles until pull requests into `dev` were rebase-merged).
 
+## [0.5.18](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.17...v0.5.18) (2026-12-05)
+
+
+### Features
+
+* **invoices:** record invoice payments, with what a foreign payment lost to the rate and fees ([#565](https://github.com/pesaclarity/pesaclarity-app/issues/565)) ([3a4abb9](https://github.com/pesaclarity/pesaclarity-app/commit/3a4abb927f3c692c4b5a6b0f5801e4a4b03ecfd5))
+* **wrapped:** Your year, a story of any year's money ([#566](https://github.com/pesaclarity/pesaclarity-app/issues/566)) ([9087321](https://github.com/pesaclarity/pesaclarity-app/commit/9087321d9a473b85c764f9579cc3a0ad883cc96b))
+
 ## [0.5.17](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.16...v0.5.17) (2026-12-05)
 
 
