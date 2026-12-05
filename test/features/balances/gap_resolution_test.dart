@@ -150,8 +150,8 @@ void main() {
     expect(find.textContaining('Fuliza'), findsNothing);
   });
 
-  testAppWidgets('without it, Fuliza leads and Add what\'s missing files '
-      'the 140 as spending', (tester) async {
+  testAppWidgets('without it, Add what\'s missing files the 140 as '
+      'spending', (tester) async {
     final mpesa = (await tester.runAsync(
       () => seedGap(db, unread: false, fulizaUser: true),
     ))!;
@@ -159,13 +159,6 @@ void main() {
     await openGap(tester);
 
     expect(find.text('WAITING IN MESSAGES TO CHECK'), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('gap-lead-action')),
-        matching: find.text('It went to Fuliza'),
-      ),
-      findsOneWidget,
-    );
 
     await tester.ensureVisible(find.byKey(const Key('gap-add-missing')));
     await tester.tap(find.byKey(const Key('gap-add-missing')));
@@ -199,21 +192,22 @@ void main() {
     expect(find.text('Everything adds up'), findsOneWidget);
   });
 
-  testAppWidgets('It went to Fuliza records a repayment that closes it', (
-    tester,
-  ) async {
+  testAppWidgets('nothing owed to Fuliza: no repayment is made up for the '
+      'gap, and the balance stays as M-Pesa said', (tester) async {
+    // Fuliza was repaid on the 3rd and M-Pesa said 140 on the 8th, so
+    // nothing was owed: the 140 is money missing, not Fuliza.
     await tester.runAsync(() => seedGap(db, unread: false, fulizaUser: true));
     await pumpBalances(tester, db, AppRoutes.balanceCheck);
     await openGap(tester);
-    await tester.tap(find.byKey(const Key('gap-lead-action')));
-    await settle(tester);
-    final repaid = (await rows(tester)).singleWhere(
-      (r) =>
-          r.kind == TransactionKind.fulizaRepayment &&
-          r.source == TransactionSource.manual,
+    expect(find.text('It went to Fuliza'), findsNothing);
+    expect(
+      (await rows(tester)).where(
+        (r) =>
+            r.kind == TransactionKind.fulizaRepayment &&
+            r.source == TransactionSource.manual,
+      ),
+      isEmpty,
     );
-    expect(repaid.amountMinor, kes(140));
-    expect(find.text('Everything adds up'), findsOneWidget);
   });
 
   testAppWidgets("It's just a correction stays as the last way out", (

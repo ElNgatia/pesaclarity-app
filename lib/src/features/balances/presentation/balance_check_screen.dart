@@ -221,7 +221,7 @@ class _Body extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            shownMoney(context, a.heldMinor),
+                            shownMoney(context, a.shownMinor),
                             style: AppTypography.rowAmount(
                               theme.colorScheme.onSurface,
                             ),

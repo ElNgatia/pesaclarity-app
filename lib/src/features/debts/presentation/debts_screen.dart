@@ -343,7 +343,8 @@ class _DebtItem extends StatelessWidget {
   }
 }
 
-/// Fuliza owed now: a debt, taken off M-Pesa in Balances and On hand.
+/// Fuliza owed now: a debt of its own beside M-Pesa's balance, taken off
+/// On hand.
 class _FulizaOwedCard extends StatelessWidget {
   const _FulizaOwedCard(
     this.debt, {
@@ -366,7 +367,7 @@ class _FulizaOwedCard extends StatelessWidget {
       if (charges > 0)
         '${shownMoney(context, charges, withCurrency: false)} in daily '
             'charges this month',
-      'Taken off M-Pesa in Balances',
+      'Taken off On hand, not off M-Pesa',
     ].join(' · ');
     final on = account;
     // A card, as every other debt is.

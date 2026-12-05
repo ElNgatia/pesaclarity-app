@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart' hide Tag;
 import 'package:pesaclarity/src/features/ask/presentation/ask_entry.dart';
+import 'package:pesaclarity/src/features/balances/application/balances_providers.dart';
 import 'package:pesaclarity/src/routing/app_routes.dart';
 import 'package:pesaclarity/src/shared/widgets/marks.dart';
 import 'package:pesaclarity/src/theme/app_theme.dart';
@@ -77,6 +78,22 @@ void main() {
     expect(find.text('Count again'), findsNothing);
     expect(find.text('Not reported'), findsNothing);
     expect(find.textContaining('1,300 Fuliza owed'), findsOneWidget);
+    // M-Pesa's own balance is what its last message said, 0: Fuliza owed
+    // is a debt beside it, not taken off it.
+    expect(
+      find.descendant(
+        of: find.byKey(Key('balance-account-${ids.mpesa}')),
+        matching: find.text('0'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(Key('balance-account-${ids.mpesa}')),
+        matching: find.text('-1,300'),
+      ),
+      findsNothing,
+    );
     // The total leaves savings out, as On hand does: -1,300 + 50 + 100.
     expect(find.text('-KES 1,150'), findsOneWidget);
     expect(find.text('KES 12,350'), findsNothing);
@@ -213,12 +230,22 @@ void main() {
   testAppWidgets('the balance check finds the copy and removes it', (
     tester,
   ) async {
-    await pumpBalances(tester, db, AppRoutes.balanceCheck);
+    final c = await pumpBalances(tester, db, AppRoutes.balanceCheck);
     expect(find.text('1 thing to fix'), findsOneWidget);
     expect(find.text('Counted twice'), findsOneWidget);
+    final before = (await tester.runAsync(
+      () => c.read(balancesOverviewProvider.future),
+    ))!.byId(ids.mpesa)!;
     await tester.tap(find.byKey(const Key('balance-check-fix-all')));
     await settle(tester);
     expect(find.text('Everything adds up'), findsOneWidget);
+    // Fixing the records leaves M-Pesa as its messages say it is.
+    final fixed = (await tester.runAsync(
+      () => c.read(balancesOverviewProvider.future),
+    ))!.byId(ids.mpesa)!;
+    expect(fixed.walletMinor, before.walletMinor);
+    expect(fixed.walletMinor, 0);
+    expect(fixed.fulizaOwedMinor, before.fulizaOwedMinor);
     expect(
       (await rows(tester))
           .where((r) => r.source == TransactionSource.statement),

@@ -3,6 +3,7 @@ import '../time/calendar.dart';
 import 'balance_check.dart';
 import 'balances.dart';
 import 'fuliza_debt.dart';
+import 'fuliza_terms.dart';
 import 'ledger_entry.dart';
 
 /// A message from the account's institution still waiting in Messages to
@@ -144,12 +145,18 @@ GapPicture gapPicture(
       if (h.fix case final MoveHere fix) OtherAccountLead(h.entries.first, fix),
   ];
 
-  if (account.canOweFuliza && out) {
+  final walk = account.canOweFuliza ? WalletWalk.of(account, all) : null;
+  if (walk != null && out) {
+    // Only Fuliza owed can be repaid: with nothing owed before the money
+    // came in, the gap is a payment missing, not Fuliza.
     for (final e in gap.between) {
       if (e.isInflow &&
           !e.isCorrection &&
           e.kind != TransactionKind.fulizaDraw &&
-          e.amountMinor >= size) {
+          e.amountMinor >= size &&
+          size <=
+              walk.owedBefore(e) +
+                  fulizaTerms.chargeAllowance(walk.owedBefore(e), 1)) {
         leads.add(FulizaLead(e, size));
         break;
       }
@@ -169,12 +176,12 @@ GapPicture gapPicture(
           inDays(e.occurredAt))
         e,
   ]..sort((a, b) => a.occurredAt.compareTo(b.occurredAt));
-  final auto = account.canOweFuliza
-      ? [
-          for (final a in WalletWalk.of(account, all).fuliza.auto)
+  final auto = walk == null
+      ? const <FulizaAuto>[]
+      : [
+          for (final a in walk.fuliza.auto)
             if (inDays(a.occurredAt)) a,
-        ]
-      : const <FulizaAuto>[];
+        ];
   return GapPicture(leads: leads, around: own, waiting: days, fuliza: auto);
 }
 

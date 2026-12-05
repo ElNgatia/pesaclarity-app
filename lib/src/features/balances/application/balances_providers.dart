@@ -68,6 +68,12 @@ class AccountBalance {
   final LedgerEntry? lastCorrection;
 
   bool get isSavings => opening.isSavings;
+
+  /// The account's own balance, as shown on its row: for M-Pesa, the
+  /// wallet, which is what M-Pesa's latest message says it holds (never
+  /// below zero), as Fuliza owed is a debt of its own; elsewhere
+  /// [heldMinor]. Totals still take Fuliza owed off ([heldMinor]).
+  int get shownMinor => opening.canOweFuliza ? walletMinor : heldMinor;
 }
 
 /// Every account in the space with its balance and check.

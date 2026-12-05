@@ -1,10 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/ledger/fuliza_debt.dart' show fulizaPaidNote;
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
 import 'message_reads_repository.dart';
 import 'savings_links.dart';
+
+export '../../domain/ledger/fuliza_debt.dart' show fulizaPaidNote;
 
 /// Corrections and fixes that keep each account's balance true. Payments
 /// themselves are never edited: a correction is its own visible entry, a
@@ -79,9 +82,6 @@ abstract interface class BalancesRepository {
     required DateTime at,
   });
 }
-
-/// The note on the correction "Fuliza is paid" records.
-const fulizaPaidNote = 'Fuliza is paid';
 
 /// The name on a Fuliza repayment added from a gap.
 const fulizaRepaymentName = 'Fuliza M-Pesa';
