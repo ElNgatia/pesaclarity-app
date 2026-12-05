@@ -89,6 +89,8 @@ import '../features/subscriptions/presentation/subscriptions_screen.dart';
 import '../features/support/presentation/gifts_screen.dart';
 import '../features/support/presentation/support_screen.dart';
 import '../features/tax/presentation/tax_screen.dart';
+import '../features/wrapped/presentation/your_year_screen.dart';
+import '../features/wrapped/presentation/your_years_screen.dart';
 import 'app_page.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
@@ -140,6 +142,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       AppRoute(
         path: AppRoutes.chooseSpace,
         builder: (context, state) => const ChooseSpaceScreen(),
+      ),
+      AppRoute(
+        path: '/your-year/:year',
+        builder: (context, state) =>
+            YourYearScreen(year: int.parse(state.pathParameters['year']!)),
+      ),
+      AppRoute(
+        path: AppRoutes.yourYears,
+        builder: (context, state) => const YourYearsScreen(),
       ),
       AppRoute(
         path: AppRoutes.closeDay,

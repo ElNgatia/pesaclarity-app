@@ -19,6 +19,12 @@ abstract final class AppRoutes {
 
   static const home = '/home';
 
+  /// "Your year" for [year], played as a story.
+  static String yourYear(int year) => '/your-year/$year';
+
+  /// Every year with transactions, each with its story.
+  static const yourYears = '/your-years';
+
   /// "Which space?" after unlocking, when the app is set to ask.
   static const chooseSpace = '/choose-space';
 
