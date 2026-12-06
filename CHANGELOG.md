@@ -2,6 +2,13 @@
 
 All notable changes to the app. Versions follow [semantic versioning](https://semver.org): until 1.0, a `feat` bumps the minor version and a `fix` the patch. Entries from 0.2.0 on are written by release-please from commit titles (pull request titles until pull requests into `dev` were rebase-merged).
 
+## [0.5.20](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.19...v0.5.20) (2026-12-06)
+
+
+### Fixes
+
+* **split:** post parts in the books and count other-space parts there ([#577](https://github.com/pesaclarity/pesaclarity-app/issues/577)) ([ef79792](https://github.com/pesaclarity/pesaclarity-app/commit/ef797922907ecb0dfc58e205e0b143c8c14c4454))
+
 ## [0.5.19](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.18...v0.5.19) (2026-12-05)
 
 
