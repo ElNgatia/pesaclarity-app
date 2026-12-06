@@ -1004,18 +1004,29 @@ Future<List<LedgerEntry>> withSplitParts(
   final categories = {
     for (final c in await db.select(db.categories).get()) c.id: c,
   };
-  return splitIntoParts(entries, parts, (id) {
-    final own = categories[id];
-    if (own == null) return null;
-    final parent = own.parentId == null ? null : categories[own.parentId];
-    final top = parent ?? own;
-    return (
-      categoryId: top.id,
-      subcategoryId: parent == null ? null : own.id,
-      type: top.type,
-      isDailySpending: top.isDailySpending,
-    );
-  });
+  final heldFor = {
+    for (final a in await (db.select(
+      db.accounts,
+    )..where((a) => a.type.equalsValue(AccountType.heldForSpace))).get())
+      (a.linkedSpaceId, a.linkedAccountId): a.id,
+  };
+  return splitIntoParts(
+    entries,
+    parts,
+    heldForOf: (space, account) => heldFor[(space, account)],
+    (id) {
+      final own = categories[id];
+      if (own == null) return null;
+      final parent = own.parentId == null ? null : categories[own.parentId];
+      final top = parent ?? own;
+      return (
+        categoryId: top.id,
+        subcategoryId: parent == null ? null : own.id,
+        type: top.type,
+        isDailySpending: top.isDailySpending,
+      );
+    },
+  );
 }
 
 /// Builds rows read with plain SQL into drift's data classes, as drift's own

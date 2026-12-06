@@ -48,6 +48,8 @@ class LedgerEntry {
     this.hiddenFromTotals = false,
     this.splitWholeMinor,
     this.splitIndex,
+    this.awayHeldForAccountId,
+    this.splitParts,
   }) : currency = currency ?? BaseCurrency.code,
        assert(amountMinor >= 0, 'amountMinor is always positive'),
        assert(feeMinor >= 0, 'feeMinor is always positive');
@@ -198,6 +200,16 @@ class LedgerEntry {
   /// Which part of its split payment this is, from 0.
   final int? splitIndex;
 
+  /// For a part of a split payment that belongs to another space, the
+  /// Held for account where the payment's account lives: the part is
+  /// money between spaces here ([LedgerRole.betweenSpaces]) and counts in
+  /// that space, where it is a payment of its own.
+  final int? awayHeldForAccountId;
+
+  /// For a split payment read whole, its parts (see `splitIntoParts`): the
+  /// journal posts one line per part. Null for any other entry.
+  final List<LedgerEntry>? splitParts;
+
   /// Whether this is one part of a split payment.
   bool get isSplitPart => splitWholeMinor != null;
 
@@ -264,6 +276,7 @@ class LedgerEntry {
     required bool isDailySpending,
     required String? note,
     required bool last,
+    int? awayHeldForAccountId,
   }) => _with(
     amountMinor: amountMinor,
     balanceAfterMinor: last ? balanceAfterMinor : null,
@@ -278,7 +291,13 @@ class LedgerEntry {
     note: note,
     splitWholeMinor: wholeMinor,
     splitIndex: index,
+    awayHeldForAccountId: awayHeldForAccountId,
+    splitParts: null,
   );
+
+  /// This split payment, read whole, with its [parts] for the journal.
+  LedgerEntry withSplitParts(List<LedgerEntry> parts) =>
+      _with(splitParts: parts);
 
   LedgerEntry _with({
     int? amountMinor,
@@ -300,6 +319,8 @@ class LedgerEntry {
     bool? hiddenFromTotals,
     int? splitWholeMinor,
     int? splitIndex,
+    Object? awayHeldForAccountId = _keep,
+    Object? splitParts = _keep,
   }) {
     T keep<T>(Object? given, T own) =>
         identical(given, _keep) ? own : given as T;
@@ -346,6 +367,11 @@ class LedgerEntry {
       hiddenFromTotals: hiddenFromTotals ?? this.hiddenFromTotals,
       splitWholeMinor: splitWholeMinor ?? this.splitWholeMinor,
       splitIndex: splitIndex ?? this.splitIndex,
+      awayHeldForAccountId: keep(
+        awayHeldForAccountId,
+        this.awayHeldForAccountId,
+      ),
+      splitParts: keep(splitParts, this.splitParts),
     );
   }
 

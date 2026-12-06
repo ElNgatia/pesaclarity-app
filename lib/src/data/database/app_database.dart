@@ -109,7 +109,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 60;
+  int get schemaVersion => 61;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -554,6 +554,16 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(table);
           }
         }
+      }
+      // The journal posts a split payment one line per part: the accounts
+      // of payments already split are posted again at the next sync.
+      if (from < 61) {
+        await customStatement(
+          'INSERT INTO journal_dirty (account_id) SELECT DISTINCT '
+          't.account_id FROM transactions t WHERE t.id IN (SELECT '
+          'transaction_id FROM transaction_parts) AND t.account_id NOT IN '
+          '(SELECT account_id FROM journal_dirty)',
+        );
       }
       // Plain English names: the seeded giving category, unless renamed.
       if (from < 17) {

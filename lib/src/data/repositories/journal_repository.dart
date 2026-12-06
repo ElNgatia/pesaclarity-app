@@ -14,6 +14,7 @@ import '../../domain/books/journal_balances.dart';
 import '../../domain/ledger/balances.dart';
 import '../../domain/ledger/cross_currency_transfers.dart';
 import '../../domain/ledger/ledger_entry.dart';
+import '../../domain/split/split_payment.dart';
 import '../currency/currency_service.dart';
 import '../database/app_database.dart';
 import '../database/database_providers.dart';
@@ -21,6 +22,7 @@ import 'accounts_repository.dart';
 import 'app_settings_repository.dart';
 import 'balance_records_repository.dart';
 import 'fuliza_tracking.dart';
+import 'split_repository.dart';
 import 'transactions_repository.dart';
 
 /// What one [JournalRepository.sync] or [JournalRepository.rebuild] did.
@@ -160,14 +162,44 @@ class JournalRepository {
         ).openings(betweenSpaces: true))
           if (accountIds == null || accountIds.contains(a.id)) a,
       ],
-      history: history,
+      history: await _withParts(history),
       categories: {
         for (final c in await _db.select(_db.categories).get())
           c.id: (key: c.key, type: c.type),
       },
       partners: partners,
-      moved: moved,
+      moved: {for (final e in await _withParts(moved.values.toList())) e.id: e},
     );
+  }
+
+  /// [entries] with each split payment carrying its parts, so the journal
+  /// posts one line per part.
+  Future<List<LedgerEntry>> _withParts(List<LedgerEntry> entries) async {
+    final ids = {
+      for (final e in entries)
+        if (!e.isBalanceRecord) e.id,
+    };
+    if (ids.isEmpty) return entries;
+    final parts = <int, List<TransactionPart>>{};
+    final list = ids.toList();
+    for (var i = 0; i < list.length; i += 500) {
+      parts.addAll(
+        await SplitRepository(_db)
+            .partsOf(list.sublist(i, min(i + 500, list.length)).toSet()),
+      );
+    }
+    if (parts.isEmpty) return entries;
+    final split = <int, List<LedgerEntry>>{};
+    for (final p in await withSplitParts(_db, entries, parts: parts)) {
+      if (p.isSplitPart) (split[p.id] ??= []).add(p);
+    }
+    return [
+      for (final e in entries)
+        if (split[e.id] case final ps? when !e.isBalanceRecord)
+          e.withSplitParts(ps)
+        else
+          e,
+    ];
   }
 
   /// Reposts the accounts marked as changed since the last sync, and the

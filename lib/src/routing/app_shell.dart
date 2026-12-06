@@ -23,6 +23,7 @@ import '../features/sms/application/sms_capture_providers.dart';
 import '../features/spaces/application/business_setup_providers.dart';
 import '../features/spaces/application/spaces_providers.dart';
 import '../features/spaces/presentation/money_repair_sheets.dart';
+import '../features/split/application/split_providers.dart';
 import '../features/wrapped/presentation/your_years_screen.dart';
 import '../shared/accessibility.dart';
 import '../shared/semantic_ids.dart';
@@ -220,6 +221,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.listen(reminderSyncProvider, (_, _) {});
     ref.listen(ratesRefreshProvider, (_, _) {});
     ref.listen(saleMatcherProvider, (_, _) {});
+    ref.listen(splitPartsPlacerProvider, (_, _) {});
     ref.listen(invoiceMatcherProvider, (_, _) {});
     ref.listen(personalPayMatcherProvider, (_, _) {});
     openYourYearOnce(context, ref);
