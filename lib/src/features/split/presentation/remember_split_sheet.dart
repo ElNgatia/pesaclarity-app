@@ -72,6 +72,7 @@ class _RememberSplitSheetState extends State<RememberSplitSheet> {
           mode: _modes[i],
           categoryId: widget.parts[i].categoryId,
           note: widget.parts[i].note,
+          spaceId: widget.parts[i].spaceId,
           value: switch (_modes[i]) {
             SplitRuleMode.fixed => widget.parts[i].amountMinor,
             SplitRuleMode.share =>

@@ -487,11 +487,14 @@ List<JournalLine> _ownLines(LedgerEntry e, Map<int, BookCategory> categories) {
     case TransactionKind.correction:
       return [JournalLine(money, e.signedMinor)];
     case _:
+      // A split payment posts one line per part, each in its category.
+      final parts = e.splitParts ?? [e];
       return [
-        for (final l in postEntry(e, categories: categories).lines)
-          l.account == BookAccount.awaitingPayee
-              ? JournalLine(BookAccount.notYetSorted, l.amountMinor)
-              : l,
+        for (final part in parts)
+          for (final l in postEntry(part, categories: categories).lines)
+            l.account == BookAccount.awaitingPayee
+                ? JournalLine(BookAccount.notYetSorted, l.amountMinor)
+                : l,
       ];
   }
 }

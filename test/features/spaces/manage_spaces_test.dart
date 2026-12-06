@@ -524,4 +524,7 @@ class _Moves implements SpaceMoveRepository {
   @override
   Future<List<({int id, String name})>> categoriesIn(String spaceId) async =>
       const [(id: 7, name: 'Stock bought')];
+
+  @override
+  Future<void> placeSplitParts() async {}
 }

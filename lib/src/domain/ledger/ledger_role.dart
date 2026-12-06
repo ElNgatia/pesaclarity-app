@@ -91,6 +91,8 @@ bool isMoneyArrived(LedgerEntry entry) {
 /// as income, shown as Uncategorised.
 LedgerRole roleOf(LedgerEntry entry) {
   if (entry.isBalanceRecord) return LedgerRole.betweenSpaces;
+  // A split payment's part that counts in another space.
+  if (entry.awayHeldForAccountId != null) return LedgerRole.betweenSpaces;
   if (entry.linkedSpaceId != null && entry.isCorrection) {
     return LedgerRole.betweenSpaces;
   }

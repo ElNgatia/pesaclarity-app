@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/spaces/line_routing.dart';
+import '../../../domain/spaces/money_markers.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/form_fields.dart';
@@ -70,15 +71,19 @@ class _TillSheetState extends ConsumerState<_TillSheet> {
     setState(() => _saving = true);
     try {
       final space = ref.read(activeSpaceProvider);
-      final rules = await ref.read(routingRulesProvider.future);
-      await ref
-          .read(routingRulesProvider.notifier)
-          .setChannels(
-            widget.line,
-            rules
-                .channelsOn(widget.line)
-                .withNumber(_kind, _number.text.trim(), space.id),
-          );
+      final number = _number.text.trim();
+      if (_kind == ChannelKind.till) {
+        // A till is kept on its space, where Manage spaces shows it too.
+        await ref.read(spacesProvider.notifier).addTill(space.id, number);
+      } else {
+        final rules = await ref.read(routingRulesProvider.future);
+        await ref
+            .read(routingRulesProvider.notifier)
+            .setChannels(
+              widget.line,
+              rules.channelsOn(widget.line).withNumber(_kind, number, space.id),
+            );
+      }
       ref.invalidate(sharedLineQuestionsProvider);
       navigator.pop();
     } finally {
@@ -119,7 +124,7 @@ class _TillSheetState extends ConsumerState<_TillSheet> {
               controller: _number,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: (v) => v == null || v.trim().length < 5
+              validator: (v) => v == null || !isTillNumber(v.trim())
                   ? 'Enter the number, such as 123456.'
                   : null,
             ),

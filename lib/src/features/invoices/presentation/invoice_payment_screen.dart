@@ -15,13 +15,13 @@ import '../../../shared/format/date_labels.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/figures.dart';
 import '../../../shared/widgets/form_fields.dart';
-import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../application/invoice_payments.dart';
 import '../application/invoice_providers.dart';
+import 'year_bank_costs_note.dart';
 
 String _money(int minor, String currency) =>
     formatMoney(Money(minor, currency: currency));
@@ -198,6 +198,13 @@ class _InvoicePaymentScreenState extends ConsumerState<InvoicePaymentScreen> {
             : 0);
     final yearNote = YearBankCosts(
       lostToRateMinor: yearLost,
+      lostToFeesMinor:
+          year.lostToFeesMinor +
+          (b.converted &&
+                  money?.record.occurredAt.year ==
+                      ref.watch(clockProvider)().year
+              ? b.lostToFeesMinor
+              : 0),
       foreignMinor: year.foreignMinor + (b.converted ? b.referenceMinor : 0),
     );
     final red = theme.colorScheme.error;
@@ -332,16 +339,7 @@ class _InvoicePaymentScreenState extends ConsumerState<InvoicePaymentScreen> {
           ),
         if (yearNote.lostToRateMinor > 0) ...[
           const SizedBox(height: 12),
-          Notice(
-            key: const Key('payment-year'),
-            lead: 'This year',
-            [
-              '${_whole(yearNote.lostToRateMinor, BaseCurrency.code)} lost to bank rates.',
-              if (yearNote.meaningful)
-                'A $cur account lets you change money when the rate suits '
-                    'you.',
-            ].join(' '),
-          ),
+          YearBankCostsNote(yearNote, currency: cur),
         ],
         const SizedBox(height: 20),
         FilledButton(

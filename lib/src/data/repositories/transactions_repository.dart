@@ -605,9 +605,11 @@ class DriftTransactionsRepository implements TransactionsRepository {
   }
 
   /// [entries] with what each own transfer across currencies cost to
-  /// exchange on its money in (see [exchangeCostOf]), when both sides are
-  /// read in the base currency at real rates of their days. [records] are
-  /// the entries' rows, by id.
+  /// exchange on its money in, in the base. Money changed into the base
+  /// costs the bank's rate below the reference rate the day it landed
+  /// ([conversionBreakdown]); money changed out of it, the money out less
+  /// the money in, both read at real rates of their days
+  /// ([exchangeCostOf]). [records] are the entries' rows, by id.
   Future<List<LedgerEntry>> _withExchangeCosts(
     List<LedgerEntry> entries,
     Map<int, TransactionRecord> records,
@@ -649,6 +651,7 @@ class DriftTransactionsRepository implements TransactionsRepository {
           kind != RateKind.latest;
     }
 
+    final rateOn = dayRatesOf(converter);
     final costs = <int, int>{};
     for (final into in ins) {
       final id = into.transferPairId!;
@@ -657,6 +660,14 @@ class DriftTransactionsRepository implements TransactionsRepository {
         null => partners[id] ?? (null, null),
       };
       if (out == null || outRecord == null) continue;
+      if ((into.originalCurrency ?? into.currency) == converter.base) {
+        // Changed into the base: read as an invoice paid in [out]'s
+        // currency is, the rate gap against the reference rate the day it
+        // landed. Fees stay fees.
+        final b = conversionBreakdown(out, into, rateOn);
+        if (b != null) costs[into.id] = b.lostToRateMinor;
+        continue;
+      }
       final cost = exchangeCostOf(out, into);
       if (cost == null || !real(outRecord) || !real(records[into.id]!)) {
         continue;
@@ -1004,18 +1015,29 @@ Future<List<LedgerEntry>> withSplitParts(
   final categories = {
     for (final c in await db.select(db.categories).get()) c.id: c,
   };
-  return splitIntoParts(entries, parts, (id) {
-    final own = categories[id];
-    if (own == null) return null;
-    final parent = own.parentId == null ? null : categories[own.parentId];
-    final top = parent ?? own;
-    return (
-      categoryId: top.id,
-      subcategoryId: parent == null ? null : own.id,
-      type: top.type,
-      isDailySpending: top.isDailySpending,
-    );
-  });
+  final heldFor = {
+    for (final a in await (db.select(
+      db.accounts,
+    )..where((a) => a.type.equalsValue(AccountType.heldForSpace))).get())
+      (a.linkedSpaceId, a.linkedAccountId): a.id,
+  };
+  return splitIntoParts(
+    entries,
+    parts,
+    heldForOf: (space, account) => heldFor[(space, account)],
+    (id) {
+      final own = categories[id];
+      if (own == null) return null;
+      final parent = own.parentId == null ? null : categories[own.parentId];
+      final top = parent ?? own;
+      return (
+        categoryId: top.id,
+        subcategoryId: parent == null ? null : own.id,
+        type: top.type,
+        isDailySpending: top.isDailySpending,
+      );
+    },
+  );
 }
 
 /// Builds rows read with plain SQL into drift's data classes, as drift's own

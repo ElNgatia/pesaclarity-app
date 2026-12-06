@@ -11,6 +11,8 @@ import '../../../domain/accounts/account_info.dart';
 import '../../../domain/documents/invoice.dart';
 import '../../../domain/documents/invoice_payment.dart';
 import '../../../domain/enums.dart';
+import '../../../domain/ledger/cross_currency_transfers.dart';
+import '../../../domain/ledger/ledger_entry.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/calendar.dart';
 import '../../accounts/application/my_accounts_providers.dart';
@@ -174,17 +176,40 @@ class PaymentPlan {
   String get receivedCurrency => money?.record.currency ?? currency;
 }
 
-/// The bank costs of this year's payments that changed currency.
+/// The bank costs of this year's payments that changed currency, and of
+/// money held in another currency and changed into the base later.
 final yearBankCostsProvider = FutureProvider.autoDispose<YearBankCosts>((
   ref,
 ) async {
   ref.watch(ledgerChangesProvider);
   final now = ref.watch(clockProvider)();
+  final converter = ref.watch(currencyConverterProvider);
+  final entries = await ref
+      .watch(transactionsRepositoryProvider)
+      .ledgerEntries(from: DateTime(now.year), to: DateTime(now.year + 1));
   return YearBankCosts.of(
     await ref.watch(invoicesRepositoryProvider).payments(),
     now.year,
+    conversions: conversionsOf(entries, dayRatesOf(converter)),
   );
 });
+
+/// The own transfers in [entries] that changed money into the base,
+/// both sides read, as [Conversion]s.
+List<Conversion> conversionsOf(List<LedgerEntry> entries, DayRate rateOn) {
+  final byId = {for (final e in entries) e.id: e};
+  return [
+    for (final into in entries)
+      if (into.isInflow && into.originalCurrency == null)
+        if (byId[into.transferPairId] case final out?)
+          if (conversionBreakdown(out, into, rateOn) case final fx?)
+            (
+              transactionId: into.id,
+              on: CalendarDate.local(into.occurredAt),
+              fx: fx,
+            ),
+  ];
+}
 
 /// The Payment screen's plan for [key]: invoice ids joined by commas, then
 /// `@` and the transaction id when the money is known (`12,13@40`).

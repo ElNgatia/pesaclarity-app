@@ -1,6 +1,7 @@
 import '../../core/money/exchange_rates.dart';
 import '../../core/money/money.dart';
 import '../accounts/account_reference.dart';
+import '../documents/invoice_payment.dart';
 import '../enums.dart';
 import 'ledger_entry.dart';
 import 'message_twins.dart';
@@ -635,4 +636,40 @@ double _pow10(int digits) {
     result *= 10;
   }
   return result;
+}
+
+/// The own transfer across currencies [out] and [into] read as a foreign
+/// payment is ([FxBreakdown]): what was changed is worth its value at the
+/// reference rate of the day it arrived ([rateOn]); the bank's rate below
+/// that is the rate gap, a bank charge; a fee [out] paid is what fees
+/// kept. So money held in one currency and changed later is costed the
+/// way an invoice paid in it is. Null unless they are such a pair with a
+/// day's rate that is not approximate.
+FxBreakdown? conversionBreakdown(
+  LedgerEntry out,
+  LedgerEntry into,
+  DayRate rateOn,
+) {
+  if (!isCrossCurrencyPair(out, into)) return null;
+  final from = _currency(out);
+  final to = _currency(into);
+  final quote = rateOn(from, to, into.occurredAt);
+  final reference = quote == null || quote.approximate
+      ? null
+      : FxRate.fromDouble(quote.rate);
+  if (reference == null) return null;
+  final arrived = _amount(out);
+  // The fee is read like the amount: in the base when [out] was, so back
+  // in [from] in the same proportion.
+  final fee = out.originalAmountMinor == null || out.amountMinor == 0
+      ? out.feeMinor
+      : (out.feeMinor * arrived / out.amountMinor).round();
+  return FxBreakdown.of(
+    invoiceCurrency: from,
+    receivedCurrency: to,
+    invoicedMinor: arrived + fee,
+    arrivedMinor: arrived,
+    receivedMinor: _amount(into),
+    reference: reference,
+  );
 }

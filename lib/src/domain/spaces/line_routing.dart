@@ -1,4 +1,5 @@
 import '../enums.dart';
+import 'money_markers.dart';
 import 'space.dart';
 
 /// Where one money line (an institution such as M-Pesa or a bank) is read.
@@ -87,7 +88,14 @@ class RoutingRules {
   /// Where money that came in on [line] through [channel] goes, before
   /// anyone is asked (decision 0027, section 4: the channel decides
   /// first). Money out keeps today's rule and is always asked.
-  ChannelRoute routeOf(String line, ReceivedThrough channel) {
+  ///
+  /// A till is named on its space ([Space.tills], see [spaceForMarker]);
+  /// a paybill on the line.
+  ChannelRoute routeOf(
+    String line,
+    ReceivedThrough channel, {
+    List<Space> spaces = const [],
+  }) {
     final business = sharedLines[line];
     if (business == null) return const ChannelRoute.ask();
     final named = channelsOn(line);
@@ -98,7 +106,11 @@ class RoutingRules {
       case ChannelKind.till || ChannelKind.paybill:
         final number = channel.number;
         if (number == null) return const ChannelRoute.ask();
-        final space = named.spaceOf(channel.kind, number);
+        final space =
+            (channel.kind == ChannelKind.till
+                ? spaceForMarker(spaces, till: number)
+                : null) ??
+            named.spaceOf(channel.kind, number);
         if (space != null) return ChannelRoute.to(space);
         // Asked once; "No" falls back to the business-or-personal
         // question (approved screens, choice 4).
@@ -452,5 +464,49 @@ class LineChannels {
   return (
     word.startsWith('pay') ? ChannelKind.paybill : ChannelKind.till,
     match.group(2)!,
+  );
+}
+
+/// Tills named on a line before a space kept its own ([Space.tills]),
+/// moved onto their spaces, so the space is the one place a till is kept.
+/// A till whose space is not in [spaces], or that is not a till number,
+/// stays where it is. [changed] is false when there was nothing to move.
+({RoutingRules rules, List<Space> spaces, bool changed}) moveTillsToSpaces(
+  RoutingRules rules,
+  List<Space> spaces,
+) {
+  final add = <String, List<String>>{};
+  final channels = <String, LineChannels>{};
+  var changed = false;
+  for (final MapEntry(key: line, value: on) in rules.channels.entries) {
+    final numbers = <String, String>{};
+    for (final MapEntry(:key, value: spaceId) in on.numbers.entries) {
+      final till = key.startsWith('till:') ? key.substring(5) : null;
+      if (till != null &&
+          isTillNumber(till) &&
+          spaces.any((s) => s.id == spaceId)) {
+        (add[spaceId] ??= []).add(till);
+        changed = true;
+      } else {
+        numbers[key] = spaceId;
+      }
+    }
+    channels[line] = on.copyWith(numbers: numbers);
+  }
+  if (!changed) return (rules: rules, spaces: spaces, changed: false);
+  return (
+    rules: RoutingRules(
+      sharedLines: rules.sharedLines,
+      people: rules.people,
+      channels: channels,
+    ),
+    spaces: [
+      for (final s in spaces)
+        if (add[s.id] case final tills?)
+          s.copyWith(tills: {...s.tills, ...tills}.toList())
+        else
+          s,
+    ],
+    changed: true,
   );
 }

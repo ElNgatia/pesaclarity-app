@@ -519,7 +519,15 @@ JournalEntry postEntry(
       (category?.key == putIntoBusinessCategoryKey && e.isOutflow);
   final fromCustomer = category?.key == customerPaymentsKey;
   final toSupplier = category?.key == supplierPaymentsKey;
-  switch (roleOf(e)) {
+  final away = e.awayHeldForAccountId;
+  // A split payment's part for another space: held for it, its fee kept.
+  if (away != null) {
+    final heldFor = BookAccount.heldForSpace(away);
+    e.isInflow ? inFrom(heldFor, amount) : outTo(heldFor, amount);
+  }
+  switch (away != null ? null : roleOf(e)) {
+    case null:
+      break;
     case LedgerRole.income when fromCustomer:
       // Only what the customer owed comes off Owed to you: paid beyond it
       // is income, so it never takes off another customer's debt.

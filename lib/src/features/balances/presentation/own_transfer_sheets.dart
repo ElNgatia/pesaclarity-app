@@ -317,8 +317,25 @@ List<Widget> _exchangeRows(
     inIn,
     into.occurredAt,
   );
+  // Changed into the base: read as an invoice paid in [out]'s currency
+  // is (see [conversionBreakdown]): the reference value, the rate gap, the
+  // fees.
+  final b = into.originalCurrency != null
+      ? null
+      : conversionBreakdown(
+          out,
+          into,
+          dayRatesOf(ref.watch(currencyConverterProvider)),
+        );
   final cost = into.exchangeCostMinor;
-  final share = cost == null ? null : exchangeCostBasisPoints(out, into);
+  final worth = b == null ? null : b.receivedMinor + b.lostToRateMinor;
+  final share = cost == null
+      ? null
+      : worth == null
+      ? exchangeCostBasisPoints(out, into)
+      : worth <= 0
+      ? null
+      : (cost * 10000 / worth).round();
   String percent(int basisPoints) =>
       '${(basisPoints.abs() / 100).toStringAsFixed(1)}%';
   return [
@@ -349,6 +366,28 @@ List<Widget> _exchangeRows(
           ? BalanceText.notKnown
           : exactMoney(context, cost, into.currency),
     ),
+    if (b != null) ...[
+      LabelValueRow(
+        key: const Key('own-transfer-worth'),
+        label: BalanceText.worthAtDaysRate,
+        detail: BalanceText.whatWasChanged,
+        value: exactMoney(context, worth!, b.receivedCurrency),
+      ),
+      if (b.lostToFeesMinor > 0)
+        LabelValueRow(
+          key: const Key('own-transfer-fees'),
+          label: BalanceText.lostToFees,
+          value: exactMoney(context, b.lostToFeesMinor, b.receivedCurrency),
+        ),
+      if (b.bankCostsMinor > 0)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Notice(
+            BalanceText.bankCharge,
+            key: Key('own-transfer-bank-charge'),
+          ),
+        ),
+    ],
   ];
 }
 

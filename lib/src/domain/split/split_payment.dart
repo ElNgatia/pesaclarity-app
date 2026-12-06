@@ -121,6 +121,7 @@ class SplitRulePart {
     required this.categoryId,
     this.value = 0,
     this.note,
+    this.spaceId,
   });
 
   final SplitRuleMode mode;
@@ -131,11 +132,16 @@ class SplitRulePart {
   final int value;
   final String? note;
 
+  /// The space the part goes to; null for the payment's own space, as
+  /// every rule remembered before parts kept a space.
+  final String? spaceId;
+
   Map<String, Object?> toJson() => {
     'mode': mode.name,
     'category': categoryId,
     'value': value,
     if (note != null) 'note': note,
+    if (spaceId != null) 'space': spaceId,
   };
 
   static SplitRulePart fromJson(Map<String, Object?> json) => SplitRulePart(
@@ -143,6 +149,7 @@ class SplitRulePart {
     categoryId: json['category'] as int?,
     value: (json['value'] as int?) ?? 0,
     note: json['note'] as String?,
+    spaceId: json['space'] as String?,
   );
 }
 
@@ -163,6 +170,7 @@ class SplitRule {
           categoryId: parts[i].categoryId,
           value: i == parts.length - 1 ? 0 : parts[i].amountMinor,
           note: parts[i].note,
+          spaceId: parts[i].spaceId,
         ),
     ],
   );
@@ -206,6 +214,7 @@ class SplitRule {
           amountMinor: amounts[i],
           categoryId: parts[i].categoryId,
           note: parts[i].note,
+          spaceId: parts[i].spaceId,
         ),
     ];
   }
@@ -264,11 +273,16 @@ typedef PartCategory = ({
 /// currency are shared out in proportion, the last part taking what
 /// rounding leaves. [partsById] are the parts by transaction id;
 /// [categoryOf] resolves a part's category, null when it is gone.
+///
+/// A part in another space counts there, as a payment of its own: here it
+/// is money between spaces, against the Held for account [heldForOf] gives
+/// for its space and the payment's account. Without one it counts here.
 List<LedgerEntry> splitIntoParts(
   Iterable<LedgerEntry> entries,
   Map<int, List<TransactionPart>> partsById,
-  PartCategory? Function(int categoryId) categoryOf,
-) {
+  PartCategory? Function(int categoryId) categoryOf, {
+  int? Function(String spaceId, int accountId)? heldForOf,
+}) {
   if (partsById.isEmpty) return [...entries];
   final out = <LedgerEntry>[];
   for (final e in entries) {
@@ -303,6 +317,9 @@ List<LedgerEntry> splitIntoParts(
           isDailySpending: category?.isDailySpending ?? false,
           note: part.note ?? e.note,
           last: last,
+          awayHeldForAccountId: part.spaceId == null
+              ? null
+              : heldForOf?.call(part.spaceId!, e.accountId),
         ),
       );
     }

@@ -133,6 +133,7 @@ class BusinessOrPersonalScreen extends ConsumerWidget {
                               line: line,
                               channels: rules.channelsOn(line.id),
                               business: space.name,
+                              tills: space.tills,
                             ),
                         ],
                       ],
@@ -183,15 +184,24 @@ class _LineChannelsRows extends ConsumerWidget {
     required this.line,
     required this.channels,
     required this.business,
+    required this.tills,
   });
 
   final Institution line;
+
+  /// The business's tills, kept on its space ([Space.tills]).
+  final List<String> tills;
   final LineChannels channels;
   final String business;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final named = channels.named;
+    // Tills on the space, then paybills (and any till still on the line).
+    final named = [
+      for (final t in tills) (ChannelKind.till, t),
+      for (final c in channels.named)
+        if (c.$1 != ChannelKind.till || !tills.contains(c.$2)) c,
+    ];
     return Column(
       children: [
         const Divider(height: 1),

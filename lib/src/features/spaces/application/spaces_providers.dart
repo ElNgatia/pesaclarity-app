@@ -92,6 +92,17 @@ class SpacesController extends AsyncNotifier<List<Space>> {
     ]);
   }
 
+  /// Names [till] as [id]'s, keeping its other tills and its Pochi.
+  Future<void> addTill(String id, String till) async {
+    final space = (await future).where((s) => s.id == id).firstOrNull;
+    if (space == null || space.tills.contains(till)) return;
+    await setMoneyMarkers(
+      id,
+      tills: [...space.tills, till],
+      pochi: space.pochi,
+    );
+  }
+
   /// Takes [id] off the list. Its files are handled by the caller.
   Future<void> remove(String id) async {
     if (id == personalSpaceId) return;

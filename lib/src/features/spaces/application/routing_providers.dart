@@ -12,6 +12,7 @@ import '../../../domain/accounts/mpesa_family.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
 import '../../../domain/spaces/kept_data.dart';
 import '../../../domain/spaces/line_routing.dart';
+import '../../../domain/spaces/money_markers.dart';
 import '../../../domain/spaces/space.dart';
 import '../data/space_queries.dart';
 import 'space_manager.dart';
@@ -32,8 +33,30 @@ class RoutingRulesController extends AsyncNotifier<RoutingRules> {
 
   @override
   Future<RoutingRules> build() async => _withoutGoneSpaces(
-    RoutingRules.fromJson(await _settings.readJson(settingsKey)),
+    await _tillsOnSpaces(
+      RoutingRules.fromJson(await _settings.readJson(settingsKey)),
+    ),
   );
+
+  /// Moves tills named on a line before spaces kept their own onto their
+  /// spaces ([moveTillsToSpaces]), once: the space is then the one place a
+  /// till is kept, for the till sheet and the space's money markers alike.
+  /// The spaces are saved first, so stopping between the two writes only
+  /// moves them again.
+  Future<RoutingRules> _tillsOnSpaces(RoutingRules saved) async {
+    final spaces = await ref.read(spacesProvider.future);
+    final moved = moveTillsToSpaces(saved, spaces);
+    if (!moved.changed) return saved;
+    final notifier = ref.read(spacesProvider.notifier);
+    for (final s in moved.spaces) {
+      final before = spaces.firstWhere((b) => b.id == s.id);
+      if (before.tills.length != s.tills.length) {
+        await notifier.setMoneyMarkers(s.id, tills: s.tills, pochi: s.pochi);
+      }
+    }
+    await _settings.writeJson(settingsKey, moved.rules.toJson());
+    return moved.rules;
+  }
 
   /// Rules never outlive their space. [saved] may still hold some for a
   /// space deleted before its rules went with it: they join that space's
@@ -244,6 +267,8 @@ class SharedLineRouter {
     required this.remember,
     required this.now,
     this.saveChannels,
+    this.spaces,
+    this.saveTill,
   }) : _personal = personal,
        _move = moveFromPersonal,
        _kept = DriftAppSettingsRepository(personal);
@@ -261,8 +286,16 @@ class SharedLineRouter {
 
   /// Saves the business's own channels on a line.
   final Future<void> Function(String line, LineChannels channels)? saveChannels;
+
+  /// Reads the spaces, whose tills ([Space.tills]) route money in.
+  final Future<List<Space>> Function()? spaces;
+
+  /// Names a till as a space's, on that space.
+  final Future<void> Function(String spaceId, String till)? saveTill;
   final DateTime Function() now;
   final AppSettingsRepository _kept;
+
+  Future<List<Space>> _spaces() async => await spaces?.call() ?? const [];
 
   Future<List<int>> _keptIds() async {
     final raw = (await _kept.readJson(keptKey))?['ids'];
@@ -360,10 +393,11 @@ class SharedLineRouter {
   /// taught the app about. Returns how many it sorted.
   Future<int> applyRules() async {
     final current = await rules();
+    final all = await _spaces();
     var sorted = 0;
     for (final (q, business) in await _recent(current)) {
       // The channel decides first (decision 0027, section 4).
-      final route = current.routeOf(q.line, q.through);
+      final route = current.routeOf(q.line, q.through, spaces: all);
       if (route.spaceId case final to?) {
         if (to == personalSpaceId) {
           await _keep(q.transactionId);
@@ -392,10 +426,11 @@ class SharedLineRouter {
   Future<List<SharedLineQuestion>> pending(String businessId) async {
     await applyRules();
     final current = await rules();
+    final all = await _spaces();
     return [
       for (final (q, business) in await _recent(current))
         if (business == businessId)
-          if (current.routeOf(q.line, q.through).asksNumber)
+          if (current.routeOf(q.line, q.through, spaces: all).asksNumber)
             q.asNumber()
           else if (q.personKey == null ||
               !current.people.containsKey(q.personKey))
@@ -416,12 +451,20 @@ class SharedLineRouter {
     final number = question.through.number;
     if (number == null) return;
     final line = (await rules()).channelsOn(question.line);
-    await saveChannels?.call(
-      question.line,
-      ours
-          ? line.withNumber(kind, number, businessId)
-          : line.withNotOurs(kind, number),
-    );
+    final tillStore = saveTill;
+    if (ours &&
+        kind == ChannelKind.till &&
+        isTillNumber(number) &&
+        tillStore != null) {
+      await tillStore(businessId, number);
+    } else {
+      await saveChannels?.call(
+        question.line,
+        ours
+            ? line.withNumber(kind, number, businessId)
+            : line.withNotOurs(kind, number),
+      );
+    }
     if (ours) await _move.move(question.transactionId, businessId);
   }
 
@@ -463,6 +506,9 @@ final sharedLineRouterProvider = Provider<SharedLineRouter>((ref) {
         ref.read(routingRulesProvider.notifier).rememberPerson(key, spaceId),
     saveChannels: (line, channels) =>
         ref.read(routingRulesProvider.notifier).setChannels(line, channels),
+    spaces: () => ref.read(spacesProvider.future),
+    saveTill: (spaceId, till) =>
+        ref.read(spacesProvider.notifier).addTill(spaceId, till),
     now: ref.watch(clockProvider),
   );
 });
