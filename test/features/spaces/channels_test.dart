@@ -136,6 +136,58 @@ void main() {
     );
   });
 
+  test('"Yes" to a till keeps it on the space, where routing then reads '
+      'it', () async {
+    var spaces = [
+      Space.personal,
+      const Space(id: _stall, name: 'Stall', kind: SpaceKind.business),
+    ];
+    final onSpaces = SharedLineRouter(
+      personal: personal,
+      moveFromPersonal: DriftSpaceMoveRepository(
+        personal,
+        (_) async => (business, false),
+      ),
+      rules: () async => rules,
+      remember: (key, space) async => rules = rules.withPerson(key, space),
+      saveChannels: (line, channels) async =>
+          rules = rules.withChannels(line, channels),
+      spaces: () async => spaces,
+      saveTill: (id, till) async => spaces = [
+        for (final s in spaces)
+          s.id == id ? s.copyWith(tills: [...s.tills, till]) : s,
+      ],
+      now: () => now,
+    );
+    final id = await received('A CUSTOMER', '254700000004', 90000);
+    await onSpaces.answerNumber(
+      SharedLineQuestion(
+        transactionId: id,
+        institutionId: 'mpesa',
+        amountMinor: 90000,
+        currency: 'KES',
+        isInflow: true,
+        at: now,
+        through: const ReceivedThrough(ChannelKind.till, number: '123456'),
+        asksNumber: true,
+      ),
+      businessId: _stall,
+      ours: true,
+    );
+    expect(spaces.last.tills, ['123456']);
+    expect(rules.channelsOn('mpesa').numbers, isEmpty);
+    expect(
+      rules
+          .routeOf(
+            'mpesa',
+            const ReceivedThrough(ChannelKind.till, number: '123456'),
+            spaces: spaces,
+          )
+          .spaceId,
+      _stall,
+    );
+  });
+
   group("the business's own accounts", () {
     late OwnAccountAsker asker;
     late int kcb;

@@ -136,6 +136,41 @@ void main() {
     expect(find.byKey(const Key('own-transfer-unmatch')), findsOneWidget);
   });
 
+  testAppWidgets('dollars held and changed into shillings later: the sheet '
+      'reads them as an invoice paid in dollars, worth at the day\'s rate, '
+      'the rate gap and fees apart', (tester) async {
+    await tester.runAsync(() async {
+      final transactions = DriftTransactionsRepository(db);
+      // USD 100.00 out of KCB ···8765 with a USD 1.00 fee, and KES 12,800
+      // into KCB ···4321: KES 120 under the day's 129.20.
+      await transactions.addNew([
+        tx(
+          dollars,
+          eat(2026, 11, 14, 9),
+          10000,
+          currency: 'USD',
+        ).copyWith(feeMinor: const Value(100)),
+      ]);
+      await transactions.addNew([
+        tx(shillings, eat(2026, 11, 14, 9, 2), 1280000, inflow: true),
+      ]);
+    });
+    await pumpBalances(tester, db, AppRoutes.activity);
+    await tester.tap(find.text('KCB ···8765 → KCB ···4321'));
+    await settle(tester);
+    expect(find.text('Exchange cost'), findsOneWidget);
+    expect(find.text('KES 120.00'), findsOneWidget);
+    expect(
+      find.text("0.9% over the day's rate · counts with fees"),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('own-transfer-worth')), findsOneWidget);
+    expect(find.text('KES 12,920.00'), findsOneWidget);
+    expect(find.byKey(const Key('own-transfer-fees')), findsOneWidget);
+    expect(find.text('KES 129.20'), findsOneWidget);
+    expect(find.byKey(const Key('own-transfer-bank-charge')), findsOneWidget);
+  });
+
   testAppWidgets('Was this your own money? offers money in another currency '
       'in its own amount, with the rate the two give, and matches it', (
     tester,

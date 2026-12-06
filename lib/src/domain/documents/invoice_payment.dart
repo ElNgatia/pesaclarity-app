@@ -360,27 +360,57 @@ List<int> splitInProportion(int totalMinor, List<int> weights) {
   return out;
 }
 
-/// The year's bank rates: what was lost to them, and what the foreign
-/// payments were worth at the reference rate.
+/// Money held in another currency and changed into the base later, read
+/// as a foreign payment ([FxBreakdown]): [transactionId] is the money in.
+typedef Conversion = ({int transactionId, CalendarDate on, FxBreakdown fx});
+
+/// The year's bank rates: what was lost to them and to fees on the way,
+/// and what the foreign money was worth at the reference rate.
 class YearBankCosts {
   const YearBankCosts({
     required this.lostToRateMinor,
     required this.foreignMinor,
+    this.lostToFeesMinor = 0,
   });
 
-  /// [payments] made in [year] and changed into another currency.
-  factory YearBankCosts.of(Iterable<InvoicePayment> payments, int year) {
+  /// [payments] made in [year] and changed into another currency, and
+  /// [conversions] in [year] of money held and changed later. A
+  /// conversion whose money in a payment already records is counted once,
+  /// as the payment.
+  factory YearBankCosts.of(
+    Iterable<InvoicePayment> payments,
+    int year, {
+    Iterable<Conversion> conversions = const [],
+  }) {
     var lost = 0;
+    var fees = 0;
     var foreign = 0;
+    final paid = <int>{};
     for (final p in payments) {
+      if (p.transactionId case final id?) paid.add(id);
       if (p.paidOn.year != year || !p.breakdown.converted) continue;
       lost += p.breakdown.lostToRateMinor;
+      fees += p.breakdown.lostToFeesMinor;
       foreign += p.breakdown.referenceMinor;
     }
-    return YearBankCosts(lostToRateMinor: lost, foreignMinor: foreign);
+    for (final c in conversions) {
+      if (c.on.year != year || !c.fx.converted) continue;
+      if (paid.contains(c.transactionId)) continue;
+      lost += c.fx.lostToRateMinor;
+      fees += c.fx.lostToFeesMinor;
+      foreign += c.fx.referenceMinor;
+    }
+    return YearBankCosts(
+      lostToRateMinor: lost,
+      lostToFeesMinor: fees,
+      foreignMinor: foreign,
+    );
   }
 
   final int lostToRateMinor;
+
+  /// What fees on the way kept, at the reference rate.
+  final int lostToFeesMinor;
   final int foreignMinor;
 
   /// Whether the rates cost more than 1% of foreign income: enough to

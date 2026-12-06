@@ -311,6 +311,12 @@ abstract final class BalanceText {
   static const approximateRate = 'Approximate: no rate kept for that day';
   static const notKnown = 'Not known';
   static const exchangeCost = 'Exchange cost';
+  static const worthAtDaysRate = "Worth at the day's rate";
+  static const whatWasChanged = 'What was changed, at the CBK rate';
+  static const lostToFees = 'Lost to fees';
+  static const bankCharge =
+      'The rate gap and fees are bank costs: they can be claimed as a '
+      'bank charge.';
   static const costNotKnown = "Not known without that day's rate";
   static String overTheDaysRate(String percent) =>
       "$percent over the day's rate · counts with fees";

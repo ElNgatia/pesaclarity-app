@@ -26,6 +26,7 @@ import '../../ask/presentation/ask_entry.dart';
 import '../../ask/presentation/ask_strings.dart';
 import '../../home/application/health_index_provider.dart';
 import '../../home/presentation/your_month_section.dart';
+import '../../invoices/presentation/year_bank_costs_note.dart';
 import '../../wrapped/presentation/your_years_screen.dart';
 import '../application/insights_providers.dart';
 import '../application/insights_report.dart';
@@ -255,6 +256,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
         SectionTitle('Financial Health Index', key: _healthKey),
         const _HealthCard(),
       ],
+      const YearBankCostsSection(),
       const TagTotalsSection(),
     ];
   }
