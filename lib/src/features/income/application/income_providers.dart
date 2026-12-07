@@ -351,12 +351,14 @@ final untilNextMoneyProvider = FutureProvider<UntilNextMoney?>((ref) async {
         pin != null && pin.appliesOn(today, latestArrivalId: latest?.id)
         ? pin.dailyMinor
         : null,
+    balanceUnknown: !onHand.known,
   );
   // Kept so a day can later be judged against its own amount; the last
   // value of the day wins. Someone on Home's monthly figure keeps that
   // figure's daily amount instead (`monthlyDailyAmountProvider`).
   final monthlyBudget = await plans.dayToDayBudgetMinor(today.yearMonth);
-  if (!monthlyPlanFits(sources, hasBudget: monthlyBudget > 0)) {
+  if (!result.balanceUnknown &&
+      !monthlyPlanFits(sources, hasBudget: monthlyBudget > 0)) {
     await ref
         .read(dailyAmountsRepositoryProvider)
         .record(today, result.dailyMinor);

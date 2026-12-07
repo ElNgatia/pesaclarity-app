@@ -273,7 +273,14 @@ class _SafeToday extends ConsumerWidget {
     String about(int daily, int days) =>
         'About ${plain(daily ~/ 100 * 100)} a day for '
         '${days == 1 ? '1 day' : '$days days'}';
-    if (untilNext != null) {
+    if (untilNext != null && untilNext.balanceUnknown) {
+      return const HeroFigureCard(
+        key: Key('home-safe'),
+        label: 'Safe to spend today',
+        caption: BalanceText.safeNeedsBalance,
+        showEye: true,
+      );
+    } else if (untilNext != null) {
       below = untilNext.belowZero;
       amount = below ? untilNext.onHandMinor : untilNext.leftTodayMinor;
       line = below

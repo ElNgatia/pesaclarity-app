@@ -60,7 +60,8 @@ final safeToSpendTodayProvider = FutureProvider<SafeToSpend?>((ref) async {
 
 /// Day-to-day money at the start of [today], Fuliza owed taken off, less
 /// the rainy day fund and the goals kept aside; null without day-to-day
-/// accounts.
+/// accounts, or while one's balance is unknown (never a part counted as
+/// the whole).
 Future<int?> _onHand(
   Ref ref,
   CalendarDate today, {
@@ -84,13 +85,14 @@ Future<int?> _onHand(
   // What the accounts hold for another space is not the owner's to spend
   // (decision 0027, owner's decision 3).
   final notOwn = await notOwnMinorAt(ref, today.startInstant);
-  return OnHand.at(
-        accounts,
-        entries,
-        balances: await readJournal(ref),
-        today: today,
-        rainyDayMinor: fund.balanceMinor,
-        goalsKeptMinor: goalsKeptMinor,
-      ).totalMinor -
-      notOwn;
+  final onHand = OnHand.at(
+    accounts,
+    entries,
+    balances: await readJournal(ref),
+    today: today,
+    rainyDayMinor: fund.balanceMinor,
+    goalsKeptMinor: goalsKeptMinor,
+  );
+  if (!onHand.known) return null;
+  return onHand.totalMinor - notOwn;
 }

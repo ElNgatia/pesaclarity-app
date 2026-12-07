@@ -93,11 +93,15 @@ class YourMonthSection extends ConsumerWidget {
               FigureTile(
                 key: const Key('home-on-hand'),
                 label: 'On hand',
-                value: _plain(context, untilNext.onHandMinor),
-                note: held == null && goalsNote == null
+                value: untilNext.balanceUnknown
+                    ? 'Not known'
+                    : _plain(context, untilNext.onHandMinor),
+                note: untilNext.balanceUnknown
+                    ? 'A bank balance is missing'
+                    : held == null && goalsNote == null
                     ? second(untilNext.onHandMinor)
                     : [?held, ?goalsNote].join(' · '),
-                belowZero: untilNext.onHandMinor < 0,
+                belowZero: untilNext.belowZero,
                 onTap: () => showOnHandSheet(context),
               )
             else if (safeToSpend == null)
@@ -122,7 +126,13 @@ class YourMonthSection extends ConsumerWidget {
                   ),
                 ),
               ),
-            if (_runwayLabel(forecast) case final runway?)
+            if (onHandParts != null && !onHandParts.known)
+              const FigureTile(
+                label: 'Runway at this pace',
+                value: 'Not known',
+                note: 'A bank balance is missing',
+              )
+            else if (_runwayLabel(forecast) case final runway?)
               FigureTile(
                 label: 'Runway at this pace',
                 value: runway,

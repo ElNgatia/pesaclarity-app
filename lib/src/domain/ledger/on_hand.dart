@@ -13,6 +13,7 @@ class OnHand {
     required this.rainyDayMinor,
     required this.fulizaOwedMinor,
     this.goalsWantedMinor = 0,
+    this.unknownAccountIds = const {},
   });
 
   /// What day-to-day [accounts] held at the start of [today], from the
@@ -35,8 +36,13 @@ class OnHand {
     final start = today.startInstant;
     final byAccount = <int, int>{};
     var owed = 0;
+    final unknown = <int>{};
     for (final account in accounts) {
-      if (account.isSavings || isUnanchored(account, list)) continue;
+      if (account.isSavings) continue;
+      if (isUnanchored(account, list)) {
+        unknown.add(account.id);
+        continue;
+      }
       final setToday = list
           .where(
             (e) =>
@@ -60,8 +66,17 @@ class OnHand {
       rainyDayMinor: rainyDayMinor,
       fulizaOwedMinor: owed,
       goalsWantedMinor: goalsKeptMinor,
+      unknownAccountIds: unknown,
     );
   }
+
+  /// Day-to-day accounts whose balance nobody knows (see
+  /// [isUnanchored]); left out of [byAccount].
+  final Set<int> unknownAccountIds;
+
+  /// Whether every day-to-day account's balance is known. Without that,
+  /// [totalMinor] is only part of the money and safe to spend is unknown.
+  bool get known => unknownAccountIds.isEmpty;
 
   /// Each day-to-day account's worth, by account id.
   final Map<int, int> byAccount;

@@ -25,6 +25,7 @@ class HomeSafe {
       (monthly != null &&
           (monthly!.isBudgetUsedUp || monthly!.leftTodayMinor <= 0)) ||
       (untilNext != null &&
+          !untilNext!.balanceUnknown &&
           (untilNext!.runsOutEarly || untilNext!.leftTodayMinor <= 0)) ||
       failingCharges;
 }

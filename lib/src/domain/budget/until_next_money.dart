@@ -60,6 +60,7 @@ class UntilNextMoney {
     this.fulizaOwedMinor = 0,
     this.protectedMinor = 0,
     this.pickedLastDay = false,
+    this.balanceUnknown = false,
   });
 
   /// Works out today's amount.
@@ -93,6 +94,7 @@ class UntilNextMoney {
     int fulizaOwedMinor = 0,
     CalendarDate? lastDay,
     int protectedDailyMinor = 0,
+    bool balanceUnknown = false,
   }) {
     final onHand = onHandAtStartMinor < 0 ? 0 : onHandAtStartMinor;
     final buffer = onHand * nextMoneyBufferPercent ~/ 100;
@@ -123,7 +125,11 @@ class UntilNextMoney {
     final worked = fromUsualDay ? usualTodayMinor : affordable;
     // Nothing is safe to spend once bills and the buffer take it all, or
     // the accounts are below zero: not even an amount chosen earlier.
-    final daily = usable <= 0 ? 0 : pinnedDailyMinor ?? worked;
+    // A day-to-day balance nobody knows leaves nothing to work out from: no
+    // amount, rather than one from part of the money.
+    final daily = balanceUnknown || usable <= 0
+        ? 0
+        : pinnedDailyMinor ?? worked;
     final lastsDays = paceMinor <= 0
         ? null
         : (onHand - billsMinor - protected) ~/ paceMinor;
@@ -146,6 +152,7 @@ class UntilNextMoney {
       fulizaOwedMinor: fulizaOwedMinor,
       protectedMinor: protected,
       pickedLastDay: lastDay != null,
+      balanceUnknown: balanceUnknown,
     );
   }
 
@@ -162,6 +169,11 @@ class UntilNextMoney {
   /// The usual spend of protected categories, set aside for the plan's days.
   final int protectedMinor;
 
+  /// Whether a day-to-day account's balance is unknown, so neither
+  /// [onHandMinor] nor the daily amount can be trusted: Home asks for the
+  /// balance instead of showing a figure.
+  final bool balanceUnknown;
+
   /// Whether the plan ends on a day the person picked.
   final bool pickedLastDay;
 
@@ -172,7 +184,7 @@ class UntilNextMoney {
       onHandMinor - bufferMinor - billsMinor - protectedMinor <= 0;
 
   /// Whether the accounts together are below zero.
-  bool get belowZero => onHandMinor < 0;
+  bool get belowZero => !balanceUnknown && onHandMinor < 0;
 
   /// Bills set aside before the next money.
   final int billsMinor;

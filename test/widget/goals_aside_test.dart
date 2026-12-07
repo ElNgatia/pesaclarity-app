@@ -224,6 +224,47 @@ void main() {
     );
   });
 
+  testAppWidgets('On hand names a bank whose balance is missing', (
+    tester,
+  ) async {
+    final db = openTestDatabase();
+    await tester.runAsync(() async {
+      await _seed(db, mpesa: 300);
+      await db
+          .into(db.accounts)
+          .insert(
+            AccountsCompanion.insert(
+              name: 'Example Bank',
+              type: AccountType.bank,
+              openingDate: DateTime.utc(2026, 9),
+            ),
+          );
+    });
+    await _pumpOpener(
+      tester,
+      db: db,
+      open: showOnHandSheet,
+      overrides: [
+        onHandProvider.overrideWith(
+          (ref) async => OnHand(
+            byAccount: {1: _kes(300)},
+            rainyDayMinor: 0,
+            fulizaOwedMinor: 0,
+            unknownAccountIds: const {2},
+          ),
+        ),
+      ],
+    );
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+    expect(find.text('On hand: not known'), findsOneWidget);
+    expect(find.byKey(const Key('on-hand-unknown-2')), findsOneWidget);
+    expect(
+      find.textContaining('Example Bank has no known balance'),
+      findsOneWidget,
+    );
+  });
+
   testAppWidgets('a dip: the card, then lowering what is saved', (
     tester,
   ) async {

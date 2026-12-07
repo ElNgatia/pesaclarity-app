@@ -271,6 +271,15 @@ abstract final class BalanceText {
 
   // On hand.
   static String onHandTitle(String amount) => 'On hand: $amount';
+
+  /// On hand's title while a bank's balance is unknown.
+  static const onHandNotKnown = 'On hand: not known';
+
+  /// The line under On hand naming the banks whose balance is missing.
+  static String missingBalances(List<String> names) =>
+      '${names.join(', ')} ${names.length == 1 ? 'has' : 'have'} no known '
+      'balance, so On hand, safe to spend and runway wait for it. Set it on '
+      'Balances.';
   static const startOfToday = 'At the start of today';
   static const lessRainyDay = 'Less rainy day fund';
   static const onHand = 'On hand';
@@ -293,6 +302,12 @@ abstract final class BalanceText {
   static const check = 'Check';
   static const seeTheGap = 'See the gap';
   static const belowZeroFuliza = "You're below zero once Fuliza is counted";
+
+  /// Safe to spend while a bank's balance is unknown: no figure.
+  static const safeNeedsBalance =
+      'Set your bank balance on Balances to see this. '
+      "A bank whose messages don't show its balance can't be counted yet.";
+
   static const belowZero = "You're below zero across your accounts";
   static const cashBelowZero = 'Cash in hand is below zero — set what you have';
   static const billsTakeIt = 'Bills due take what is on hand';

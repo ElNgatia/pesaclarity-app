@@ -51,10 +51,15 @@ class OnHandSheet extends ConsumerWidget {
     ]);
     int order(AccountInfo? a, AccountInfo? b, int ia, int ib) =>
         a == null || b == null ? ia.compareTo(ib) : byLine(a, b);
+    final missing = [
+      for (final id in onHand.unknownAccountIds) accounts[id]?.name ?? 'A bank',
+    ];
     return SheetBody(
-      title: BalanceText.onHandTitle(
-        shownMoney(context, onHand.totalMinor, withCurrency: true),
-      ),
+      title: onHand.known
+          ? BalanceText.onHandTitle(
+              shownMoney(context, onHand.totalMinor, withCurrency: true),
+            )
+          : BalanceText.onHandNotKnown,
       subtitle: BalanceText.startOfToday,
       children: [
         for (final (id, minor) in [
@@ -65,6 +70,12 @@ class OnHandSheet extends ConsumerWidget {
             key: Key('on-hand-account-$id'),
             label: accounts[id]?.name ?? 'Account',
             value: money(minor),
+          ),
+        for (final id in onHand.unknownAccountIds)
+          LabelValueRow(
+            key: Key('on-hand-unknown-$id'),
+            label: accounts[id]?.name ?? 'Account',
+            value: BalanceText.unknown,
           ),
         if (onHand.rainyDayMinor > 0)
           LabelValueRow(
@@ -82,12 +93,13 @@ class OnHandSheet extends ConsumerWidget {
         LabelValueRow(
           key: const Key('on-hand-total'),
           label: BalanceText.onHand,
-          value: money(onHand.totalMinor),
+          value: onHand.known ? money(onHand.totalMinor) : BalanceText.unknown,
           strong: true,
         ),
         const SizedBox(height: 8),
         Text(
           [
+            if (missing.isNotEmpty) BalanceText.missingBalances(missing),
             if (onHand.fulizaOwedMinor > 0)
               '${BalanceText.fulizaTakenOff(money(onHand.fulizaOwedMinor))}.',
             BalanceText.savingsNotCounted,

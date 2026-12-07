@@ -22,13 +22,14 @@ DateTime _eat(int day, int hour, [int minute = 0]) =>
     DateTime.utc(2026, 10, day, hour - 3, minute);
 
 Future<void> _seed(AppDatabase db) async {
-  Future<int> account(String name, AccountType type) => db
+  Future<int> account(String name, AccountType type, {int opening = 0}) => db
       .into(db.accounts)
       .insert(
         AccountsCompanion.insert(
           name: name,
           type: type,
           openingDate: DateTime.utc(2026, 9),
+          openingBalanceMinor: Value(opening),
         ),
       );
   Future<int> category(String key) async => (await (db.select(
@@ -36,7 +37,8 @@ Future<void> _seed(AppDatabase db) async {
   )..where((c) => c.key.equals(key))).getSingle()).id;
 
   final mpesa = await account('M-Pesa', AccountType.mpesa);
-  final bank = await account('I&M', AccountType.bank);
+  // A known opening: a bank balance nobody knows keeps runway hidden.
+  final bank = await account('I&M', AccountType.bank, opening: 1000000);
 
   Future<int> add(TransactionsCompanion t) =>
       db.into(db.transactions).insert(t);
