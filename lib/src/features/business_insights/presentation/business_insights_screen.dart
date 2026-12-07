@@ -54,7 +54,7 @@ class BusinessInsightsScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+          padding: EdgeInsets.fromLTRB(20, 16, 20, Layout.tabEnd(context)),
           children: [
             TabHeader(
               'Insights',

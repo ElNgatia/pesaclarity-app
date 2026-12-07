@@ -148,11 +148,11 @@ class _AskConversationsScreenState
       body: all == null
           ? const LoadingView()
           : ListView(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 Layout.gutter,
                 8,
                 Layout.gutter,
-                Layout.tabBottom,
+                Layout.tabEnd(context),
               ),
               children: [
                 TextField(

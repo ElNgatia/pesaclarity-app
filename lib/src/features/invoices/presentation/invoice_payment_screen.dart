@@ -209,11 +209,11 @@ class _InvoicePaymentScreenState extends ConsumerState<InvoicePaymentScreen> {
     );
     final red = theme.colorScheme.error;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Layout.gutter,
         8,
         Layout.gutter,
-        Layout.screenBottom,
+        Layout.listEnd(context),
       ),
       children: [
         if (into != null) Text(into, style: muted),

@@ -111,11 +111,11 @@ class _JobBodyState extends ConsumerState<_JobBody> {
     final next = v.next;
     final actions = ref.read(engagementActionsProvider);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Layout.gutter,
         8,
         Layout.gutter,
-        Layout.screenBottom,
+        Layout.listEnd(context),
       ),
       children: [
         Card(

@@ -275,11 +275,11 @@ class _AccountPageState extends ConsumerState<AccountPage> {
           : Form(
               key: _form,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(
+                padding: EdgeInsets.fromLTRB(
                   Layout.gutter,
                   8,
                   Layout.gutter,
-                  Layout.screenBottom,
+                  Layout.listEnd(context),
                 ),
                 children: account.institutionId == null
                     ? _byHand(context, account, balance)

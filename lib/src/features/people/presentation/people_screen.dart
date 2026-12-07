@@ -18,6 +18,7 @@ import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/value_tile.dart';
 import '../../../theme/app_typography.dart';
+import '../../../theme/layout.dart';
 import '../../sales/presentation/pay_sheet.dart' show methodName;
 import '../../sales/presentation/records_sheets.dart';
 import '../../spaces/application/business_setup_providers.dart';
@@ -46,7 +47,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+          padding: EdgeInsets.fromLTRB(20, 16, 20, Layout.tabEnd(context)),
           children: [
             TabHeader(
               services ? 'Clients' : 'People',

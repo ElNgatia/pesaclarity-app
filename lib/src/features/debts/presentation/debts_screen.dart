@@ -68,11 +68,11 @@ class DebtsScreen extends ConsumerWidget {
                   )
                 : const LoadingView()
           : ListView(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 Layout.gutter,
                 8,
                 Layout.gutter,
-                Layout.screenBottom,
+                Layout.listEnd(context),
               ),
               children: [
                 if (overview.debts.isEmpty)

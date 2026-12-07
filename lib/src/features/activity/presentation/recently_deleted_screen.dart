@@ -87,11 +87,11 @@ class RecentlyDeletedTransactionsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text(DeletedText.title)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           Layout.gutter,
           8,
           Layout.gutter,
-          Layout.screenBottom,
+          Layout.listEnd(context),
         ),
         children: [
           Text(DeletedText.intro(space.name), style: muted),

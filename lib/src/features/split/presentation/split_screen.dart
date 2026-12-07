@@ -241,11 +241,11 @@ class _SplitFormState extends ConsumerState<_SplitForm> {
         r.counterpartyName ??
         kindLabel(r.kind ?? TransactionKind.bank);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Layout.gutter,
         8,
         Layout.gutter,
-        Layout.screenBottom,
+        Layout.listEnd(context),
       ),
       children: [
         Card(

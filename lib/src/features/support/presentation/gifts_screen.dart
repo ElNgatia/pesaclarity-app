@@ -54,11 +54,11 @@ class GiftsScreen extends ConsumerWidget {
       ),
       body: AmountsHiddenScope(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             Layout.gutter,
             8,
             Layout.gutter,
-            Layout.screenBottom,
+            Layout.listEnd(context),
           ),
           children: [
             switch (gifts) {

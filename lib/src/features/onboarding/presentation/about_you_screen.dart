@@ -153,11 +153,11 @@ class _AboutYouScreenState extends ConsumerState<AboutYouScreen> {
         ),
         body: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               Layout.gutter,
               8,
               Layout.gutter,
-              Layout.screenBottom,
+              Layout.listEnd(context),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

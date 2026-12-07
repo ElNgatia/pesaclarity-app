@@ -73,11 +73,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             Layout.gutter,
             16,
             Layout.gutter,
-            Layout.tabBottom,
+            Layout.tabEnd(context),
           ),
           children: [
             _Header(month),

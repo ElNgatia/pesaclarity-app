@@ -70,11 +70,11 @@ class _LendingBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = overview.today;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Layout.gutter,
         8,
         Layout.gutter,
-        Layout.screenBottom,
+        Layout.listEnd(context),
       ),
       children: [
         FigureRow(

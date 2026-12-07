@@ -190,11 +190,11 @@ class _PasteMessagesScreenState extends ConsumerState<PasteMessagesScreen> {
       appBar: AppBar(title: const Text('Paste messages')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             Layout.gutter,
             8,
             Layout.gutter,
-            Layout.screenBottom,
+            Layout.listEnd(context),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

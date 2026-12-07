@@ -29,6 +29,7 @@ import '../../onboarding/presentation/about_you_cards.dart';
 import '../../savings/presentation/savings_text.dart';
 import '../application/goals_aside_providers.dart';
 import '../application/goals_overview_provider.dart';
+import 'goal_mini_bar.dart';
 import 'goal_sheet.dart';
 import 'goals_aside_text.dart';
 
@@ -55,11 +56,11 @@ class GoalsScreen extends ConsumerWidget {
             }
           },
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               Layout.gutter,
               16,
               Layout.gutter,
-              Layout.tabBottom,
+              Layout.tabEnd(context),
             ),
             children: [
               const TabHeader(
@@ -128,6 +129,7 @@ class GoalsScreen extends ConsumerWidget {
       else ...[
         _GoalGrid(goals: overview.goals, today: overview.today),
         const SizedBox(height: Layout.cardGap),
+        const GoalMiniBarShowAgain(),
       ],
       // Under the goals, where it is seen before net worth.
       _LendingCard(overview.lending),

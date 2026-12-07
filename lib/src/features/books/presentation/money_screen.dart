@@ -21,6 +21,7 @@ import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/app_typography.dart';
+import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../accounts/application/mpesa_lines_providers.dart';
 import '../../accounts/application/my_accounts_providers.dart';
@@ -70,7 +71,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+          padding: EdgeInsets.fromLTRB(20, 16, 20, Layout.tabEnd(context)),
           children: [
             TabHeader(
               'Money',

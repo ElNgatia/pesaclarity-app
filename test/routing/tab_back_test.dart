@@ -146,6 +146,10 @@ Future<void> _backLeaves(WidgetTester tester, _Phone phone) async {
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await scrollTo(tester, finder);
+  // Mid-screen, clear of iPhone's collapsed title bar at the top, now
+  // that a tab's list scrolls on past the bars at its foot.
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await tester.pumpAndSettle();
   await tester.tap(finder);
   await _settle(tester);
 }

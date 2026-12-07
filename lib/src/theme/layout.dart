@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 /// Spacing and corners used on every screen, so screens line up.
 abstract final class Layout {
   /// Space at the left and right of a screen and a sheet.
@@ -41,6 +43,19 @@ abstract final class Layout {
 
   /// Space at the end of a pushed screen's list.
   static const screenBottom = 24.0;
+
+  /// Space at the end of a scrolling list: [screenBottom] plus whatever
+  /// covers the foot of the screen. Inside the tabbed shell on iPhone the
+  /// content runs on under the tab bar, so that is the bar, the round
+  /// button, the goal bar while it shows and the safe area, which the
+  /// shell's Scaffold gives as the bottom padding. A list with its own
+  /// padding does not get that padding by itself, so use this instead.
+  static double listEnd(BuildContext context) =>
+      screenBottom + MediaQuery.paddingOf(context).bottom;
+
+  /// [listEnd] for a tab's own list: never less than [tabBottom].
+  static double tabEnd(BuildContext context) =>
+      listEnd(context) > tabBottom ? listEnd(context) : tabBottom;
 
   /// Corner of a box inside a screen: a note, a selectable tile, a badge
   /// panel. Cards use `BrandTokens.cardRadius`.

@@ -80,11 +80,11 @@ class _Checklist extends ConsumerWidget {
     caption.write('$done of ${tasks.length} done.');
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Layout.gutter,
         8,
         Layout.gutter,
-        Layout.screenBottom,
+        Layout.listEnd(context),
       ),
       children: [
         HeroFigureCard(

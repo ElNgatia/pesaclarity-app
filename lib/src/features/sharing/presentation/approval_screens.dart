@@ -20,11 +20,11 @@ import '../../spaces/application/spaces_providers.dart';
 import '../application/share_actions.dart';
 import '../application/share_providers.dart';
 
-const _pad = EdgeInsets.fromLTRB(
+EdgeInsets _pad(BuildContext context) => EdgeInsets.fromLTRB(
   Layout.gutter,
   0,
   Layout.gutter,
-  Layout.screenBottom,
+  Layout.listEnd(context),
 );
 
 TextStyle _muted(BuildContext context) =>
@@ -149,7 +149,7 @@ class ShareRulesScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Who can change what')),
       body: switch (loaded) {
         AsyncData(value: final policy) => ListView(
-          padding: _pad,
+          padding: _pad(context),
           children: [
             Text(
               "For changes made by other members. The Owner's own changes "
@@ -402,7 +402,7 @@ class ApprovalsScreen extends ConsumerWidget {
           'Nothing waits for your approval.',
         ),
         AsyncData(:final value) => ListView(
-          padding: _pad,
+          padding: _pad(context),
           children: [
             Text(
               '${value.length} change${value.length == 1 ? '' : 's'} to '

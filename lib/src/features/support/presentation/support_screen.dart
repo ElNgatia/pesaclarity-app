@@ -105,11 +105,11 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Support Pesa Clarity')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           Layout.gutter,
           8,
           Layout.gutter,
-          Layout.screenBottom,
+          Layout.listEnd(context),
         ),
         children: [
           Card(

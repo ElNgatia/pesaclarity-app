@@ -150,7 +150,8 @@ class AskBar extends StatelessWidget {
 ///
 /// [builder] gets the space to leave at the end of its list: the bar's
 /// measured height plus its margin while the bar shows, so the last card
-/// scrolls fully above it; [Layout.tabBottom] otherwise.
+/// scrolls fully above it, and above whatever covers the screen's foot
+/// (see [Layout.listEnd]); [Layout.tabEnd] otherwise.
 class AskBarScope extends ConsumerStatefulWidget {
   const AskBarScope({
     required this.builder,
@@ -207,8 +208,10 @@ class _AskBarScopeState extends ConsumerState<AskBarScope> {
             : AskStrings.hintFor(space.name));
     final background = Theme.of(context).scaffoldBackgroundColor;
     final bottomPadding = shown
-        ? _barHeight + AskBarScope.margin.vertical
-        : Layout.tabBottom;
+        ? _barHeight +
+              AskBarScope.margin.vertical +
+              MediaQuery.paddingOf(context).bottom
+        : Layout.tabEnd(context);
     return Stack(
       children: [
         NotificationListener<ScrollNotification>(

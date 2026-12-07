@@ -42,11 +42,11 @@ import 'share_scanner.dart';
 const sharePrivacyNote =
     'Files are encrypted on your phone; only members can open them.';
 
-const _pad = EdgeInsets.fromLTRB(
+EdgeInsets _pad(BuildContext context) => EdgeInsets.fromLTRB(
   Layout.gutter,
   0,
   Layout.gutter,
-  Layout.screenBottom,
+  Layout.listEnd(context),
 );
 
 TextStyle _muted(BuildContext context) =>
@@ -241,7 +241,7 @@ class _ShareBody extends ConsumerWidget {
     );
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: _pad,
+      padding: _pad(context),
       children: [
         Text(
           syncShown
@@ -1189,7 +1189,7 @@ class SpaceHistoryScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Space history')),
       body: switch (groups) {
         AsyncData(:final value) => ListView(
-          padding: _pad,
+          padding: _pad(context),
           children: [
             Text(
               'Every change, from every member, newest first.',
@@ -1312,7 +1312,7 @@ class _JoinRequestScreenState extends ConsumerState<JoinRequestScreen> {
   }
 
   Widget _ask() => ListView(
-    padding: _pad,
+    padding: _pad(context),
     children: [
       Text(
         'You make a join request here, with a key that stays on this phone. '
@@ -1350,7 +1350,7 @@ class _JoinRequestScreenState extends ConsumerState<JoinRequestScreen> {
       publicKey: pair.publicKey,
     );
     return ListView(
-      padding: _pad,
+      padding: _pad(context),
       children: [
         Text(
           'Send this to the owner, or let their phone scan the code. When '
@@ -1472,7 +1472,7 @@ class _JoinSpaceScreenState extends ConsumerState<JoinSpaceScreen> {
     return Scaffold(
       appBar: AppBar(),
       body: ListView(
-        padding: _pad,
+        padding: _pad(context),
         children: [
           Semantics(
             header: true,

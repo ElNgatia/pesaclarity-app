@@ -134,11 +134,11 @@ class _ContractInvoiceScreenState extends ConsumerState<ContractInvoiceScreen> {
       );
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Layout.gutter,
         8,
         Layout.gutter,
-        Layout.screenBottom,
+        Layout.listEnd(context),
       ),
       children: [
         GroupedSection(

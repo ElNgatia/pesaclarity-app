@@ -15,6 +15,7 @@ import '../../../shared/widgets/marks.dart';
 import '../../../shared/widgets/sections.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../shared/widgets/value_tile.dart';
+import '../../../theme/layout.dart';
 import '../../spaces/application/business_setup_providers.dart';
 import '../application/stock_providers.dart';
 import 'item_sheet.dart';
@@ -53,7 +54,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+          padding: EdgeInsets.fromLTRB(20, 16, 20, Layout.tabEnd(context)),
           children: [
             TabHeader(
               services ? 'Services' : 'Stock',

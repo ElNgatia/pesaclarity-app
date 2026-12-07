@@ -159,11 +159,11 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
         bottom: false,
         child: ListView(
           controller: _scroll,
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             Layout.gutter,
             16,
             Layout.gutter,
-            Layout.tabBottom,
+            Layout.tabEnd(context),
           ),
           children: [
             TabHeader(

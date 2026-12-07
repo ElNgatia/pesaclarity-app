@@ -145,11 +145,11 @@ class _BodyState extends ConsumerState<_Body> {
     final others = ref.watch(activityAccountsProvider).value ?? const {};
     final recent = _recent(account, today);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Layout.gutter,
         4,
         Layout.gutter,
-        Layout.screenBottom,
+        Layout.listEnd(context),
       ),
       children: [
         _BalanceCard(account: account, today: today),
