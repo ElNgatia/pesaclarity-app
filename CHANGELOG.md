@@ -2,6 +2,13 @@
 
 All notable changes to the app. Versions follow [semantic versioning](https://semver.org): until 1.0, a `feat` bumps the minor version and a `fix` the patch. Entries from 0.2.0 on are written by release-please from commit titles (pull request titles until pull requests into `dev` were rebase-merged).
 
+## [0.5.21](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.20...v0.5.21) (2026-12-07)
+
+
+### Fixes
+
+* count Dec-to-Jan conversions in the landing year; keep paybills on their space ([#581](https://github.com/pesaclarity/pesaclarity-app/issues/581)) ([0416f82](https://github.com/pesaclarity/pesaclarity-app/commit/0416f82f2bd9d54d1e69f21e82ebb8c26ff3155b))
+
 ## [0.5.20](https://github.com/pesaclarity/pesaclarity-app/compare/v0.5.19...v0.5.20) (2026-12-06)
 
 
