@@ -13,6 +13,7 @@ import '../../../domain/documents/invoice_payment.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/ledger/cross_currency_transfers.dart';
 import '../../../domain/ledger/ledger_entry.dart';
+import '../../../domain/ledger/own_transfers.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/time/calendar.dart';
 import '../../accounts/application/my_accounts_providers.dart';
@@ -186,7 +187,10 @@ final yearBankCostsProvider = FutureProvider.autoDispose<YearBankCosts>((
   final converter = ref.watch(currencyConverterProvider);
   final entries = await ref
       .watch(transactionsRepositoryProvider)
-      .ledgerEntries(from: DateTime(now.year), to: DateTime(now.year + 1));
+      .ledgerEntries(
+        from: conversionsReadFrom(now.year),
+        to: DateTime(now.year + 1),
+      );
   return YearBankCosts.of(
     await ref.watch(invoicesRepositoryProvider).payments(),
     now.year,
@@ -194,8 +198,16 @@ final yearBankCostsProvider = FutureProvider.autoDispose<YearBankCosts>((
   );
 });
 
+/// Where [yearBankCostsProvider] starts reading the ledger for [year]: a
+/// conversion counts in the year its money landed, so the money out of one
+/// that landed early in January may have left up to
+/// [waitingTransferWindow] (the longest an own transfer pairs across)
+/// before the year began.
+DateTime conversionsReadFrom(int year) =>
+    DateTime(year).subtract(waitingTransferWindow);
+
 /// The own transfers in [entries] that changed money into the base,
-/// both sides read, as [Conversion]s.
+/// both sides read, as [Conversion]s dated the day the money landed.
 List<Conversion> conversionsOf(List<LedgerEntry> entries, DayRate rateOn) {
   final byId = {for (final e in entries) e.id: e};
   return [

@@ -11,6 +11,7 @@ import '../../../data/repositories/app_settings_repository.dart';
 import '../../../data/repositories/journal_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
 import '../../../domain/income/income_sources.dart';
+import '../../../domain/spaces/line_routing.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../domain/spaces/space_summary.dart';
 import '../../../domain/time/calendar.dart';
@@ -79,26 +80,35 @@ class SpacesController extends AsyncNotifier<List<Space>> {
     ]);
   }
 
-  /// Which money goes to [id]: its till numbers and its Pochi.
+  /// Which money goes to [id]: its till numbers and its Pochi, and its
+  /// paybills when given (kept as they are otherwise).
   Future<void> setMoneyMarkers(
     String id, {
     required List<String> tills,
     required bool pochi,
+    List<String>? paybills,
   }) async {
     final current = await future;
     await _save([
       for (final s in current)
-        s.id == id ? s.copyWith(tills: tills, pochi: pochi) : s,
+        s.id == id
+            ? s.copyWith(tills: tills, paybills: paybills, pochi: pochi)
+            : s,
     ]);
   }
 
-  /// Names [till] as [id]'s, keeping its other tills and its Pochi.
-  Future<void> addTill(String id, String till) async {
+  /// Names the till or paybill [number] as [id]'s, keeping its other
+  /// markers.
+  Future<void> addMarker(String id, ChannelKind kind, String number) async {
     final space = (await future).where((s) => s.id == id).firstOrNull;
-    if (space == null || space.tills.contains(till)) return;
+    if (space == null) return;
+    final paybill = kind == ChannelKind.paybill;
+    final held = paybill ? space.paybills : space.tills;
+    if (held.contains(number)) return;
     await setMoneyMarkers(
       id,
-      tills: [...space.tills, till],
+      tills: paybill ? space.tills : [...held, number],
+      paybills: paybill ? [...held, number] : space.paybills,
       pochi: space.pochi,
     );
   }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/accounts/mpesa_lines.dart';
 import '../../../domain/spaces/line_routing.dart';
 import '../../../domain/spaces/money_between_spaces.dart';
+import '../../../domain/spaces/space.dart';
 import '../../../shared/widgets/choice_menu.dart';
 import '../../../shared/widgets/states.dart';
 import '../../../theme/pesa_colors.dart';
@@ -132,8 +133,7 @@ class BusinessOrPersonalScreen extends ConsumerWidget {
                             _LineChannelsRows(
                               line: line,
                               channels: rules.channelsOn(line.id),
-                              business: space.name,
-                              tills: space.tills,
+                              space: space,
                             ),
                         ],
                       ],
@@ -183,24 +183,27 @@ class _LineChannelsRows extends ConsumerWidget {
   const _LineChannelsRows({
     required this.line,
     required this.channels,
-    required this.business,
-    required this.tills,
+    required this.space,
   });
 
   final Institution line;
 
-  /// The business's tills, kept on its space ([Space.tills]).
-  final List<String> tills;
+  /// The business, whose tills and paybills it keeps ([Space.tills],
+  /// [Space.paybills]).
+  final Space space;
   final LineChannels channels;
-  final String business;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Tills on the space, then paybills (and any till still on the line).
+    // Tills and paybills on the space, then any still on the line.
+    final held = [
+      for (final t in space.tills) (ChannelKind.till, t),
+      for (final p in space.paybills) (ChannelKind.paybill, p),
+    ];
     final named = [
-      for (final t in tills) (ChannelKind.till, t),
+      ...held,
       for (final c in channels.named)
-        if (c.$1 != ChannelKind.till || !tills.contains(c.$2)) c,
+        if (!held.contains(c)) c,
     ];
     return Column(
       children: [
@@ -222,7 +225,7 @@ class _LineChannelsRows extends ConsumerWidget {
           value: channels.customersToNumber,
           title: const Text('Customers also send money to my number'),
           subtitle: Text(
-            'Then the ${shortSpaceName(business)} asks about those payments',
+            'Then the ${shortSpaceName(space.name)} asks about those payments',
           ),
           onChanged: (on) async {
             await ref
