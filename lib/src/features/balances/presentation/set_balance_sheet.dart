@@ -12,6 +12,7 @@ import '../../../theme/pesa_colors.dart';
 import '../application/balance_actions.dart';
 import '../application/balances_providers.dart';
 import 'balance_text.dart';
+import 'banks_today.dart' show SuggestedFrom;
 
 /// Asks what [balance]'s account really holds now and records the
 /// difference as a balance correction.
@@ -34,7 +35,14 @@ class SetBalanceSheet extends ConsumerStatefulWidget {
 
 class _SetBalanceSheetState extends ConsumerState<SetBalanceSheet> {
   final _form = GlobalKey<FormState>();
-  final _amount = TextEditingController();
+  // A bank of unknown balance starts filled with the newest available
+  // balance its messages printed, if any.
+  late final _amount = TextEditingController(
+    text: switch (widget.balance.suggested?.availableBalanceMinor) {
+      final minor? when widget.balance.unknown => AmountField.textOf(minor),
+      _ => '',
+    },
+  );
   late var _owes = widget.balance.heldMinor < 0;
   var _saving = false;
 
@@ -65,10 +73,12 @@ class _SetBalanceSheetState extends ConsumerState<SetBalanceSheet> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final stated = _stated!;
-    final difference = stated - _balance.heldMinor;
+    // A bank of unknown balance books no correction: its history is
+    // placed by working back from what the person typed.
+    final difference = _balance.unknown ? 0 : stated - _balance.heldMinor;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    if (difference == 0) {
+    if (difference == 0 && !_balance.unknown) {
       navigator.pop();
       messenger.showSnackBar(
         const SnackBar(content: Text(BalanceText.alreadyMatches)),
@@ -93,6 +103,41 @@ class _SetBalanceSheetState extends ConsumerState<SetBalanceSheet> {
       );
   }
 
+  /// For a bank of unknown balance: what it holds today, worked back from.
+  Widget _today(ThemeData theme, PesaColors colors, String name) => Form(
+    key: _form,
+    child: SheetBody(
+      title: BalanceText.today(name),
+      subtitle: BalanceText.typeWhatYouSee(name),
+      children: [
+        AmountField(
+          key: const Key('set-balance-amount'),
+          controller: _amount,
+          label: BalanceText.accountSays(name),
+          currency: _currency,
+          allowZero: true,
+          requireAmount: true,
+          autofocus: true,
+        ),
+        if (_balance.suggested case final from?) ...[
+          const SizedBox(height: 4),
+          SuggestedFrom(name, from),
+        ],
+        const SizedBox(height: Layout.cardGap),
+        Text(
+          BalanceText.workBack(_balance.entryCount),
+          style: theme.textTheme.bodySmall!.copyWith(color: colors.textMuted),
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          key: const Key('set-balance-save'),
+          onPressed: _saving ? null : _save,
+          child: const Text(BalanceText.save),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     // Rebuilt when the space starts or stops showing Fuliza.
@@ -103,6 +148,7 @@ class _SetBalanceSheetState extends ConsumerState<SetBalanceSheet> {
     final difference = stated == null ? null : stated - _balance.heldMinor;
     String money(int minor) => shownMoney(context, minor, currency: _currency);
     final name = _balance.account.name;
+    if (_balance.unknown) return _today(theme, colors, name);
 
     return Form(
       key: _form,

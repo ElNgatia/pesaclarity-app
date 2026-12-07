@@ -95,4 +95,25 @@ void main() {
       ['#roadtrip', 'Uncategorised', Money(30000)],
     ]);
   });
+
+  test('an opening nobody knows exports as Unknown, never as 0', () {
+    final table = accountsTable([
+      (
+        name: 'KCB',
+        type: AccountType.bank,
+        currency: 'KES',
+        openingBalanceMinor: null,
+        openingDate: DateTime.utc(2026, 11),
+      ),
+      (
+        name: 'Cash',
+        type: AccountType.cash,
+        currency: 'KES',
+        openingBalanceMinor: 0,
+        openingDate: DateTime.utc(2026, 11),
+      ),
+    ]);
+    expect(table.rows[0][3], 'Unknown');
+    expect((table.rows[1][3] as Money).minorUnits, 0);
+  });
 }

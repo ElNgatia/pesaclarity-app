@@ -254,6 +254,7 @@ class DriftBalancesRepository implements BalancesRepository {
           type: type,
           currency: Value(currency),
           openingBalanceMinor: Value(balanceMinor),
+          openingBalanceSource: const Value(BalanceSource.userSet),
           openingDate: at,
         ),
       );

@@ -108,6 +108,15 @@ class AmountField extends StatelessWidget {
     );
   }
 
+  /// [minor] as typed into the field, such as `1250` or `1250.50`; empty
+  /// for 0.
+  static String textOf(int minor) {
+    if (minor == 0) return '';
+    final whole = minor ~/ 100;
+    final cents = (minor % 100).abs();
+    return cents == 0 ? '$whole' : '$whole.${cents.toString().padLeft(2, '0')}';
+  }
+
   /// The amount in [text] in minor units of [currency] (the base currency
   /// by default): 0 for an empty field or 0, null when it is not an amount.
   static int? amountFrom(String text, {String? currency}) {

@@ -224,6 +224,7 @@ Future<void> _keepHere(AppDatabase db, TransactionRecord copy) =>
       const TransactionsCompanion(
         balanceAfterMinor: Value(null),
         claimedBalanceMinor: Value(null),
+        availableBalanceMinor: Value(null),
         owedAfterMinor: Value(null),
         owedDueAt: Value(null),
       ),

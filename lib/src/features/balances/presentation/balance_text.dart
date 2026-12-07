@@ -79,6 +79,47 @@ abstract final class BalanceText {
   static const correctionSaved = 'Balance set.';
   static const correctionUndone = 'Correction undone.';
 
+  // Banks whose messages carry no balance.
+  static const unknown = 'Unknown';
+  static const someHistoryMissing = 'Some history missing';
+  static const overdrawn = 'Overdrawn';
+  static const setIt = 'Set it';
+  static const notInMessages = 'Not in messages';
+  static String setOn(String when) => 'You set it $when';
+  static String leftOut(int n) =>
+      'Leaves out ${n == 1 ? '1 bank' : '$n banks'} with no balance yet';
+  static const whatsInThese = "What's in these today?";
+  static const whatsInTheseIntro =
+      "These banks don't send a balance. Check your bank app and type what's "
+      "there now. Skip any you're not sure of.";
+  static String whatsInThis(String name) => "What's in $name today?";
+  static const mpesaNotHere =
+      "M-Pesa already shows its balance, so it isn't here.";
+  static String found(int n) => '$n found';
+  static const balanceToday = 'Balance today';
+  static const save = 'Save';
+  static const skipForNow = 'Skip for now';
+  static String today(String name) => '$name today';
+  static String typeWhatYouSee(String name) =>
+      'Open the $name app and type the balance you see now.';
+  static String workBack(int n) =>
+      "We'll work back through ${n == 1 ? '1 transaction' : '$n transactions'} "
+      "from here. Your history won't change.";
+  static String stillRight(String name) => 'Still right? $name';
+  static String drifts(String name) =>
+      "$name doesn't send balances, so a missed message can make this drift.";
+  static const yesMatches = 'Yes, matches';
+  static const updateIt = 'Update it';
+  static const confirmed = 'Thanks. We will ask again in a month.';
+  static const waitingForBank = "Waiting for bank's message";
+  static String fromBankMessage(String bank, String day) =>
+      "From $bank's message on $day · available balance";
+  static const fromMpesa = 'From M-Pesa';
+  static const waitingHeader = 'Today';
+  static String waitingNote(String name) =>
+      'Sent from M-Pesa to your $name paybill. Counted now; swapped for the '
+      "bank's own message when it comes.";
+
   // Balance check.
   static const checkTitle = 'Balance check';
   static String thingsToFix(int n) => n == 0

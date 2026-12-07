@@ -223,7 +223,9 @@ bool paidIntoAccount(
 ) {
   final paid = AccountReference.tryParse(paidToReference(out));
   final own = AccountReference.tryParse(references[into.accountId]);
-  return paid != null && own != null && paid.sameAs(own);
+  return paid != null &&
+      own != null &&
+      (paid.sameAs(own) || paid.sameEnding(own));
 }
 
 /// How far apart two sides printing the same transaction code may be.

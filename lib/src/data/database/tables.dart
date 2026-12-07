@@ -14,8 +14,18 @@ class Accounts extends Table {
   TextColumn get type => textEnum<AccountType>()();
   TextColumn get currency =>
       text().withLength(min: 3, max: 3).withDefault(const Constant('KES'))();
+
+  /// What it held at [openingDate]. Null when nobody knows (see
+  /// [openingBalanceSource]), never 0 for unknown: a bank account made
+  /// from its first message opens null. Accounts the app or the person
+  /// open otherwise start at 0.
   IntColumn get openingBalanceMinor =>
-      integer().withDefault(const Constant(0))();
+      integer().nullable().withDefault(const Constant(0))();
+
+  /// Where the opening balance came from; null for accounts made before
+  /// it was kept and for ones the app opens itself, such as M-Pesa and
+  /// Cash in hand, whose balance their messages or the person give.
+  TextColumn get openingBalanceSource => textEnum<BalanceSource>().nullable()();
   DateTimeColumn get openingDate => dateTime()();
 
   /// The institution whose messages feed this account, such as `mpesa`.
@@ -519,6 +529,11 @@ class Transactions extends Table {
   /// the entries since; otherwise the balance check flags it.
   IntColumn get claimedBalanceMinor => integer().nullable()();
 
+  /// An available balance the message printed ("Avail bal"): what can be
+  /// spent, holds and uncleared funds already off. Shown and compared, but
+  /// never a checkpoint, so [balanceAfterMinor] stays null for it.
+  IntColumn get availableBalanceMinor => integer().nullable()();
+
   /// What a Fuliza message said is owed in all after it ("Total Fuliza
   /// M-PESA outstanding amount"), and when it is due. A checkpoint on the
   /// Fuliza debt, as a reported balance is on the wallet.
@@ -606,6 +621,10 @@ class BalanceRecords extends Table {
   /// The balance the message printed, a checkpoint as on a transaction.
   IntColumn get balanceAfterMinor => integer().nullable()();
   IntColumn get claimedBalanceMinor => integer().nullable()();
+
+  /// The available balance the message printed, shown only, as on a
+  /// transaction.
+  IntColumn get availableBalanceMinor => integer().nullable()();
   IntColumn get owedAfterMinor => integer().nullable()();
   DateTimeColumn get owedDueAt => dateTime().nullable()();
 

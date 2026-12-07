@@ -1,6 +1,7 @@
 import '../books/journal_balances.dart';
 import '../time/calendar.dart';
 import 'balances.dart';
+import 'bank_balances.dart';
 import 'ledger_entry.dart';
 
 /// Day-to-day money at the start of a day: each day-to-day account's real
@@ -17,7 +18,10 @@ class OnHand {
   /// What day-to-day [accounts] held at the start of [today], from the
   /// journal's [balances]. A balance set by hand today (in [entries])
   /// counts from the start of the day, so Home follows the figure the
-  /// person just typed. [goalsKeptMinor] is what the goals kept aside
+  /// person just typed. A bank nothing anchors yet ([isUnanchored]) is
+  /// left out: what its entries add up to from zero is no balance. Money
+  /// waiting for a bank's message counts on the bank, as on Balances.
+  /// [goalsKeptMinor] is what the goals kept aside
   /// hold (see `GoalsAside`).
   factory OnHand.at(
     Iterable<AccountOpening> accounts,
@@ -32,7 +36,7 @@ class OnHand {
     final byAccount = <int, int>{};
     var owed = 0;
     for (final account in accounts) {
-      if (account.isSavings) continue;
+      if (account.isSavings || isUnanchored(account, list)) continue;
       final setToday = list
           .where(
             (e) =>
@@ -42,7 +46,13 @@ class OnHand {
                 e.date == today,
           )
           .fold(0, (sum, e) => sum + e.signedMinor);
-      byAccount[account.id] = balances.heldAt(account, at: start) + setToday;
+      // Money sent from M-Pesa that the bank's message has not shown yet
+      // counts on the bank, as Balances counts it ([waitingForBank]).
+      final waiting = waitingForBank(account, list)
+          .where((e) => e.occurredAt.isBefore(start))
+          .fold(0, (sum, e) => sum + e.amountMinor);
+      byAccount[account.id] =
+          balances.heldAt(account, at: start) + setToday + waiting;
       owed += balances.fulizaOwedAt(account, at: today.addDays(1).startInstant);
     }
     return OnHand(

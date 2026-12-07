@@ -269,9 +269,15 @@ void main() {
       final card = rows.singleWhere((r) => r.currency == 'USD');
       expect((card.amountMinor, card.fxRateCurrency), (usd(10), 'KES'));
 
+      // KCB prints only available balances, never checkpoints: its records
+      // walk from an opening nobody knows, so it shows as unknown. They
+      // still move as its available balance does: KES 20,000 after the
+      // salary, KES 18,510 at the end, KES 1,490 less, give or take the
+      // rounding cent, so the card payment came off once.
       final kcb = (await balancesAt(eat(2026, 10, 24))).accounts.single;
-      expect(kcb.heldMinor, kes(18510));
-      expect(kcb.check.status, BalanceStatus.matches);
+      expect(kcb.unknown, isTrue);
+      expect(kcb.heldMinor, kes(5000) - kes(1490) + 1);
+      expect(kcb.check.status, BalanceStatus.notReported);
       expect(kcb.check.gaps, isEmpty);
 
       // October's spending counts it once, at what KCB took. The rate is
@@ -282,15 +288,18 @@ void main() {
 
       // The journal: spending in dollars, and KCB moved in shillings
       // against Currency exchange, so nothing in dollars is left on KCB.
-      // The cent that rounding leaves is a gap within a unit, which the
-      // check counts as matching.
+      // With no checkpoint, KCB holds what its records add up to, and no
+      // balance leaves a gap open.
       final journal = JournalRepository(db);
       final stored = await journal.balances();
       expect(stored[(BookAccount.money(card.accountId), 'USD')] ?? 0, 0);
-      expect(stored[(BookAccount.money(card.accountId), 'KES')], kes(18510));
+      expect(
+        stored[(BookAccount.money(card.accountId), 'KES')],
+        kes(5000) - kes(1490) + 1,
+      );
       expect(stored[(BookAccount.currencyExchange, 'USD')], -usd(10));
       expect(stored[(BookAccount.currencyExchange, 'KES')], kes(1290) - 1);
-      expect(await journal.openGaps(), {card.accountId: -1});
+      expect(await journal.openGaps(), isEmpty);
       await expectBooksBalance();
     });
 
@@ -506,11 +515,16 @@ void main() {
           (dollars.heldMinor, dollars.opening.currency),
           (usd(990), 'USD'),
         );
-        expect(dollars.check.status, BalanceStatus.matches);
+        // Its messages print only available balances, never checkpoints:
+        // its dollars are what its records add up to, and it shows as
+        // unknown until the person sets it.
+        expect(dollars.check.status, BalanceStatus.notReported);
         expect(dollars.check.gaps, isEmpty);
+        expect(dollars.unknown, isTrue);
         // In shillings, the dollars it holds at the rate they came in at.
         expect(dollars.inBaseMinor, kes(990 * 130));
-        expect(overview.totalMinor('KES'), kes(990 * 130));
+        // Unknown, so the total leaves it out.
+        expect(overview.totalMinor('KES'), 0);
 
         // The USD 10.00 out is spending at its day's rate.
         final november = await totals(eat(2026, 11, 1, 0), eat(2026, 12, 1, 0));

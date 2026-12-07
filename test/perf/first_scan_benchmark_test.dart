@@ -181,6 +181,14 @@ void main() {
     await tapText(tester, 'Continue');
     await settleFrames(tester);
     await tester.pumpAndSettle();
+    // KCB prints only available balances: its balance today is asked for.
+    for (var i = 0; i < 40 && find.text('Go to Home').evaluate().isEmpty; i++) {
+      if (find.text('Skip for now').evaluate().isNotEmpty) {
+        await tapText(tester, 'Skip for now');
+      }
+      await settleFrames(tester);
+      await tester.pumpAndSettle();
+    }
     expect(find.text('Everything so far'), findsOneWidget);
     final insight = watch.elapsed;
 

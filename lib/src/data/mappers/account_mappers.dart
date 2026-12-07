@@ -9,7 +9,7 @@ extension AccountToInfo on Account {
     name: name,
     type: type,
     currency: currency,
-    openingBalanceMinor: openingBalanceMinor,
+    openingBalanceMinor: openingBalanceMinor ?? 0,
     openingDate: openingDate,
     institutionId: institutionId,
     reference: reference,
@@ -17,6 +17,7 @@ extension AccountToInfo on Account {
     hidden: hidden,
     countsOnHand: countsOnHand,
     linkedAccountId: linkedAccountId,
+    openingKnown: openingBalanceMinor != null,
   );
 }
 

@@ -1,5 +1,6 @@
 import '../enums.dart';
 import 'balances.dart';
+import 'bank_balances.dart';
 import 'ledger_entry.dart';
 
 /// Why two reported balances might not add up.
@@ -151,7 +152,11 @@ class AccountCheck {
 /// may belong here.
 ///
 /// A gap that ends at a correction is the person's own figure, so it never
-/// counts as a gap.
+/// counts as a gap, except on a bank whose messages carry no balance
+/// ([reportsNoBalance]): there the balances the person set are the only
+/// checkpoints, so a later one that does not follow from the one before,
+/// less its own correction, is a gap like any other. Once a bank has such
+/// a balance it matches or not as an account with messages does.
 AccountCheck checkAccount(
   AccountOpening account,
   Iterable<LedgerEntry> entries,
@@ -160,6 +165,8 @@ AccountCheck checkAccount(
   final walk = WalletWalk.of(account, all);
   final own = walk.entries;
   final tolerance = claimToleranceMinor(account.currency);
+  final setOnly = reportsNoBalance(account, own);
+  LedgerEntry? lastSet;
 
   final gaps = <BalanceGap>[];
   LedgerEntry? previous;
@@ -189,12 +196,17 @@ AccountCheck checkAccount(
 
     if (trusted) {
       final reported = checkpointWallet(account, e);
+      final bySet = setOnly && e.isCorrection;
+      if (bySet) lastSet = e;
+      // What the entries say, without the person's own correction when it
+      // is a bank's only kind of checkpoint.
+      final expected = bySet ? running - walk.change(e) : running;
       // The first reported balance starts the account; a correction is
       // the person's own figure.
       // A gap of at most one unit is rounding in fees and charges.
       if (previous != null &&
-          !e.isCorrection &&
-          (reported - running).abs() > tolerance &&
+          (!e.isCorrection || bySet) &&
+          (reported - expected).abs() > tolerance &&
           !confirmedByCorrection(e, own, account)) {
         final between = since(previous, e);
         gaps.add(
@@ -202,7 +214,7 @@ AccountCheck checkAccount(
             accountId: account.id,
             from: previous,
             to: e,
-            expectedMinor: running,
+            expectedMinor: expected,
             reportedMinor: reported,
             between: between,
             hints: _hints(
@@ -212,7 +224,7 @@ AccountCheck checkAccount(
               all,
               previous,
               e,
-              reported - running,
+              reported - expected,
             ),
           ),
         );
@@ -242,7 +254,7 @@ AccountCheck checkAccount(
     }
   }
 
-  final last = lastReported;
+  final last = lastReported ?? lastSet;
   final status = account.type == AccountType.cash && last == null
       ? BalanceStatus.countAgain
       : last == null

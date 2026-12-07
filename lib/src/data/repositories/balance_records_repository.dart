@@ -34,6 +34,7 @@ class BalanceRecordsReader {
           feeMinor: r.feeMinor,
           balanceAfterMinor: r.balanceAfterMinor,
           claimedBalanceMinor: r.claimedBalanceMinor,
+          availableBalanceMinor: r.availableBalanceMinor,
           owedAfterMinor: r.owedAfterMinor,
           owedDueAt: r.owedDueAt,
           linkedSpaceId: r.spaceId,

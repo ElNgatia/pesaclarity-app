@@ -56,7 +56,16 @@ void main() {
   testAppWidgets('Balances lists accounts, savings apart, with badges', (
     tester,
   ) async {
-    await pumpBalances(tester, db, AppRoutes.balances);
+    // Tall enough for every row: KCB also says some history is missing.
+    await pumpBalances(
+      tester,
+      db,
+      AppRoutes.balances,
+      size: const Size(1000, 4000),
+    );
+    // M-Pesa's gap is not resolved yet, and a KCB message waits to be
+    // read after its last balance.
+    expect(find.text('Some history missing'), findsNWidgets(2));
     expect(find.text('DAY TO DAY'), findsOneWidget);
     expect(find.text('SAVINGS'), findsOneWidget);
     expect(find.text('1,200 short'), findsOneWidget);

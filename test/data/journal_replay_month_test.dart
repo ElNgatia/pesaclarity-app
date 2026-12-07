@@ -148,6 +148,11 @@ final _month = <Object>[
 final _mpesaNow = _kes(602, 35);
 final _kcbNow = _kes(13970);
 
+/// KCB prints only available balances, which are never checkpoints: its
+/// records walk from an opening nobody knows, KES 20,000 under what it
+/// says is available, until the person sets its balance.
+final _kcbWalked = _kcbNow - _kes(20000);
+
 /// The statement's rows for 1 to 3 November, in the same receipts.
 const _statementRows = <StatementRowSample>[
   (
@@ -310,7 +315,7 @@ void main() {
     final balances = await journal.balances();
     int held(BookAccount a) => balances[(a, 'KES')] ?? 0;
     expect(held(BookAccount.money(mpesa.id)), _mpesaNow);
-    expect(held(BookAccount.money(kcb.id)), _kcbNow);
+    expect(held(BookAccount.money(kcb.id)), _kcbWalked);
     expect(held(BookAccount.fulizaOwed(mpesa.id)), 0);
     expect(held(BookAccount.notYetSorted), 0);
     // Cash taken out at the agent went into Cash in hand, made for it.
@@ -322,13 +327,13 @@ void main() {
     // The typed balance was a claim, and it never counted.
     expect(held(BookAccount.balanceCorrections), 0);
 
-    // On hand is the sum by hand: KES 602.35 on M-Pesa, KES 13,970 at KCB
-    // and KES 1,000 in hand, nothing owed.
+    // The journal's sum by hand: KES 602.35 on M-Pesa, KCB as its records
+    // walk, and KES 1,000 in hand, nothing owed.
     final read = await journal.read();
     final openings = await accounts.openings();
     expect(
       read.totalHeldAt(openings, at: monthEnd, where: (_) => true),
-      _kes(602, 35) + _kes(13970) + _kes(1000),
+      _kes(602, 35) + _kcbWalked + _kes(1000),
     );
 
     // Every figure read from the journal (stage 4) adds up with the books
@@ -380,7 +385,7 @@ void main() {
     );
     expect(
       books.balanceOf(BookAccount.money(kcb.id), currency: 'KES'),
-      _kcbNow,
+      _kcbWalked,
     );
     expect(books.balanceOf(BookAccount.balanceDifferences, currency: 'KES'), 0);
     expect(
@@ -406,7 +411,7 @@ void main() {
     );
     expect(
       opened + books.profit(currency: 'KES', from: from, to: monthEnd),
-      _mpesaNow + _kcbNow + _kes(1000),
+      _mpesaNow + _kcbWalked + _kes(1000),
     );
   });
 }

@@ -778,13 +778,16 @@ class _ActivityRow extends StatelessWidget {
       EntryLine(:final entry) when entry.isCorrection => _row(
         context,
         avatar: _Avatar.icon(Icons.tune, colors: colors),
-        title: kindLabel(entry.kind),
+        // A balance set or confirmed that moved nothing: no amount.
+        title: entry.amountMinor == 0 ? 'Balance set' : kindLabel(entry.kind),
         subtitle: DetailLine(
           'Not income or spending',
           _account(entry.accountId),
           style: muted,
         ),
-        amount: _entryAmount(context, entry),
+        amount: entry.amountMinor == 0
+            ? const SizedBox.shrink()
+            : _entryAmount(context, entry),
         onTap: () => showTransactionSheet(context, entry.id),
       ),
       // One part of a split payment, listed on its own by a category filter.

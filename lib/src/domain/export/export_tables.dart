@@ -292,7 +292,9 @@ typedef ExportAccount = ({
   String name,
   AccountType type,
   String currency,
-  int openingBalanceMinor,
+
+  /// Null when nobody knows it: written as "Unknown", never as 0.
+  int? openingBalanceMinor,
   DateTime openingDate,
 });
 
@@ -305,7 +307,10 @@ ExportTable accountsTable(Iterable<ExportAccount> accounts) => ExportTable(
         a.name,
         accountTypeLabel(a.type),
         a.currency,
-        Money(a.openingBalanceMinor, currency: a.currency),
+        if (a.openingBalanceMinor case final minor?)
+          Money(minor, currency: a.currency)
+        else
+          'Unknown',
         a.openingDate,
       ],
   ],

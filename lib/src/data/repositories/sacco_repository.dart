@@ -85,7 +85,7 @@ class SaccoRepository {
         AccountsCompanion(
           name: Value(name.trim()),
           openingBalanceMinor: Value(
-            account.openingBalanceMinor + sharesMinor - oldShares,
+            (account.openingBalanceMinor ?? 0) + sharesMinor - oldShares,
           ),
         ),
       );

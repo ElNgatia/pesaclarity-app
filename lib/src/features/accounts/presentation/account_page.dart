@@ -21,6 +21,7 @@ import '../../../theme/layout.dart';
 import '../../../theme/pesa_colors.dart';
 import '../../activity/application/activity_providers.dart';
 import '../../balances/application/balances_providers.dart';
+import '../../balances/presentation/balance_text.dart';
 import '../../balances/presentation/set_balance_sheet.dart';
 import '../application/account_actions.dart';
 import '../application/institution_catalogue.dart';
@@ -64,6 +65,7 @@ abstract final class AccountEditText {
   static const lastDigitsHint = 'Such as 4321';
   static const number = 'Number';
   static const openingBalance = 'Opening balance';
+  static const unknown = 'Unknown';
   static const openedOn = 'On';
   static const countOnHand = 'Count in On hand and Safe to spend';
   static const countOnHandHint = 'Off for savings you do not spend from';
@@ -88,9 +90,10 @@ abstract final class AccountEditText {
       '$sender are not read until you switch it back on.';
   static String remove(String name) => 'Remove $name';
   static String removeQuestion(String name) => 'Remove $name?';
-  static String nothingOnIt(String opening) =>
-      'It has no transactions, so nothing else changes. Its opening balance '
-      'of $opening leaves your totals.';
+  static String nothingOnIt(String? opening) => opening == null
+      ? 'It has no transactions, so nothing else changes.'
+      : 'It has no transactions, so nothing else changes. Its opening '
+            'balance of $opening leaves your totals.';
   static String hasTransactions(int count, String span, String holds) =>
       'It has $count ${count == 1 ? 'transaction' : 'transactions'}'
       '${span.isEmpty ? '' : ', $span,'} and holds $holds now.';
@@ -191,18 +194,14 @@ class _AccountPageState extends ConsumerState<AccountPage> {
     _loaded = a;
     _name.text = a.name;
     _digits.text = AccountReference.tryParse(a.reference)?.lastDigits ?? '';
-    _opening.text = _plain(a.openingBalanceMinor, a.currency);
+    // An opening nobody knows shows empty, never as 0.
+    _opening.text = a.openingKnown
+        ? AmountField.textOf(a.openingBalanceMinor)
+        : '';
     _type = a.type;
     _openedOn = CalendarDate.local(a.openingDate);
     _counts = a.countsOnHand;
     _hidden = a.hidden;
-  }
-
-  static String _plain(int minor, String currency) {
-    if (minor == 0) return '';
-    final whole = minor ~/ 100;
-    final cents = (minor % 100).abs();
-    return cents == 0 ? '$whole' : '$whole.${cents.toString().padLeft(2, '0')}';
   }
 
   bool get _countsNow => _counts ?? countsOnHandByType(_type);
@@ -225,13 +224,20 @@ class _AccountPageState extends ConsumerState<AccountPage> {
       setCountsOnHand: byHand,
     );
     if (byHand) {
-      final opening =
-          AmountField.amountFrom(_opening.text, currency: account.currency) ??
-          account.openingBalanceMinor;
+      final typed = AmountField.amountFrom(
+        _opening.text,
+        currency: account.currency,
+      );
+      final opening = typed ?? account.openingBalanceMinor;
       final at = _openedOn == CalendarDate.local(account.openingDate)
           ? account.openingDate
           : _openedOn.startInstant;
-      if (opening != account.openingBalanceMinor || at != account.openingDate) {
+      // Left empty, an opening nobody knows stays unknown.
+      final keepsUnknown = !account.openingKnown && typed == null;
+      if (!keepsUnknown &&
+          (opening != account.openingBalanceMinor ||
+              at != account.openingDate ||
+              !account.openingKnown)) {
         await setAccountOpening(ref, account.id, opening, at);
       }
     }
@@ -323,12 +329,15 @@ class _AccountPageState extends ConsumerState<AccountPage> {
             title: const Text(AccountEditText.setBalance),
             subtitle: Text(
               AccountEditText.appShows(
-                shownMoney(
-                  context,
-                  balance.heldMinor,
-                  currency: balance.opening.currency,
-                  withCurrency: true,
-                ),
+                // A bank of unknown balance never shows a figure.
+                balance.unknown
+                    ? BalanceText.unknown
+                    : shownMoney(
+                        context,
+                        balance.heldMinor,
+                        currency: balance.opening.currency,
+                        withCurrency: true,
+                      ),
               ),
             ),
             trailing: const Icon(Icons.chevron_right),
@@ -428,6 +437,7 @@ class _AccountPageState extends ConsumerState<AccountPage> {
               controller: _opening,
               label: AccountEditText.openingBalance,
               currency: account.currency,
+              hint: account.openingKnown ? null : AccountEditText.unknown,
               allowZero: true,
             ),
           ),
@@ -585,12 +595,14 @@ class _AccountPageState extends ConsumerState<AccountPage> {
         context,
         title: AccountEditText.removeQuestion(account.name),
         body: AccountEditText.nothingOnIt(
-          shownMoney(
-            context,
-            account.openingBalanceMinor,
-            currency: account.currency,
-            withCurrency: false,
-          ),
+          account.openingKnown
+              ? shownMoney(
+                  context,
+                  account.openingBalanceMinor,
+                  currency: account.currency,
+                  withCurrency: false,
+                )
+              : null,
         ),
         action: 'Remove',
       );

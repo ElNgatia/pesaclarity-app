@@ -104,7 +104,9 @@ void main() {
     ]);
     final kcb = (await transactions()).last;
     expect(kcb.counterpartyKind, isNull);
-    expect(kcb.balanceAfterMinor, 700000);
+    // KCB prints an available balance: kept, but never a checkpoint.
+    expect(kcb.balanceAfterMinor, isNull);
+    expect(kcb.availableBalanceMinor, 700000);
   });
 
   test('keeps the currency and account each message shows', () async {

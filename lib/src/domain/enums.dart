@@ -73,6 +73,25 @@ enum TransactionKind {
 /// Where a transaction came from.
 enum TransactionSource { sms, statement, manual }
 
+/// Where an account's opening balance, or a checkpoint, came from. Only an
+/// opening's is stored (`accounts.opening_balance_source`): a checkpoint's
+/// follows from its transaction (see `checkpointSource`), and an opening
+/// worked back from the first checkpoint is derived, never stored.
+enum BalanceSource {
+  /// Printed in the bank's or M-Pesa's own message.
+  bankReported,
+
+  /// Typed by the person: an opening balance, or Set the balance.
+  userSet,
+
+  /// Read from a statement.
+  statementImported,
+
+  /// Nobody knows it: a bank whose messages carry no balance, before the
+  /// person sets one. Stored with a null opening balance, never 0.
+  unknown,
+}
+
 /// Category kinds; only [expense] counts as spending.
 enum CategoryType { income, expense, debt, savings, tax, transfer }
 

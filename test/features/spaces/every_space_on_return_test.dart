@@ -142,7 +142,8 @@ void main() {
     final latest = await (shop.select(
       shop.transactions,
     )..where((t) => t.receiptNo.equals('KCB0000000702'))).getSingle();
-    expect(latest.balanceAfterMinor, 400000);
+    // KCB prints an available balance: kept, never a checkpoint.
+    expect(latest.availableBalanceMinor, 400000);
     expect(await receipts(personal), ['TJA0000701'], reason: 'its own only');
 
     // Another return, and Read messages again in either space, add nothing.

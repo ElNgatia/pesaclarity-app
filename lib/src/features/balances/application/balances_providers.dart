@@ -18,6 +18,7 @@ import '../../../domain/accounts/mpesa_lines.dart';
 import '../../../domain/books/book_account.dart';
 import '../../../domain/ledger/balance_check.dart';
 import '../../../domain/ledger/balances.dart';
+import '../../../domain/ledger/bank_balances.dart';
 import '../../../domain/ledger/cross_currency_transfers.dart';
 import '../../../domain/ledger/fuliza_debt.dart';
 import '../../../domain/ledger/ledger_entry.dart';
@@ -45,6 +46,12 @@ class AccountBalance {
     required this.inBaseMinor,
     required this.check,
     this.lastCorrection,
+    this.state = BalanceState.known,
+    this.overdrawn = false,
+    this.waiting = const [],
+    this.suggested,
+    this.stillRightDue = false,
+    this.entryCount = 0,
   });
 
   final Account account;
@@ -66,6 +73,35 @@ class AccountBalance {
 
   /// The newest balance set by hand, which can be undone.
   final LedgerEntry? lastCorrection;
+
+  /// How much is known of its balance ([balanceState]).
+  final BalanceState state;
+
+  /// Nothing anchors it ([isUnanchored]): it shows as unknown, never as
+  /// what its entries add up to from zero, and totals leave it out.
+  bool get unknown => state == BalanceState.unknown;
+
+  /// Anchored, but some history is missing: "Some history missing".
+  bool get incomplete => state == BalanceState.incomplete;
+
+  /// Below zero and known from the bank or the person ([isOverdrawn]).
+  final bool overdrawn;
+
+  /// Money sent here from another own account whose bank message has not
+  /// come yet ([waitingForBank]), already in [heldMinor].
+  final List<LedgerEntry> waiting;
+
+  /// For an unknown balance: the newest message that printed an available
+  /// balance ([suggestedBalance]), offered to set; it counts only once
+  /// the person confirms it.
+  final LedgerEntry? suggested;
+
+  /// Whether to ask if the balance the person set is still right
+  /// ([stillRightDue]).
+  final bool stillRightDue;
+
+  /// How many of its entries a balance set now works back through.
+  final int entryCount;
 
   bool get isSavings => opening.isSavings;
 
@@ -107,6 +143,23 @@ class BalancesOverview {
       if (a.isSavings) a,
   ];
 
+  /// Banks whose balance is unknown until the person sets it
+  /// ([AccountBalance.unknown]), left out of [totalMinor].
+  List<AccountBalance> get unknown => [
+    for (final a in accounts)
+      if (a.unknown && !a.account.hidden) a,
+  ];
+
+  /// The first account whose set balance is due a "Still right?".
+  AccountBalance? get stillRight =>
+      accounts.where((a) => a.stillRightDue && !a.account.hidden).firstOrNull;
+
+  /// Money in waiting for its bank's message, on every account.
+  List<(AccountBalance, LedgerEntry)> get waiting => [
+    for (final a in accounts)
+      for (final e in a.waiting) (a, e),
+  ];
+
   /// Accounts with a gap to look at.
   List<AccountBalance> get needALook => [
     for (final a in accounts)
@@ -143,9 +196,9 @@ class BalancesOverview {
 
   /// What the day-to-day accounts are worth, in the base currency: savings
   /// are left out, as On hand leaves them out, and so is an account whose
-  /// currency has no rate.
+  /// currency has no rate, or whose balance is unknown.
   int totalMinor(String base) => accounts
-      .where((a) => !a.isSavings)
+      .where((a) => !a.isSavings && !a.unknown)
       .fold(
         0,
         (sum, a) =>
@@ -245,6 +298,13 @@ final balancesOverviewProvider = FutureProvider<BalancesOverview>((ref) async {
     ownBalances = await ref.watch(journalRepositoryProvider).balances(at: at);
   }
   final walked = records.isEmpty ? entries : [...entries, ...records];
+  // Messages from each institution's senders still waiting to be read.
+  final unread = <String, List<DateTime>>{};
+  for (final item in await (db.select(
+    db.reviewItems,
+  )..where((r) => r.resolvedAt.isNull())).get()) {
+    (unread[item.institutionId] ??= []).add(item.receivedAt);
+  }
 
   final list = <AccountBalance>[];
   for (final row in rows) {
@@ -281,17 +341,32 @@ final balancesOverviewProvider = FutureProvider<BalancesOverview>((ref) async {
       wallet = journal.walletAt(opening, at: at);
       owed = journal.fulizaOwedAt(opening, at: at);
     }
+    final waiting = waitingForBank(opening, walked);
+    final waitingMinor = waiting.fold(0, (sum, e) => sum + e.amountMinor);
     list.add(
       AccountBalance(
         account: row,
         opening: opening,
-        heldMinor: wallet - owed,
-        walletMinor: wallet,
+        heldMinor: wallet - owed + waitingMinor,
+        walletMinor: wallet + waitingMinor,
         fulizaOwedMinor: owed,
         inBaseMinor: baseOpening.currency == converter.base
-            ? journal.heldAt(baseOpening, at: at)
+            ? journal.heldAt(baseOpening, at: at) + waitingMinor
             : null,
         check: recent,
+        state: balanceState(
+          opening,
+          walked,
+          unresolvedGap: recent.status == BalanceStatus.off,
+          unreadSince: unread[row.institutionId] ?? const [],
+        ),
+        overdrawn: isOverdrawn(opening, walked, wallet - owed + waitingMinor),
+        waiting: waiting,
+        suggested: suggestedBalance(opening, walked),
+        stillRightDue: stillRightDue(opening, walked, now),
+        entryCount: walked
+            .where((e) => e.accountId == row.id && !e.isCorrection)
+            .length,
         lastCorrection: entries
             .where(
               (e) =>

@@ -16,14 +16,21 @@ class AccountInfo {
     this.hidden = false,
     this.countsOnHand,
     this.linkedAccountId,
+    this.openingKnown = true,
   });
 
   final int id;
   final String name;
   final AccountType type;
   final String currency;
+
+  /// 0 when nobody knows it ([openingKnown] false): never shown as 0.
   final int openingBalanceMinor;
   final DateTime openingDate;
+
+  /// Whether anyone knows its opening balance: false for a bank made from
+  /// its first message whose balance the person has not set.
+  final bool openingKnown;
 
   /// The institution whose messages feed it, such as `mpesa`; null for an
   /// account added by hand.
@@ -60,6 +67,7 @@ class AccountInfo {
     hidden: hidden,
     countsOnHand: countsOnHand,
     linkedAccountId: linkedAccountId,
+    openingKnown: openingKnown,
   );
 
   @override
@@ -68,6 +76,7 @@ class AccountInfo {
       other.id == id &&
       other.name == name &&
       other.type == type &&
+      other.openingKnown == openingKnown &&
       other.currency == currency &&
       other.openingBalanceMinor == openingBalanceMinor &&
       other.openingDate == openingDate &&

@@ -72,8 +72,16 @@ TransactionsCompanion transactionFromParsed(
     source: TransactionSource.sms,
     messageHash: Value(parsed.rawHash),
     dedupeKey: Value(parsed.dedupeKey),
+    // Only a ledger balance, or one the message does not name, is a
+    // checkpoint; an available balance is kept apart (see
+    // `isSoftBalance`).
     balanceAfterMinor: Value(
-      parsed.balanceMinor == null
+      parsed.balanceMinor == null || isSoftBalance(parsed.balanceType)
+          ? null
+          : inCurrencyMinor(parsed.balanceMinor!, parsed.currency),
+    ),
+    availableBalanceMinor: Value(
+      parsed.balanceMinor == null || !isSoftBalance(parsed.balanceType)
           ? null
           : inCurrencyMinor(parsed.balanceMinor!, parsed.currency),
     ),
@@ -135,3 +143,9 @@ extension MessageTransactionRow on TransactionsCompanion {
   TransactionsCompanion withDedupeKey(String? dedupeKey) =>
       copyWith(dedupeKey: Value(dedupeKey));
 }
+
+/// Whether a balance worded as [type] is soft: an available balance, which
+/// holds and uncleared funds move, so it never resets the running balance
+/// nor counts as a discrepancy. Ledger balances, and those the message
+/// does not name, are checkpoints.
+bool isSoftBalance(BalanceType? type) => type == BalanceType.available;

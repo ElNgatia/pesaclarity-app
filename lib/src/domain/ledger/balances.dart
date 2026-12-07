@@ -16,11 +16,22 @@ class AccountOpening {
     required this.openingDate,
     String? currency,
     this.countsOnHand,
+    this.openingSource,
   }) : currency = currency ?? BaseCurrency.code;
 
   final int id;
   final AccountType type;
+
+  /// What it held at [openingDate]; 0 when nobody knows (see
+  /// [openingKnown]).
   final int openingBalanceMinor;
+
+  /// Where [openingBalanceMinor] came from, when that was kept.
+  final BalanceSource? openingSource;
+
+  /// Whether anyone knows what it opened with: false for a bank whose
+  /// messages carry no balance and whose opening nobody set.
+  bool get openingKnown => openingSource != BalanceSource.unknown;
 
   /// The instant [openingBalanceMinor] was true; earlier entries are ignored.
   final DateTime openingDate;

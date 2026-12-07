@@ -192,6 +192,14 @@ class DriftAccountsRepository implements AccountsRepository {
         openingDate: openingDate,
         institutionId: Value(institutionId),
         reference: Value(reference),
+        // A bank's first message rarely says what it held before: unknown
+        // until a message prints a balance or the person sets one.
+        openingBalanceMinor: type == AccountType.bank
+            ? const Value(null)
+            : const Value.absent(),
+        openingBalanceSource: type == AccountType.bank
+            ? const Value(BalanceSource.unknown)
+            : const Value.absent(),
       ),
     );
     // The first account now shares its institution: name it apart too.
@@ -268,7 +276,10 @@ class DriftAccountsRepository implements AccountsRepository {
         )..where((a) => a.id.equals(accountId))).write(
           AccountsCompanion(
             currency: Value(currency),
-            openingBalanceMinor: Value(opening),
+            // An opening nobody knows stays unknown.
+            openingBalanceMinor: account.openingBalanceMinor == null
+                ? const Value.absent()
+                : Value(opening),
           ),
         );
         return true;
@@ -276,7 +287,7 @@ class DriftAccountsRepository implements AccountsRepository {
 
   /// [account]'s opening balance in [currency], at the rate of its date.
   int? _openingIn(Account account, String currency) {
-    final minor = account.openingBalanceMinor;
+    final minor = account.openingBalanceMinor ?? 0;
     if (minor == 0) return 0;
     final converter = _converter;
     final inBase = converter?.convert(
@@ -300,6 +311,7 @@ class DriftAccountsRepository implements AccountsRepository {
       (_db.update(_db.accounts)..where((a) => a.id.equals(accountId))).write(
         AccountsCompanion(
           openingBalanceMinor: Value(balanceMinor),
+          openingBalanceSource: const Value(BalanceSource.userSet),
           openingDate: Value(date),
         ),
       );
@@ -332,7 +344,7 @@ class DriftAccountsRepository implements AccountsRepository {
       if (betweenSpaces || !a.type.isBetweenSpaces)
         // At the rates of the day the account opened.
         if (_converter
-                ?.convert(a.openingBalanceMinor, a.currency, a.openingDate)
+                ?.convert(a.openingBalanceMinor ?? 0, a.currency, a.openingDate)
                 ?.baseMinor
             case final inBase? when a.currency != _converter!.base)
           AccountOpening(
@@ -342,17 +354,24 @@ class DriftAccountsRepository implements AccountsRepository {
             openingDate: a.openingDate,
             currency: _converter.base,
             countsOnHand: a.countsOnHand,
+            openingSource: _sourceOf(a),
           )
         else
           AccountOpening(
             id: a.id,
             type: a.type,
-            openingBalanceMinor: a.openingBalanceMinor,
+            openingBalanceMinor: a.openingBalanceMinor ?? 0,
             openingDate: a.openingDate,
             currency: a.currency,
             countsOnHand: a.countsOnHand,
+            openingSource: _sourceOf(a),
           ),
   ];
+
+  /// A null opening is one nobody knows, whatever source is stored.
+  static BalanceSource? _sourceOf(Account a) => a.openingBalanceMinor == null
+      ? BalanceSource.unknown
+      : a.openingBalanceSource;
 }
 
 final accountsRepositoryProvider = Provider<AccountsRepository>(

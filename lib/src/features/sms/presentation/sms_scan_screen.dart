@@ -85,9 +85,10 @@ class SmsScanScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 24),
               FilledButton(
-                // The first insight needs transactions to add up.
+                // The first insight needs transactions to add up. Banks
+                // whose messages carry no balance are asked for it first.
                 onPressed: state.summary.added > 0
-                    ? () => context.go(AppRoutes.onboardingFirstInsight)
+                    ? () => context.go(AppRoutes.onboardingBankBalances)
                     : finish,
                 child: const Text('Continue'),
               ),

@@ -144,6 +144,11 @@ final _inbox = [
 const _mpesaNow = 1762520;
 const _kcbNow = 1500000;
 
+/// KCB prints only available balances, never checkpoints: its records walk
+/// from an opening nobody knows, KES 20,000 under what it says is
+/// available, and it shows as unknown until the person sets it.
+const _kcbWalked = _kcbNow - 2000000;
+
 void main() {
   late AppDatabase db;
   late FakeSmsSource source;
@@ -189,7 +194,7 @@ void main() {
     await c.read(smsScanServiceProvider).scan(selected);
     final first = await shown(c);
     expect(first['M-Pesa'], (_mpesaNow, _mpesaNow, 0), reason: '$first');
-    expect(first['KCB'], (_kcbNow, _kcbNow, 0), reason: '$first');
+    expect(first['KCB'], (_kcbWalked, _kcbWalked, 0), reason: '$first');
     final rows = (await db.select(db.transactions).get()).length;
 
     final steps = <String, Future<void> Function()>{

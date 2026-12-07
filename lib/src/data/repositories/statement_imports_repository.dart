@@ -91,6 +91,9 @@ class DriftStatementImportsRepository implements StatementImportsRepository {
             .write(
               AccountsCompanion(
                 openingBalanceMinor: Value(balanceMinor),
+                openingBalanceSource: const Value(
+                  BalanceSource.statementImported,
+                ),
                 openingDate: Value(at),
               ),
             );

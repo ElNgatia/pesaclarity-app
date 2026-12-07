@@ -46,6 +46,19 @@ class AccountReference {
         (!starts || agree(start, other.start, atEnd: false));
   }
 
+  /// Whether [other] ends in the same last visible digits, at least four:
+  /// `123***7890` and `0123457890` do, though the first digits a bank's
+  /// mask shows need not agree with what a paybill payment printed. A
+  /// looser match than [sameAs], used only when that finds none.
+  bool sameEnding(AccountReference other) {
+    const least = 4;
+    final a = end.isNotEmpty ? end : start;
+    final b = other.end.isNotEmpty ? other.end : other.start;
+    if (a.length < least || b.length < least) return false;
+    if (!masked && !other.masked) return a == b;
+    return a.substring(a.length - least) == b.substring(b.length - least);
+  }
+
   /// `0170…4321`, or `…4321` when only the end shows.
   String get label {
     final tail = end.length > 4 && !masked

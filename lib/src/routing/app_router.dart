@@ -49,6 +49,7 @@ import '../features/invoices/presentation/make_invoice_screen.dart';
 import '../features/lending/presentation/lending_screen.dart';
 import '../features/onboarding/application/onboarding_controller.dart';
 import '../features/onboarding/presentation/about_you_screen.dart';
+import '../features/onboarding/presentation/bank_balances_screen.dart';
 import '../features/onboarding/presentation/first_insight_screen.dart';
 import '../features/onboarding/presentation/my_accounts_screen.dart';
 import '../features/onboarding/presentation/welcome_screen.dart';
@@ -224,6 +225,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                             const AboutYouScreen(onboarding: true),
                       ),
                     ],
+                  ),
+                  AppRoute(
+                    path: 'balances',
+                    builder: (context, state) => const BankBalancesScreen(),
                   ),
                   AppRoute(
                     path: 'paste',

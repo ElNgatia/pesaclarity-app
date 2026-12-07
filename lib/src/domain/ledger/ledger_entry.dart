@@ -33,6 +33,7 @@ class LedgerEntry {
     this.note,
     this.balanceAfterMinor,
     this.claimedBalanceMinor,
+    this.availableBalanceMinor,
     this.owedAfterMinor,
     this.owedDueAt,
     this.originalAmountMinor,
@@ -64,6 +65,10 @@ class LedgerEntry {
   /// A balance the reader found or the person typed while checking the
   /// message: used only when it agrees with the checkpoint before it.
   final int? claimedBalanceMinor;
+
+  /// An available balance the message printed: shown and compared with
+  /// the running balance ([availableGap]), never a checkpoint.
+  final int? availableBalanceMinor;
 
   /// For a Fuliza draw, what the message said is owed in all after it,
   /// daily charges included, and when it is due.
@@ -352,6 +357,7 @@ class LedgerEntry {
       note: keep(note, this.note),
       balanceAfterMinor: keep(balanceAfterMinor, this.balanceAfterMinor),
       claimedBalanceMinor: keep(claimedBalanceMinor, this.claimedBalanceMinor),
+      availableBalanceMinor: availableBalanceMinor,
       owedAfterMinor: keep(owedAfterMinor, this.owedAfterMinor),
       owedDueAt: owedDueAt,
       originalAmountMinor: originalAmountMinor,

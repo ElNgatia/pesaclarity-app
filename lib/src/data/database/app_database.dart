@@ -109,7 +109,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 61;
+  int get schemaVersion => 62;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -563,6 +563,47 @@ class AppDatabase extends _$AppDatabase {
           't.account_id FROM transactions t WHERE t.id IN (SELECT '
           'transaction_id FROM transaction_parts) AND t.account_id NOT IN '
           '(SELECT account_id FROM journal_dirty)',
+        );
+      }
+      // An opening balance nobody knows is null, never 0: a bank or other
+      // account opened at 0 that no balance anchors (no message printed
+      // one, and the person set none) becomes unknown. A non-zero opening
+      // was typed. M-Pesa, cash and savings keep their 0: M-Pesa's
+      // messages carry its balance, cash starts from what the person
+      // counts, and savings follow their own records.
+      if (from < 62) {
+        await _addColumnIfMissing(m, accounts, accounts.openingBalanceSource);
+        await _addColumnIfMissing(
+          m,
+          transactions,
+          transactions.availableBalanceMinor,
+        );
+        await _addColumnIfMissing(
+          m,
+          balanceRecords,
+          balanceRecords.availableBalanceMinor,
+        );
+        // Rebuilt so the opening balance may be null.
+        await m.alterTable(TableMigration(accounts));
+        await customStatement(
+          "UPDATE accounts SET opening_balance_source = 'userSet' "
+          'WHERE opening_balance_minor IS NOT NULL '
+          'AND opening_balance_minor <> 0 AND opening_balance_source IS NULL',
+        );
+        await customStatement(
+          'UPDATE accounts SET opening_balance_minor = NULL, '
+          "opening_balance_source = 'unknown' "
+          "WHERE type IN ('bank', 'other') AND opening_balance_minor = 0 "
+          'AND NOT EXISTS (SELECT 1 FROM transactions t WHERE '
+          't.account_id = accounts.id AND t.balance_after_minor IS NOT NULL)',
+        );
+        // Rebuilding the table dropped its index and triggers.
+        await _createIndexIfMissing(m, accountsInstitution);
+        await createShareTriggers(this);
+        await createJournalTriggers(this);
+        await customStatement(
+          'INSERT INTO journal_dirty (account_id) SELECT id FROM accounts '
+          'WHERE id NOT IN (SELECT account_id FROM journal_dirty)',
         );
       }
       // Plain English names: the seeded giving category, unless renamed.

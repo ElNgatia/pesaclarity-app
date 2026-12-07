@@ -149,12 +149,16 @@ Future<void> markTransferToOwnAccount(
   };
   final printed = AccountReference.tryParse(paid);
   if (printed == null) return;
-  final own = [
+  List<Account> matching(bool Function(AccountReference) fits) => [
     for (final a in accounts)
-      if (a.id != row.accountId &&
-          (AccountReference.tryParse(a.reference)?.sameAs(printed) ?? false))
-        a,
+      if (a.id != row.accountId)
+        if (AccountReference.tryParse(a.reference) case final r? when fits(r))
+          a,
   ];
+  // A masked number whose first digits disagree, such as `123***7890` for
+  // `0011237890`, still names the account by its last digits.
+  var own = matching((r) => r.sameAs(printed));
+  if (own.isEmpty) own = matching((r) => r.sameEnding(printed));
   if (own.length != 1) return;
   await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(
     TransactionsCompanion(transferAccountId: Value(own.single.id)),

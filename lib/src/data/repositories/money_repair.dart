@@ -242,6 +242,7 @@ class MoneyRepair {
               twinMessageHash: Value(copy.twinMessageHash),
               balanceAfterMinor: Value(copy.balanceAfterMinor),
               claimedBalanceMinor: Value(copy.claimedBalanceMinor),
+              availableBalanceMinor: Value(copy.availableBalanceMinor),
               owedAfterMinor: Value(copy.owedAfterMinor),
               owedDueAt: Value(copy.owedDueAt),
               linkId: link,
@@ -263,6 +264,7 @@ class MoneyRepair {
           accountId: Value(owners),
           balanceAfterMinor: const Value(null),
           claimedBalanceMinor: const Value(null),
+          availableBalanceMinor: const Value(null),
           owedAfterMinor: const Value(null),
           owedDueAt: const Value(null),
           messageHash: const Value(null),
@@ -539,7 +541,7 @@ Future<void> keepOwnersPart(AppDatabase business, Map<int, int> parts) async {
       business.accounts,
     )..where((a) => a.id.equals(id))).write(
       AccountsCompanion(
-        openingBalanceMinor: Value(account.openingBalanceMinor + minor),
+        openingBalanceMinor: Value((account.openingBalanceMinor ?? 0) + minor),
       ),
     );
   }

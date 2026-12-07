@@ -10,6 +10,7 @@ abstract final class AppRoutes {
   static const onboardingAccounts = '/onboarding/accounts';
   static const onboardingScan = '/onboarding/accounts/scan';
   static const onboardingFirstInsight = '/onboarding/accounts/scan/insight';
+  static const onboardingBankBalances = '/onboarding/accounts/scan/balances';
 
   /// About you, offered on the last setup screen.
   static const onboardingAboutYou = '/onboarding/accounts/scan/insight/about';

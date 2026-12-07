@@ -232,6 +232,7 @@ void main() {
     expect(find.textContaining('1 message could not be read'), findsOneWidget);
 
     await tapText(tester, 'Continue');
+    await _pastBankBalances(tester);
     expect(find.text('Everything so far'), findsOneWidget);
     expect(find.text('From the 4 transactions found.'), findsOneWidget);
     await tapText(tester, 'Go to Home');
@@ -308,6 +309,7 @@ void main() {
     await tapText(tester, 'Allow access to messages');
     expect(find.text('Found 4 transactions'), findsOneWidget);
     await tapText(tester, 'Continue');
+    await _pastBankBalances(tester);
     await tapText(tester, 'Go to Home');
     _expectHome();
   });
@@ -339,6 +341,7 @@ void main() {
     await _accounts(tester);
     await tapText(tester, 'Allow access to messages');
     await tapText(tester, 'Continue');
+    await _pastBankBalances(tester);
     await tapText(tester, 'Go to Home');
     _expectHome();
     final saved = await tester.runAsync(
@@ -474,6 +477,7 @@ void main() {
     await tapText(tester, 'Try again');
     expect(find.text('Found 4 transactions'), findsOneWidget);
     await tapText(tester, 'Continue');
+    await _pastBankBalances(tester);
     await tapText(tester, 'Go to Home');
     _expectHome();
   });
@@ -529,5 +533,20 @@ class _FlakyOnboarding implements OnboardingRepository {
       throw const _DiskError('setup could not be saved');
     }
     await _inner.markComplete();
+  }
+}
+
+/// After the first scan: "What's in these today?" for banks whose messages
+/// carry no balance, skipped, or gone by itself when there is none.
+Future<void> _pastBankBalances(WidgetTester tester) async {
+  for (var i = 0; i < 40; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    if (find.text('Skip for now').evaluate().isNotEmpty) {
+      await tapText(tester, 'Skip for now');
+    }
+    if (find.text('Go to Home').evaluate().isNotEmpty) return;
   }
 }
