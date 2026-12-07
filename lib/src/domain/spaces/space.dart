@@ -49,6 +49,7 @@ class Space {
     required this.name,
     required this.kind,
     this.tills = const [],
+    this.paybills = const [],
     this.pochi = false,
   });
 
@@ -65,6 +66,9 @@ class Space {
   /// Buy Goods till numbers whose payments belong here (issue #149).
   final List<String> tills;
 
+  /// Paybill numbers whose payments belong here.
+  final List<String> paybills;
+
   /// Whether payments to the line's Pochi la Biashara belong here.
   final bool pochi;
 
@@ -76,12 +80,14 @@ class Space {
     String? name,
     SpaceKind? kind,
     List<String>? tills,
+    List<String>? paybills,
     bool? pochi,
   }) => Space(
     id: id,
     name: name ?? this.name,
     kind: kind ?? this.kind,
     tills: tills ?? this.tills,
+    paybills: paybills ?? this.paybills,
     pochi: pochi ?? this.pochi,
   );
 
@@ -92,16 +98,12 @@ class Space {
     final kind = SpaceKind.values.asNameMap()[json['kind']];
     if (id is! String || name is! String || kind == null) return null;
     if (!RegExp(r'^[a-z0-9]{1,32}$').hasMatch(id)) return null;
-    final tills = json['tills'];
     return Space(
       id: id,
       name: name,
       kind: kind,
-      tills: [
-        if (tills is List)
-          for (final t in tills)
-            if (t is String && isTillNumber(t)) t,
-      ],
+      tills: _numbers(json['tills'], isTillNumber),
+      paybills: _numbers(json['paybills'], isPaybillNumber),
       pochi: json['pochi'] == true,
     );
   }
@@ -111,9 +113,16 @@ class Space {
     'name': name,
     'kind': kind.name,
     if (tills.isNotEmpty) 'tills': tills,
+    if (paybills.isNotEmpty) 'paybills': paybills,
     if (pochi) 'pochi': true,
   };
 }
+
+List<String> _numbers(Object? raw, bool Function(String) valid) => [
+  if (raw is List)
+    for (final n in raw)
+      if (n is String && valid(n)) n,
+];
 
 /// Every space, Personal first.
 List<Space> spacesFromJson(Map<String, Object?>? json) {

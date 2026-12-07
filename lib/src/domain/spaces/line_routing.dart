@@ -89,8 +89,9 @@ class RoutingRules {
   /// anyone is asked (decision 0027, section 4: the channel decides
   /// first). Money out keeps today's rule and is always asked.
   ///
-  /// A till is named on its space ([Space.tills], see [spaceForMarker]);
-  /// a paybill on the line.
+  /// A till or paybill is named on its space ([Space.tills],
+  /// [Space.paybills], see [spaceForMarker]); one still on the line (its
+  /// space gone) is read from there.
   ChannelRoute routeOf(
     String line,
     ReceivedThrough channel, {
@@ -107,9 +108,11 @@ class RoutingRules {
         final number = channel.number;
         if (number == null) return const ChannelRoute.ask();
         final space =
-            (channel.kind == ChannelKind.till
-                ? spaceForMarker(spaces, till: number)
-                : null) ??
+            spaceForMarker(
+              spaces,
+              till: channel.kind == ChannelKind.till ? number : null,
+              paybill: channel.kind == ChannelKind.paybill ? number : null,
+            ) ??
             named.spaceOf(channel.kind, number);
         if (space != null) return ChannelRoute.to(space);
         // Asked once; "No" falls back to the business-or-personal
@@ -467,25 +470,31 @@ class LineChannels {
   );
 }
 
-/// Tills named on a line before a space kept its own ([Space.tills]),
-/// moved onto their spaces, so the space is the one place a till is kept.
-/// A till whose space is not in [spaces], or that is not a till number,
-/// stays where it is. [changed] is false when there was nothing to move.
-({RoutingRules rules, List<Space> spaces, bool changed}) moveTillsToSpaces(
+/// Tills and paybills named on a line before a space kept its own
+/// ([Space.tills], [Space.paybills]), moved onto their spaces, so the space
+/// is the one place either is kept. One whose space is not in [spaces], or
+/// that is not such a number, stays where it is, as does anything else the
+/// line holds. [changed] is false when there was nothing to move, so a
+/// second run changes nothing.
+({RoutingRules rules, List<Space> spaces, bool changed}) moveMarkersToSpaces(
   RoutingRules rules,
   List<Space> spaces,
 ) {
-  final add = <String, List<String>>{};
+  final tills = <String, List<String>>{};
+  final paybills = <String, List<String>>{};
   final channels = <String, LineChannels>{};
   var changed = false;
   for (final MapEntry(key: line, value: on) in rules.channels.entries) {
     final numbers = <String, String>{};
     for (final MapEntry(:key, value: spaceId) in on.numbers.entries) {
-      final till = key.startsWith('till:') ? key.substring(5) : null;
-      if (till != null &&
-          isTillNumber(till) &&
-          spaces.any((s) => s.id == spaceId)) {
-        (add[spaceId] ??= []).add(till);
+      final number = key.substring(key.indexOf(':') + 1);
+      final to = switch (key.split(':').first) {
+        'till' when isTillNumber(number) => tills,
+        'paybill' when isPaybillNumber(number) => paybills,
+        _ => null,
+      };
+      if (to != null && spaces.any((s) => s.id == spaceId)) {
+        (to[spaceId] ??= []).add(number);
         changed = true;
       } else {
         numbers[key] = spaceId;
@@ -502,10 +511,10 @@ class LineChannels {
     ),
     spaces: [
       for (final s in spaces)
-        if (add[s.id] case final tills?)
-          s.copyWith(tills: {...s.tills, ...tills}.toList())
-        else
-          s,
+        s.copyWith(
+          tills: {...s.tills, ...?tills[s.id]}.toList(),
+          paybills: {...s.paybills, ...?paybills[s.id]}.toList(),
+        ),
     ],
     changed: true,
   );

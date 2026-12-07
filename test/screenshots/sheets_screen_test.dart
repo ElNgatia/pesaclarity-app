@@ -10,6 +10,7 @@ import 'package:pesaclarity/src/data/database/database_providers.dart';
 import 'package:pesaclarity/src/domain/lending/loan_link.dart';
 import 'package:pesaclarity/src/domain/savings/savings_account.dart';
 import 'package:pesaclarity/src/domain/savings/savings_product.dart';
+import 'package:pesaclarity/src/domain/spaces/line_routing.dart';
 import 'package:pesaclarity/src/domain/spaces/space.dart';
 import 'package:pesaclarity/src/domain/time/calendar.dart';
 import 'package:pesaclarity/src/features/activity/presentation/add_transaction_sheet.dart';
@@ -29,6 +30,7 @@ import 'package:pesaclarity/src/features/savings/presentation/add_savings_sheet.
 import 'package:pesaclarity/src/features/savings/presentation/savings_pocket_sheet.dart';
 import 'package:pesaclarity/src/features/savings/presentation/update_savings_balance_sheet.dart';
 import 'package:pesaclarity/src/features/spaces/application/spaces_providers.dart';
+import 'package:pesaclarity/src/features/spaces/presentation/money_markers_card.dart';
 import 'package:pesaclarity/src/features/spaces/presentation/spaces_sheet.dart';
 import 'package:pesaclarity/src/features/stock/presentation/item_sheet.dart';
 import 'package:pesaclarity/src/shared/adaptive/adaptive.dart';
@@ -99,6 +101,11 @@ void main() {
   _sheet('add-menu', showAddMenu);
   _sheet('add-menu-business', (c) => showAddMenu(c, business: true));
   _sheet('add-transaction', showAddTransactionSheet);
+  _sheet('space-add-till-or-paybill', showAddMarkerSheet);
+  _sheet(
+    'space-remove-paybill',
+    (c) => showRemoveMarkerSheet(c, ChannelKind.paybill, '2470017'),
+  );
   _sheet('goal-sheet', (c) => showGoalSheet(c, today: _today));
   _sheet('debt-sheet', (c) => showDebtSheet(c, today: _today));
   _sheet('loan-sheet', (c) => showLoanSheet(c, today: _today));

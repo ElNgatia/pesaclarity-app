@@ -72,18 +72,10 @@ class _TillSheetState extends ConsumerState<_TillSheet> {
     try {
       final space = ref.read(activeSpaceProvider);
       final number = _number.text.trim();
-      if (_kind == ChannelKind.till) {
-        // A till is kept on its space, where Manage spaces shows it too.
-        await ref.read(spacesProvider.notifier).addTill(space.id, number);
-      } else {
-        final rules = await ref.read(routingRulesProvider.future);
-        await ref
-            .read(routingRulesProvider.notifier)
-            .setChannels(
-              widget.line,
-              rules.channelsOn(widget.line).withNumber(_kind, number, space.id),
-            );
-      }
+      // A till or paybill is kept on its space, for every line.
+      await ref
+          .read(spacesProvider.notifier)
+          .addMarker(space.id, _kind, number);
       ref.invalidate(sharedLineQuestionsProvider);
       navigator.pop();
     } finally {
