@@ -286,10 +286,17 @@ class SpaceSettingsScreen extends ConsumerWidget {
             const SectionLabel('Which money goes here?'),
             MoneyMarkersCard(
               tills: space.tills,
+              paybills: space.paybills,
               pochi: space.pochi,
-              onChanged: (tills, pochi) => ref
+              onAdd: (kind, number) => ref
                   .read(spacesProvider.notifier)
-                  .setMoneyMarkers(space.id, tills: tills, pochi: pochi),
+                  .addMarker(space.id, kind, number),
+              onRemove: (kind, number) => ref
+                  .read(spacesProvider.notifier)
+                  .removeMarker(space.id, kind, number),
+              onPochi: (pochi) => ref
+                  .read(spacesProvider.notifier)
+                  .setMoneyMarkers(space.id, tills: space.tills, pochi: pochi),
             ),
           ],
           if (open) ...[

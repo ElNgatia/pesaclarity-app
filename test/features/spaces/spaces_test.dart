@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pesaclarity/src/data/database/app_database.dart';
 import 'package:pesaclarity/src/data/database/database_providers.dart';
 import 'package:pesaclarity/src/domain/income/income_sources.dart';
+import 'package:pesaclarity/src/domain/spaces/line_routing.dart';
 import 'package:pesaclarity/src/domain/spaces/space.dart';
 import 'package:pesaclarity/src/features/income/application/income_providers.dart';
 import 'package:pesaclarity/src/features/spaces/application/spaces_providers.dart';
@@ -137,6 +138,29 @@ void main() {
       final saved = (await container.read(spacesProvider.future)).last;
       expect(saved.tills, ['111222', '33344']);
       expect(saved.pochi, isTrue);
+    });
+
+    test('a business adds and removes tills and paybills', () async {
+      final notifier = container.read(spacesProvider.notifier);
+      final id = await notifier.add(
+        'Stall',
+        SpaceKind.business,
+        tills: ['111222'],
+        paybills: ['400200'],
+      );
+      await notifier.addMarker(id, ChannelKind.paybill, '555666');
+      await notifier.removeMarker(id, ChannelKind.paybill, '400200');
+      await notifier.removeMarker(id, ChannelKind.till, '555666');
+      container.invalidate(spacesProvider);
+      var saved = (await container.read(spacesProvider.future)).last;
+      expect(saved.tills, ['111222']);
+      expect(saved.paybills, ['555666']);
+
+      await notifier.removeMarker(id, ChannelKind.till, '111222');
+      container.invalidate(spacesProvider);
+      saved = (await container.read(spacesProvider.future)).last;
+      expect(saved.tills, isEmpty);
+      expect(saved.paybills, ['555666']);
     });
 
     test('switching back to Personal opens its database', () async {

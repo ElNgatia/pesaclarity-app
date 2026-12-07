@@ -29,11 +29,13 @@ class SpacesController extends AsyncNotifier<List<Space>> {
   );
 
   /// Adds a space and opens it. Returns its id.
-  /// [tills] and [pochi] say which money on a shared line goes to it.
+  /// [tills], [paybills] and [pochi] say which money on a shared line goes
+  /// to it.
   Future<String> add(
     String name,
     SpaceKind kind, {
     List<String> tills = const [],
+    List<String> paybills = const [],
     bool pochi = false,
   }) async {
     final clean = name.trim();
@@ -42,7 +44,14 @@ class SpacesController extends AsyncNotifier<List<Space>> {
     final id = _newId(current);
     final next = [
       ...current,
-      Space(id: id, name: clean, kind: kind, tills: tills, pochi: pochi),
+      Space(
+        id: id,
+        name: clean,
+        kind: kind,
+        tills: tills,
+        paybills: paybills,
+        pochi: pochi,
+      ),
     ];
     await _save(next);
     await ref.read(activeSpaceIdProvider.notifier).switchTo(id);
@@ -109,6 +118,20 @@ class SpacesController extends AsyncNotifier<List<Space>> {
       id,
       tills: paybill ? space.tills : [...held, number],
       paybills: paybill ? [...held, number] : space.paybills,
+      pochi: space.pochi,
+    );
+  }
+
+  /// Stops the till or paybill [number] going to [id]. Money already on
+  /// [id] stays there.
+  Future<void> removeMarker(String id, ChannelKind kind, String number) async {
+    final space = (await future).where((s) => s.id == id).firstOrNull;
+    if (space == null) return;
+    final paybill = kind == ChannelKind.paybill;
+    await setMoneyMarkers(
+      id,
+      tills: [...space.tills.where((t) => paybill || t != number)],
+      paybills: [...space.paybills.where((p) => !paybill || p != number)],
       pochi: space.pochi,
     );
   }

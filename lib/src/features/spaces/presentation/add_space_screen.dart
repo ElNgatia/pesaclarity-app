@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../domain/spaces/line_routing.dart';
 import '../../../domain/spaces/space.dart';
 import '../../../routing/app_routes.dart';
 import '../../../shared/widgets/form_fields.dart';
@@ -25,6 +26,7 @@ class _AddSpaceScreenState extends ConsumerState<AddSpaceScreen> {
   var _kind = SpaceKind.business;
   var _saving = false;
   var _tills = <String>[];
+  var _paybills = <String>[];
   var _pochi = false;
 
   @override
@@ -49,6 +51,7 @@ class _AddSpaceScreenState extends ConsumerState<AddSpaceScreen> {
           _name.text,
           _kind,
           tills: business ? _tills : const [],
+          paybills: business ? _paybills : const [],
           pochi: business && _pochi,
         );
     // The new space reads no messages until its accounts are picked. A
@@ -114,11 +117,28 @@ class _AddSpaceScreenState extends ConsumerState<AddSpaceScreen> {
             if (_kind == SpaceKind.business) ...[
               MoneyMarkersCard(
                 tills: _tills,
+                paybills: _paybills,
                 pochi: _pochi,
-                onChanged: (tills, pochi) => setState(() {
-                  _tills = tills;
-                  _pochi = pochi;
+                onAdd: (kind, number) => setState(() {
+                  if (kind == ChannelKind.paybill) {
+                    _paybills = [..._paybills, number];
+                  } else {
+                    _tills = [..._tills, number];
+                  }
                 }),
+                onRemove: (kind, number) => setState(() {
+                  _paybills = [
+                    ..._paybills.where(
+                      (p) => kind == ChannelKind.till || p != number,
+                    ),
+                  ];
+                  _tills = [
+                    ..._tills.where(
+                      (t) => kind == ChannelKind.paybill || t != number,
+                    ),
+                  ];
+                }),
+                onPochi: (pochi) => setState(() => _pochi = pochi),
                 accounts: const ListTile(
                   title: Text('Accounts'),
                   subtitle: Text(
