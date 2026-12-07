@@ -14,7 +14,10 @@ typedef YearPayee = ({String name, String generic, int count, int amountMinor});
 /// The money of one stretch of a year, from [from] up to (not including)
 /// [to]: what came in and went out, by month and weekday, the places and
 /// people it went to, the small leaks and the quiet days. Every figure
-/// counts as Insights does (see `spendingOf` and `incomeOf`).
+/// counts at the ledger level (see `ledgerInOf` and `ledgerOutOf`): every
+/// inflow is money in and every outflow money out, whatever its label;
+/// only moves between the person's own accounts and reversals netted
+/// against their original stay out.
 class YearFigures {
   const YearFigures({
     required this.from,
@@ -67,12 +70,14 @@ class YearFigures {
       if (date.isBefore(from) || !date.isBefore(to)) continue;
       // A split payment is one transaction, however many parts it has.
       if ((e.splitIndex ?? 0) == 0) count++;
-      final spent = spendingOf(e);
       final fees = _feesOf(e, fuliza);
-      final inMinor = incomeOf(e);
-      income += inMinor;
-      if (inMinor > 0) incomes.add(e);
-      out += spent + fees.charges + fees.fuliza;
+      final ledgerIn = ledgerInOf(e);
+      income += ledgerIn;
+      if (ledgerIn > 0) incomes.add(e);
+      final ledgerOut = ledgerOutOf(e);
+      // What went to a place or person, without its charge.
+      final spent = e.isOutflow && ledgerOut > 0 ? e.amountMinor : 0;
+      out += ledgerOut;
       charges += fees.charges - (e.exchangeCostMinor ?? 0);
       exchange += e.exchangeCostMinor ?? 0;
       fulizaFees += fees.fuliza;
@@ -80,11 +85,10 @@ class YearFigures {
       if (roleOf(e) == LedgerRole.saving || isSavedByTransfer(e)) {
         saved += e.amountMinor;
       }
-      if (e.kind == TransactionKind.withdrawal &&
-          roleOf(e) == LedgerRole.ownTransfer) {
+      if (e.kind == TransactionKind.withdrawal && ledgerOut > 0) {
         cash += e.amountMinor;
       }
-      final day = spent + fees.charges + fees.fuliza;
+      final day = ledgerOut;
       monthly[date.month - 1] += day;
       weekday[date.weekday - 1] += day;
       byDay[date] = (byDay[date] ?? 0) + day;
@@ -109,7 +113,9 @@ class YearFigures {
       for (var m = 0; m < 12; m++)
         if (monthly[m] > 0) monthly[m],
     ];
-    double share(int part, int whole) => whole <= 0 ? 0 : part / whole;
+    double share(int part, int whole) =>
+        whole <= 0 ? 0 : (part / whole).clamp(0.0, 1.0);
+    final kept = keptPercentOf(inMinor: income, outMinor: out);
     return YearFigures(
       from: from,
       to: to,
@@ -132,9 +138,9 @@ class YearFigures {
       pattern: (
         familyShare: share(family, out),
         billShare: share(bills, out),
-        savedShare: share(saved + (income - out).clamp(0, income), income),
+        savedShare: (kept ?? 0) / 100,
         weekendShare: share(weekday[5] + weekday[6], out),
-        cashShare: share(cash, out + cash),
+        cashShare: share(cash, out),
         businessShare: share(businessInMinor, income + businessInMinor),
         monthlySpread: _spread(months),
       ),
@@ -186,9 +192,8 @@ class YearFigures {
 
   int get keptMinor => inMinor - outMinor;
 
-  /// The part of money in kept, in whole percent; null with nothing in.
-  int? get keptPercent =>
-      inMinor <= 0 ? null : (keptMinor * 100 / inMinor).round().clamp(0, 100);
+  /// The part of money in kept, in whole percent (see [keptPercentOf]).
+  int? get keptPercent => keptPercentOf(inMinor: inMinor, outMinor: outMinor);
 
   int get leaksMinor => chargesMinor + exchangeMinor + fulizaFeesMinor;
 
@@ -225,6 +230,16 @@ class YearFigures {
       });
     return order.take(3).toList()..sort();
   }
+}
+
+/// The part of [inMinor] not spent, in whole percent from 0 to 100: the one
+/// kept figure every slide, the money type and the share card show. Money
+/// put into savings stays kept, as it is never spending. Null when the
+/// figures cannot give an honest answer: nothing came in, or money out is
+/// below zero (more refunded than spent).
+int? keptPercentOf({required int inMinor, required int outMinor}) {
+  if (inMinor <= 0 || outMinor < 0) return null;
+  return ((inMinor - outMinor) * 100 / inMinor).round().clamp(0, 100);
 }
 
 class _Tally {
@@ -319,7 +334,7 @@ String _placeWord(String? categoryKey) => switch (categoryKey) {
   return (days: days, run: best, start: bestStart);
 }
 
-/// Paydays are each month's biggest money in, when it is at least 40% of
+/// Paydays are each month's biggest inflow, when it is at least 40% of
 /// the month's. Pay lasted until spending since payday passed it.
 int? _daysLasted(
   List<LedgerEntry> incomes,
@@ -332,7 +347,7 @@ int? _daysLasted(
   }
   final paydays = <LedgerEntry>[];
   for (final list in byMonth.values) {
-    final total = list.fold(0, (s, e) => s + incomeOf(e));
+    final total = list.fold(0, (s, e) => s + ledgerInOf(e));
     final top = list.reduce((a, b) => b.amountMinor > a.amountMinor ? b : a);
     if (top.amountMinor * 10 >= total * 4) paydays.add(top);
   }

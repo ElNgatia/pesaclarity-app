@@ -67,7 +67,7 @@ class LedgerTotals {
         continue;
       }
       final amount = entry.amountMinor;
-      if (isMoneyArrived(entry)) arrived += amount;
+      arrived += moneyInOf(entry);
       final role = roleOf(entry);
       if (journal?.partsOf(entry) case final posted?) {
         income += posted.incomeMinor;

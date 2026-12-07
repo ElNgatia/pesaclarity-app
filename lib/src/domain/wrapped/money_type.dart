@@ -30,7 +30,7 @@ typedef MoneyPattern = ({
   /// Spending on Saturdays and Sundays, of everything spent.
   double weekendShare,
 
-  /// Cash taken out, of everything spent and taken out.
+  /// Cash taken out, of all money out.
   double cashShare,
 
   /// Business money in, of all money in.

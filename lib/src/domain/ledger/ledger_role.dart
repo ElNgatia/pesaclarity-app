@@ -84,6 +84,46 @@ bool isMoneyArrived(LedgerEntry entry) {
   return role == LedgerRole.income || role == LedgerRole.awaitingPayee;
 }
 
+/// What [entry] adds to money in: its amount when it arrived
+/// ([isMoneyArrived]), otherwise zero. The year's "brought in" and every
+/// money in total read it.
+int moneyInOf(LedgerEntry entry) =>
+    isMoneyArrived(entry) ? entry.amountMinor : 0;
+
+/// Whether [entry] leaves the ledger-level totals: a move between the
+/// person's own accounts (both sides are theirs, so it cancels out), a
+/// balance record or correction, or a payment and the reversal that took
+/// it back. Reads only how the entry was matched, never a label.
+bool cancelsOut(LedgerEntry entry) =>
+    entry.isBalanceRecord ||
+    entry.transferPairId != null ||
+    entry.transferAccountId != null ||
+    entry.kind == TransactionKind.roundUp ||
+    entry.kind == TransactionKind.correction ||
+    entry.reversedPair;
+
+/// What [entry] adds to money in at the ledger level: every inflow, with
+/// any category or none, less money given back by a reversal going out.
+/// Only [cancelsOut] entries stay out. Nothing depends on tagging income.
+int ledgerInOf(LedgerEntry entry) {
+  if (cancelsOut(entry)) return 0;
+  if (entry.kind == TransactionKind.reversal) {
+    return entry.isOutflow ? -entry.amountMinor : 0;
+  }
+  return entry.isInflow ? entry.amountMinor : 0;
+}
+
+/// What [entry] adds to money out at the ledger level: every outflow and
+/// its charge, less a reversal coming back. Only [cancelsOut] entries stay
+/// out.
+int ledgerOutOf(LedgerEntry entry) {
+  if (cancelsOut(entry)) return 0;
+  if (entry.kind == TransactionKind.reversal) {
+    return entry.isInflow ? -entry.amountMinor : 0;
+  }
+  return (entry.isOutflow ? entry.amountMinor : 0) + entry.feeMinor;
+}
+
 /// Applies the spec's "rules that keep the numbers honest" to one entry.
 ///
 /// Own transfers win over everything else. Inflows with a named payee are

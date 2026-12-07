@@ -256,18 +256,19 @@ class WrapRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    // Side by side when both fit; with large text the value moves under
+    // its label rather than breaking a word.
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 12,
+      runSpacing: 2,
       children: [
-        Expanded(child: WrapText(label, size: 15, weight: FontWeight.w700)),
-        const SizedBox(width: 12),
-        Flexible(
-          child: WrapText(
-            value,
-            size: 15,
-            weight: FontWeight.w700,
-            align: TextAlign.end,
-          ),
+        WrapText(label, size: 15, weight: FontWeight.w700),
+        WrapText(
+          value,
+          size: 15,
+          weight: FontWeight.w700,
+          align: TextAlign.end,
         ),
       ],
     ),
@@ -423,11 +424,12 @@ class _Choice extends StatelessWidget {
 
 WrapCardView moneyInCard(YearReview r) {
   final now = r.now;
-  final kept = now.keptPercent ?? 0;
+  final kept = now.keptPercent;
   final before = r.before;
-  final keptBefore = before?.keptPercent;
+  final keptBefore = kept == null ? null : before?.keptPercent;
   final change = r.inChangePercent;
   final line = switch (keptBefore) {
+    _ when kept == null => '',
     null when kept > 0 => 'Every shilling kept is a choice. Nice work.',
     null => 'Next year, let some of it stay.',
     final b when kept > b && b > 0 && kept >= b * 2 =>
@@ -441,23 +443,29 @@ WrapCardView moneyInCard(YearReview r) {
     summary:
         'In ${r.year} you brought in $inText'
         '${change == null ? '' : ', ${_changeWords(change)} on ${r.year - 1}'}. '
-        'You kept $kept% of it'
-        '${keptBefore == null ? '' : ', against $keptBefore% the year before'}. '
-        '$line',
+        '${kept == null ? '' : 'You kept $kept% of it'}'
+        '${keptBefore == null ? '' : ', against $keptBefore% the year before'}'
+        '${kept == null ? '' : '. $line'}',
     body: _column([
       WrapText('In ${r.year} you brought in', size: 16),
       CountUp(now.inMinor, format: _kes, size: 48),
       if (change != null) _Pill('${_arrow(change)} on ${r.year - 1}'),
-      const SizedBox(height: 22),
-      WrapText('and you kept $kept% of it.', size: 22, weight: FontWeight.w800),
-      ExcludeSemantics(
-        child: _column([
-          _Meter('${r.year}', kept),
-          if (keptBefore != null) _Meter('${r.year - 1}', keptBefore),
-        ]),
-      ),
-      const SizedBox(height: 22),
-      WrapText(line, size: 16),
+      if (kept != null) ...[
+        const SizedBox(height: 22),
+        WrapText(
+          'and you kept $kept% of it.',
+          size: 22,
+          weight: FontWeight.w800,
+        ),
+        ExcludeSemantics(
+          child: _column([
+            _Meter('${r.year}', kept),
+            if (keptBefore != null) _Meter('${r.year - 1}', keptBefore),
+          ]),
+        ),
+        const SizedBox(height: 22),
+        WrapText(line, size: 16),
+      ],
     ]),
   );
 }
@@ -535,7 +543,7 @@ String _typeWhy(MoneyType type, YearFigures f) {
     MoneyType.provider =>
       '${pc(p.familyShare)} of what you spent went to family.',
     MoneyType.billPayer => '${pc(p.billShare)} of it went to paybills.',
-    MoneyType.steadySaver => 'You kept or saved ${pc(p.savedShare)} of it.',
+    MoneyType.steadySaver => 'You kept ${f.keptPercent ?? 0}% of money in.',
     MoneyType.weekendSpender =>
       '${pc(p.weekendShare)} of your spending was on weekends.',
     MoneyType.cashMover => '${pc(p.cashShare)} of your money left as cash.',
@@ -961,11 +969,8 @@ List<(String, String)> shareRows(YearReview r, {required bool hidden}) {
       ('Top spot', hidden ? f.places.first.generic : f.places.first.name),
     if (f.people.isNotEmpty)
       ('Top person', hidden ? f.people.first.generic : f.people.first.name),
-    if (f.topWeekday case final d?)
-      (
-        '${_weekdayNames[d - 1]} person',
-        f.daysLasted == null ? '' : '${_plural(f.daysLasted!, 'day')} a payday',
-      ),
+    if (f.topWeekday case final d?) ('Big day', '${_weekdayNames[d - 1]}s'),
+    if (f.daysLasted case final days?) ('Pay lasted', _plural(days, 'day')),
     if (f.inMinor > 0) ('Brought in', amount(f.inMinor)),
     if (f.leaksMinor > 0) ('Small leaks', amount(f.leaksMinor)),
   ];
