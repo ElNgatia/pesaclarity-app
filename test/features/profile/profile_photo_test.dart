@@ -225,6 +225,9 @@ void main() {
           .map((f) => p.basename(f.path))
           .where((n) => n.endsWith('.db') || n.contains('.db-'));
       expect(left, isEmpty);
+      // The erase holds new connections until the app starts again, which
+      // brings a new lock.
+      c.invalidate(databaseFileLockProvider);
       c.invalidate(personalDatabaseProvider);
       c.invalidate(appDatabaseProvider);
       c.invalidate(profilePhotoProvider);

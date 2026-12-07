@@ -1017,6 +1017,11 @@ class RecentlyDeletedScreen extends ConsumerWidget {
 }
 
 /// Deletes every space and everything the app keeps, after the app lock.
+/// Shown when Delete all my data could not delete everything.
+const deleteAllFailedMessage =
+    'Not everything could be deleted. Open Delete all my data again to '
+    'delete the rest.';
+
 class DeleteAllScreen extends ConsumerStatefulWidget {
   const DeleteAllScreen({super.key});
 
@@ -1139,9 +1144,29 @@ class _DeleteAllScreenState extends ConsumerState<DeleteAllScreen> {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final restarter = readAppRestarter(ref);
-    final result = await ref
-        .read(spaceManagerProvider)
-        .deleteEverything(deleteOnline: online, deleteSignIn: signIn);
+    final DeleteEverythingResult result;
+    try {
+      result = await ref
+          .read(spaceManagerProvider)
+          .deleteEverything(deleteOnline: online, deleteSignIn: signIn);
+    } on Object catch (error, stack) {
+      // Never silent: say so, then start again so nothing half-closed is
+      // left on screen. What was deleted stays deleted; trying again
+      // deletes the rest.
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack),
+      );
+      await messenger
+          .showSnackBar(
+            const SnackBar(
+              key: Key('delete-all-failed'),
+              content: Text(deleteAllFailedMessage),
+            ),
+          )
+          .closed;
+      await restarter.restart();
+      return;
+    }
     // Online, but a step failed partway: say what was not deleted before
     // the app closes.
     final backupLeft = result.onlineCopiesLeft;

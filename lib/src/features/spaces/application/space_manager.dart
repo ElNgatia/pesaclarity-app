@@ -377,9 +377,20 @@ class SpaceManager {
       }
     }
     final lock = _ref.read(databaseFileLockProvider);
-    await lock.close(_ref.read(appDatabaseProvider));
-    await lock.close(_ref.read(personalDatabaseProvider));
-    await _ref.read(spaceFilesProvider).eraseEverything();
+    // No connection may open while the files go: an SMS arriving or a
+    // catch-up in another space would otherwise write a new database, with
+    // its import cursor at zero, straight after. The hold is never released
+    // when the erase works; the app starts again with a new lock.
+    await lock.waitUntilFree();
+    final release = lock.hold();
+    try {
+      await lock.close(_ref.read(appDatabaseProvider));
+      await lock.close(_ref.read(personalDatabaseProvider));
+      await _ref.read(spaceFilesProvider).eraseEverything();
+    } catch (_) {
+      release();
+      rethrow;
+    }
     return DeleteEverythingResult(
       onlineCopiesLeft: onlineCopiesLeft,
       signInLeft: signInLeft,
