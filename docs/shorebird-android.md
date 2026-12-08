@@ -22,7 +22,7 @@ Shorebird delivers eligible Dart fixes to an installed Shorebird-enabled Play bu
 ## Build and test a Play baseline
 
 1. From a reviewed release ref, dispatch **Release to Google Play** with the `internal` track, or use the existing release tag flow once the default Play track is ready. The workflow builds the signed AAB with Shorebird, allocates a Play version code as before, and uploads the bundle to Play.
-2. Record the exact Shorebird release version (for example `2.30.3+100001`), release commit, Flutter version, build configuration and CI run. Keep the Play bundle and matching debug symbols.
+2. The workflow enables the Home banner in Shorebird Play builds with `PESACLARITY_SHOREBIRD=true`. Record the exact Shorebird release version (for example `2.30.3+100001`), release commit, Flutter version, build configuration and CI run. Keep the Play bundle and matching debug symbols.
 3. Install or upgrade through the internal-test link on a test device. Verify startup, transaction entry, and retention of local records after an upgrade. Try launching offline. Promote the tested AAB through Play once it passes the release checks.
 
 Play tracks distribute the AAB. Shorebird tracks distribute patches for an installed Shorebird release. Joining Google Play internal testing alone does not subscribe a device to Shorebird staging.
@@ -46,7 +46,7 @@ Play tracks distribute the AAB. Shorebird tracks distribute patches for an insta
      --release-version 2.30.3+100001 --track staging
    ```
 
-4. Reopen the seeded preview online and allow the background update check to finish, then close and reopen the app. Verify the fix, confirm existing records still open and remain editable, and repeat a launch offline.
+4. Open Home in the seeded preview online. Verify that the dismissible patch banner offers **Download** when a patch is available or **Close app** when it is ready. The background updater can stage the patch before the banner opens. Reopen the app, check that the banner clears, verify the fix, confirm existing records can still be edited, and try an offline launch.
 5. In the [Shorebird Console](https://console.shorebird.dev/), open the exact Android release and patch number and promote the reviewed staging patch to `stable`. Check patch delivery on an internal Play device running that release. Record the promotion and its verification in the release notes or issue.
 
 ## Roll back

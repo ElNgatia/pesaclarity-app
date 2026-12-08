@@ -278,6 +278,7 @@ jobs:
           if [[ "$OPERATION" == patch ]]; then
             printf 'Hotfix tag: %s\n\nShorebird release: %s\n' "$GITHUB_REF_NAME" "$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
             shorebird patch android "${args[@]}" --target=lib/main.dart \
+              --dart-define=PESACLARITY_SHOREBIRD=true \
               --release-version="$RELEASE_VERSION" --track=staging --split-debug-info=build/symbols
             exit 0
           fi
@@ -289,6 +290,7 @@ jobs:
           echo "Version code: $build_number"
           if [[ "$OPERATION" == shorebird-release ]]; then
             shorebird release android "${args[@]}" --target=lib/main.dart \
+              --dart-define=PESACLARITY_SHOREBIRD=true \
               --flutter-version="$FLUTTER_VERSION" --build-number="$build_number" \
               --obfuscate --split-debug-info=build/symbols
           else
