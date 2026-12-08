@@ -37,6 +37,8 @@ Google Play distributes the Shorebird-enabled baseline. Shorebird stable deliver
    git push origin refs/tags/v2.30.3-hotfix.1
    ```
 
+   Before patching, the workflow runs `tool/shorebird_patch_guard.sh` against the release tag `v2.30.3` and stops with "A full release is needed: <files>" if the hotfix touches the database or migrations, `android/`, `ios/`, `pubspec.lock`, or `pubspec.yaml`'s dependencies or environment. Run it locally first: `tool/shorebird_patch_guard.sh v2.30.3 HEAD`.
+
    The existing Play workflow extracts `2.30.3` from the tag and publishes the patch for `2.30.3+100001` directly to Shorebird `stable`. Pushing the tag starts the production patch rollout. Google Play receives no new bundle for the hotfix.
 
 3. Record the patch number from the workflow log. Shorebird assigns it independently of the Git tag suffix. Check the release in the [Shorebird Console](https://console.shorebird.dev/) before rerunning a failed job, since a patch may already have been published.

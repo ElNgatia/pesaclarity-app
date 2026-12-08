@@ -83,6 +83,8 @@ architecture() {
     dart tool/layers.dart
   step "Duplication" "give the repeated block one home (list them with: dart tool/duplication.dart --clusters); CONTRIBUTING.md, Architecture, says how the budget works" \
     dart tool/duplication.dart
+  step "Shorebird patch guard self-test" "fix tool/shorebird_patch_guard.sh's rules" \
+    tool/shorebird_patch_guard.sh --self-test
 }
 
 # OSV-Scanner over pub and, with the Android SDK, the resolved Gradle

@@ -28,7 +28,9 @@ dependencies:
   path_provider: ^2.1.6
   pdf: ^3.13.1
   share_plus: ^13.3.1
-  shorebird_updater: ^1.1.5
+  # Shorebird's official code push client, for play builds only.
+  # tool/prepare_foss.sh deletes this comment and the next line for F-Droid.
+  shorebird_code_push: ^2.0.7
   sqlite3: ^3.9.1
   cryptography: ^2.9.0
   # Pinned to a commit on main for reproducible builds.

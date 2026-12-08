@@ -35,6 +35,16 @@ cp tool/foss/pdf_engine.dart lib/src/features/statements/data/pdf_engine.dart
 rm -f lib/src/features/statements/data/pdfium_text_extractor.dart \
   test/features/statements/pdfium_text_extractor_test.dart
 
+# Shorebird: drop the package and the banner that uses it.
+sed -i -E '/^  # Shorebird.s official code push client/,/^  shorebird_code_push:/d' pubspec.yaml
+if grep -q -E '^  shorebird_' pubspec.yaml; then
+  echo "Could not remove Shorebird from pubspec.yaml" >&2
+  exit 1
+fi
+cp tool/foss/shorebird_patch_banner.dart \
+  lib/src/features/app_status/presentation/shorebird_patch_banner.dart
+rm -f test/features/app_status/shorebird_patch_banner_test.dart
+
 # SQLCipher from source.
 sqlcipher_dir=tool/foss/sqlcipher
 tool/foss/build_sqlcipher_sources.sh "$(pwd)/$sqlcipher_dir"
