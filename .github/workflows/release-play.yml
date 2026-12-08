@@ -2,7 +2,7 @@ name: Release to Google Play
 
 # Builds a signed play-flavour App Bundle and uploads it to Google Play,
 # with the release's plain notes as Play's "What's new" (tool/release_notes).
-# Hotfix tags such as v2.30.3-hotfix.1 build a Shorebird staging patch.
+# Hotfix tags such as v2.30.3-hotfix.1 publish a Shorebird patch directly to stable.
 # Runs by hand from the Actions tab, when release-please tags a release, or
 # on a version tag such as v0.2.0 (releases and tags use the PLAY_TAG_TRACK
 # and PLAY_TAG_STATUS variables). Tests run before each push
@@ -276,10 +276,10 @@ jobs:
             --dart-define=PESACLARITY_RATES_SOURCE_URL="$RATES_SOURCE_URL"
           )
           if [[ "$OPERATION" == patch ]]; then
-            printf 'Hotfix tag: %s\n\nShorebird release: %s\n' "$GITHUB_REF_NAME" "$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
+            printf 'Hotfix tag: %s\n\nShorebird release: %s\n\nShorebird track: stable\n' "$GITHUB_REF_NAME" "$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
             shorebird patch android "${args[@]}" --target=lib/main.dart \
               --dart-define=PESACLARITY_SHOREBIRD=true \
-              --release-version="$RELEASE_VERSION" --track=staging --split-debug-info=build/symbols
+              --release-version="$RELEASE_VERSION" --track=stable --split-debug-info=build/symbols
             exit 0
           fi
 
