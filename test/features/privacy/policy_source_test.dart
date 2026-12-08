@@ -9,7 +9,7 @@ void main() {
   test('the bundled policy loads, mirroring the website page', () async {
     final policy = await loadBundledPolicy(rootBundle);
     expect(policy.title, 'Privacy policy');
-    expect(policy.version, PolicyVersion.parse('2.7'));
+    expect(policy.version, PolicyVersion.parse('2.8'));
     expect(policy.changes.first.version, policy.version);
     expect(
       policy.blocks
