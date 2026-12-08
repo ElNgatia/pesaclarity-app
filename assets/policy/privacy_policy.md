@@ -67,6 +67,14 @@ phone, to make its own suggestions better; nothing about it leaves the
 phone. If we ever add sending updates to improve the shared model, it
 will be opt-in, and we will update this policy before it starts.
 
+**Android app patches**
+
+Google Play builds that support Shorebird check for app patches with Shorebird.
+A check sends the app ID, release version, patch track, current patch number
+when present, platform, device architecture and a generated installation ID.
+Shorebird uses this information to deliver the patch for that build. The check
+does not include transactions, messages, statements or account details.
+
 **Update check**
 
 Once a day, with or without an account, the app asks our server whether

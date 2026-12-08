@@ -146,7 +146,7 @@ jobs:
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: |
-          if [[ -z "$SHOREBIRD_TOKEN" ]] || ! grep -Eq '^app_id: *[0-9a-f-]{36} *$' shorebird.yaml 2>/dev/null; then
+          if [[ -z "$SHOREBIRD_TOKEN" ]] || ! grep -Eq '^app_id: *[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12} *$' shorebird.yaml 2>/dev/null; then
             echo "::error::Set up shorebird.yaml and SHOREBIRD_TOKEN. See docs/shorebird-android.md."
             exit 1
           fi
@@ -155,7 +155,7 @@ jobs:
         if: steps.mode.outputs.operation != 'flutter-release'
 
       # A patch carries Dart code only. Refuse one whose diff from the
-      # release's tag touches the database, native code or dependencies.
+      # release's tag touches database, native, asset or dependency files.
       - name: Check the patch needs no full release
         if: steps.mode.outputs.operation == 'patch'
         env:
@@ -287,10 +287,10 @@ jobs:
           )
           if [[ "$OPERATION" == patch ]]; then
             printf 'Hotfix tag: %s\n\nShorebird release: %s\n\nShorebird track: stable\n' "$GITHUB_REF_NAME" "$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
+            # Shorebird inherits obfuscation from the exact release.
             shorebird patch android "${args[@]}" --target=lib/main.dart \
               --dart-define=PESACLARITY_SHOREBIRD=true \
-              --release-version="$RELEASE_VERSION" --track=stable \
-              --obfuscate --split-debug-info=build/symbols
+              --release-version="$RELEASE_VERSION" --track=stable --split-debug-info=build/symbols
             exit 0
           fi
 

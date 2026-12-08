@@ -1,7 +1,14 @@
 {
-  "version": "2.7",
-  "updated": "2026-11-26",
+  "version": "2.8",
+  "updated": "2026-12-08",
   "changes": [
+    {
+      "version": "2.8",
+      "date": "2026-12-08",
+      "items": [
+        "Supported Google Play builds check for app patches with Shorebird. The check sends app and build details and a generated installation ID, without your financial records or account details."
+      ]
+    },
     {
       "version": "2.7",
       "date": "2026-11-26",

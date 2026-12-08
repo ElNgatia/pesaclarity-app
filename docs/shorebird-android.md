@@ -17,11 +17,11 @@ Shorebird delivers eligible Dart fixes to an installed Shorebird-enabled Play bu
 
 4. Generate a [Shorebird service account key](https://docs.shorebird.dev/code-push/ci/github/) and add it as the `SHOREBIRD_TOKEN` secret in the existing GitHub Actions `play-store` environment. Restrict the environment to trusted release refs and reviewers. The service account must be allowed to publish directly to the stable track.
 5. Reuse the existing Play upload signing secrets. The integrated [Release to Google Play](../.github/workflows/release-play.yml) workflow uses the same API, Vault, Google Play, TLS, and exchange-rate settings for releases and patches. Record the baseline configuration privately so future hotfixes can reproduce it.
-6. Once the config and secret are ready, set `SHOREBIRD_ENABLED=true` in the `play-store` environment. Restrict who can create or update release and hotfix tags. Keep the current `PLAY_UPLOADS_ENABLED` rules for full Play releases.
+6. Once the config and secret are ready, set `SHOREBIRD_ENABLED=true` in the `play-store` environment. Use a GitHub tag ruleset for `v*-hotfix.*` that restricts creation, updates, and deletion to release maintainers. Keep the current `PLAY_UPLOADS_ENABLED` rules for full Play releases.
 
 ## Ship a Play production baseline
 
-1. From a reviewed release ref, dispatch **Release to Google Play** with the `production` track, or use the existing release tag flow with `PLAY_TAG_TRACK=production`. The workflow builds the signed AAB with Shorebird, allocates a Play version code as before, and uploads the bundle to Play.
+1. From the reviewed commit tagged `vX.Y.Z`, dispatch **Release to Google Play** with the `production` track, or use the existing release tag flow with `PLAY_TAG_TRACK=production`. The workflow builds the signed AAB with Shorebird, allocates a Play version code as before, and uploads the bundle to Play.
 2. The workflow enables the Home banner in Shorebird Play builds with `PESACLARITY_SHOREBIRD=true`. Record the exact Shorebird release version (for example `2.30.3+100001`), release commit, Flutter version, build configuration and CI run. Keep the Play bundle and matching debug symbols.
 3. After the production bundle becomes available, install or upgrade from Google Play and verify startup, transaction entry, and retention of local records. Try launching offline too.
 
@@ -37,12 +37,12 @@ Google Play distributes the Shorebird-enabled baseline. Shorebird stable deliver
    git push origin refs/tags/v2.30.3-hotfix.1
    ```
 
-   Before patching, the workflow runs `tool/shorebird_patch_guard.sh` against the release tag `v2.30.3` and stops with "A full release is needed: <files>" if the hotfix touches the database or migrations, `android/`, `ios/`, `pubspec.lock`, or `pubspec.yaml`'s dependencies or environment. Run it locally first: `tool/shorebird_patch_guard.sh v2.30.3 HEAD`.
+   Before patching, the workflow runs `tool/shorebird_patch_guard.sh` against the release tag `v2.30.3` and stops with "A full release is needed: <files>" if the hotfix touches the database or migrations, `android/`, `ios/`, `pubspec.lock`, bundled assets, Shorebird configuration, or `pubspec.yaml`'s dependencies, environment, or Flutter configuration. Run it locally first: `tool/shorebird_patch_guard.sh v2.30.3 HEAD`.
 
    The existing Play workflow extracts `2.30.3` from the tag and publishes the patch for `2.30.3+100001` directly to Shorebird `stable`. Pushing the tag starts the production patch rollout. Google Play receives no new bundle for the hotfix.
 
 3. Record the patch number from the workflow log. Shorebird assigns it independently of the Git tag suffix. Check the release in the [Shorebird Console](https://console.shorebird.dev/) before rerunning a failed job, since a patch may already have been published.
-4. Verify delivery on a device running the targeted production Play build. Open Home online. The dismissible banner offers **Download** when a patch is available or **Close app** when it is ready. The background updater may stage the download before Home opens. Reopen the app, check that the banner clears, and verify the fix and existing records.
+4. Verify delivery on a device running the targeted production Play build. Open Home online. The dismissible banner offers **Download** when a patch is available or asks you to close and reopen the app when it is ready. The background updater may stage the download before Home opens. Reopen the app, check that the banner clears, and verify the fix and existing records.
 
 ## Roll back
 

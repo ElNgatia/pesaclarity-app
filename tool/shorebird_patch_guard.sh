@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Refuses a Shorebird patch whose changes need a full Play release: the
-# database (schema, migrations), native code (android/, ios/), dependencies
-# or the Dart/Flutter environment (pubspec.yaml's dependencies,
-# dev_dependencies or environment; pubspec.lock).
+# database (schema, migrations), native code, bundled assets, updater config, dependencies and
+# the Dart/Flutter environment.
 #
 #   tool/shorebird_patch_guard.sh BASE_REF PATCH_REF   checks git refs
 #   tool/shorebird_patch_guard.sh --self-test           checks the rules
@@ -14,15 +13,15 @@ set -euo pipefail
 needs_release() {
   case "$1" in
     lib/src/data/database/* | drift_schemas/* | */drift_schemas/* | \
-      *.drift | *migration* | android/* | ios/* | pubspec.lock) return 0 ;;
+      *.drift | *migration* | android/* | ios/* | assets/* | shorebird.yaml | pubspec.lock) return 0 ;;
   esac
   return 1
 }
 
 # pubspec_sections OLD NEW: true when pubspec.yaml's dependencies,
-# dev_dependencies, dependency_overrides or environment differ.
+# dev_dependencies, dependency_overrides, environment or Flutter settings differ.
 pubspec_sections() {
-  local pick='/^(dependencies|dev_dependencies|dependency_overrides|environment):/{on=1; print; next}
+  local pick='/^(dependencies|dev_dependencies|dependency_overrides|environment|flutter):/{on=1; print; next}
     /^[^[:space:]#]/{on=0}
     on {print}'
   [ "$(printf '%s\n' "$1" | awk "$pick")" != "$(printf '%s\n' "$2" | awk "$pick")" ]
@@ -36,14 +35,14 @@ check() {
     if needs_release "$file"; then
       blocked+=("$file")
     elif [ "$file" = pubspec.yaml ] && pubspec_sections "$old" "$new"; then
-      blocked+=("pubspec.yaml (dependencies or environment)")
+      blocked+=("pubspec.yaml (dependencies, environment or Flutter configuration)")
     fi
   done <<<"$files"
   if [ "${#blocked[@]}" -gt 0 ]; then
     echo "A full release is needed: ${blocked[*]}"
     return 1
   fi
-  echo "Patch-safe: no database, native, dependency or environment changes."
+  echo "Patch-safe: no database, native, asset, dependency or environment changes."
 }
 
 self_test() {
@@ -66,7 +65,9 @@ flutter:
   expect 0 'no changes' ''
   expect 0 'tests and docs' $'test/a_test.dart\ndocs/x.md'
   expect 0 'version bump' 'pubspec.yaml' "${base/1.0.0+1/1.0.1+2}"
-  expect 0 'assets only' 'pubspec.yaml' "${base/a\//b\/}"
+  expect 1 'asset declaration' 'pubspec.yaml' "${base/a\//b\/}"
+  expect 1 'bundled asset' 'assets/sounds/update.wav'
+  expect 1 'updater configuration' 'shorebird.yaml'
   expect 1 'database code' 'lib/src/data/database/app_database.dart'
   expect 1 'drift file' 'lib/src/features/x/queries.drift'
   expect 1 'drift schema' 'drift_schemas/app_database/drift_schema_v9.json'
