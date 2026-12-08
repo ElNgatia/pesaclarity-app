@@ -2,6 +2,7 @@ name: Release to Google Play
 
 # Builds a signed play-flavour App Bundle and uploads it to Google Play,
 # with the release's plain notes as Play's "What's new" (tool/release_notes).
+# Hotfix tags such as v2.30.3-hotfix.1 build a Shorebird staging patch.
 # Runs by hand from the Actions tab, when release-please tags a release, or
 # on a version tag such as v0.2.0 (releases and tags use the PLAY_TAG_TRACK
 # and PLAY_TAG_STATUS variables). Tests run before each push
@@ -15,6 +16,7 @@ name: Release to Google Play
 # Runs in the "play-store" environment; its secrets and variables are used.
 # Secrets: PLAY_UPLOAD_KEYSTORE_BASE64, PLAY_UPLOAD_KEYSTORE_PASSWORD,
 # PLAY_UPLOAD_KEY_ALIAS, PLAY_UPLOAD_KEY_PASSWORD, PLAY_SERVICE_ACCOUNT_JSON.
+# Shorebird opt-in: SHOREBIRD_ENABLED=true and SHOREBIRD_TOKEN.
 # Variables (required): PLAY_PACKAGE_NAME, PLAY_VERSION_CODE_OFFSET, and for
 # tags PLAY_TAG_TRACK and PLAY_TAG_STATUS.
 # Secrets or variables (optional; a secret wins): PESACLARITY_API_URL,
@@ -72,13 +74,14 @@ jobs:
       - id: check
         env:
           ENABLED: ${{ vars.PLAY_UPLOADS_ENABLED || secrets.PLAY_UPLOADS_ENABLED }}
+          HOTFIX: ${{ github.ref_type == 'tag' && contains(github.ref_name, '-hotfix') }}
         # The output is 1 or 0, never the switch's own word: when the switch
         # is saved as a secret, GitHub drops any job output that holds its
         # value, and the upload job was skipped as if uploads were paused.
         run: |
           switch=$(printf '%s' "$ENABLED" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$GITHUB_EVENT_NAME" = pull_request ] ||
-            [ "$switch" = true ]; then
+            [ "$switch" = true ] || [ "$HOTFIX" = true ]; then
             echo "enabled=1" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=0" >> "$GITHUB_OUTPUT"
@@ -98,8 +101,58 @@ jobs:
       VERSION_CODE_OFFSET: ${{ vars.PLAY_VERSION_CODE_OFFSET }}
       TRACK: ${{ inputs.track || vars.PLAY_TAG_TRACK }}
       STATUS: ${{ inputs.status || vars.PLAY_TAG_STATUS }}
+      HOTFIX: ${{ github.ref_type == 'tag' && contains(github.ref_name, '-hotfix') }}
+      SHOREBIRD_ENABLED: ${{ vars.SHOREBIRD_ENABLED }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # An annotated hotfix tag records the target Play version code.
+          fetch-depth: ${{ env.HOTFIX == 'true' && '0' || '1' }}
+
+      - name: Resolve release mode
+        id: mode
+        run: |
+          set -euo pipefail
+          if [[ "$HOTFIX" == true ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-hotfix\.[1-9][0-9]*$ ]]; then
+              echo "::error::Expected a tag such as v2.30.3-hotfix.1."
+              exit 1
+            fi
+            version="${BASH_REMATCH[1]}"
+            tag_type=$(git for-each-ref --format='%(objecttype)' "$GITHUB_REF")
+            annotation=$(git for-each-ref --format='%(contents:subject)' "$GITHUB_REF")
+            if [[ "$tag_type" != tag || ! "$annotation" =~ ^Play-Version-Code:[[:space:]]([1-9][0-9]{0,9})$ ]]; then
+              echo "::error::Use an annotated hotfix tag with the subject Play-Version-Code: <code>."
+              exit 1
+            fi
+            code="${BASH_REMATCH[1]}"
+            if (( code > 2100000000 )); then
+              echo "::error::Invalid Android version code."
+              exit 1
+            fi
+            if [[ "$SHOREBIRD_ENABLED" != true ]]; then
+              echo "::error::Enable Shorebird in the play-store environment before publishing patches."
+              exit 1
+            fi
+            printf 'operation=patch\nrelease_version=%s+%s\n' "$version" "$code" >> "$GITHUB_OUTPUT"
+          elif [[ "$SHOREBIRD_ENABLED" == true && "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            echo 'operation=shorebird-release' >> "$GITHUB_OUTPUT"
+          else
+            echo 'operation=flutter-release' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check Shorebird setup
+        if: steps.mode.outputs.operation != 'flutter-release'
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          if [[ ! -s shorebird.yaml || -z "$SHOREBIRD_TOKEN" ]]; then
+            echo "::error::Set up shorebird.yaml and SHOREBIRD_TOKEN. See docs/shorebird-android.md."
+            exit 1
+          fi
+
+      - uses: shorebirdtech/setup-shorebird@v1
+        if: steps.mode.outputs.operation != 'flutter-release'
 
       - name: Check secrets
         if: github.event_name != 'pull_request'
@@ -108,7 +161,11 @@ jobs:
           SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           missing=""
-          for name in KEYSTORE SERVICE_ACCOUNT PACKAGE_NAME VERSION_CODE_OFFSET TRACK STATUS; do
+          required=(KEYSTORE)
+          if [[ "$HOTFIX" != true ]]; then
+            required+=(SERVICE_ACCOUNT PACKAGE_NAME VERSION_CODE_OFFSET TRACK STATUS)
+          fi
+          for name in "${required[@]}"; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
@@ -139,7 +196,7 @@ jobs:
       # previous release tag. Kept in the artifact below, to paste into Play
       # Console when uploading by hand.
       - name: Write the release notes
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.mode.outputs.operation != 'patch'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -185,8 +242,11 @@ jobs:
       # the start of 2026 keep rising however the build was started; the run
       # number does not, because a release and a run by hand count separately.
       # The offset leaves room for builds uploaded by hand.
-      - name: Build App Bundle
+      - name: Build Play bundle or Shorebird patch
         env:
+          OPERATION: ${{ steps.mode.outputs.operation }}
+          RELEASE_VERSION: ${{ steps.mode.outputs.release_version }}
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           API_URL: ${{ secrets.PESACLARITY_API_URL || vars.PESACLARITY_API_URL }}
           VAULT_URL: ${{ secrets.PESACLARITY_VAULT_URL || vars.PESACLARITY_VAULT_URL || secrets.PESACLARITY_API_URL || vars.PESACLARITY_API_URL }}
           GOOGLE_CLIENT_ID: ${{ vars.PESACLARITY_GOOGLE_SERVER_CLIENT_ID }}
@@ -197,30 +257,54 @@ jobs:
           RATES_SOURCE_NAME: ${{ vars.PESACLARITY_RATES_SOURCE_NAME }}
           RATES_SOURCE_URL: ${{ vars.PESACLARITY_RATES_SOURCE_URL }}
         run: |
-          # Pull requests only check the build, so they need no offset.
-          offset="$VERSION_CODE_OFFSET"
-          [ "$GITHUB_EVENT_NAME" = pull_request ] && offset=0
-          build_number=$(( ($(date -u +%s) - 1767225600) / 60 + offset ))
-          echo "Version code: $build_number"
+          set -euo pipefail
           # Repository variables replace tool/rates.env's service.
           . tool/rates.env
           RATES_URL="${RATES_URL:-$PESACLARITY_RATES_URL}"
           RATES_SOURCE_NAME="${RATES_SOURCE_NAME:-$PESACLARITY_RATES_SOURCE_NAME}"
           RATES_SOURCE_URL="${RATES_SOURCE_URL:-$PESACLARITY_RATES_SOURCE_URL}"
-          flutter build appbundle --release --flavor play \
-            --build-number="$build_number" \
-            --obfuscate --split-debug-info=build/symbols \
-            --dart-define=PESACLARITY_API_URL="$API_URL" \
-            --dart-define=PESACLARITY_VAULT_URL="$VAULT_URL" \
-            --dart-define=PESACLARITY_GOOGLE_SERVER_CLIENT_ID="$GOOGLE_CLIENT_ID" \
-            --dart-define=PESACLARITY_PLAY_CLOUD_PROJECT="$CLOUD_PROJECT" \
-            --dart-define=PESACLARITY_PINNED_HOSTS="$PINNED_HOSTS" \
-            --dart-define=PESACLARITY_TRUSTED_ROOTS="$TRUSTED_ROOTS" \
-            --dart-define=PESACLARITY_RATES_URL="$RATES_URL" \
-            --dart-define=PESACLARITY_RATES_SOURCE_NAME="$RATES_SOURCE_NAME" \
+          args=(
+            --flavor=play
+            --dart-define=PESACLARITY_API_URL="$API_URL"
+            --dart-define=PESACLARITY_VAULT_URL="$VAULT_URL"
+            --dart-define=PESACLARITY_GOOGLE_SERVER_CLIENT_ID="$GOOGLE_CLIENT_ID"
+            --dart-define=PESACLARITY_PLAY_CLOUD_PROJECT="$CLOUD_PROJECT"
+            --dart-define=PESACLARITY_PINNED_HOSTS="$PINNED_HOSTS"
+            --dart-define=PESACLARITY_TRUSTED_ROOTS="$TRUSTED_ROOTS"
+            --dart-define=PESACLARITY_RATES_URL="$RATES_URL"
+            --dart-define=PESACLARITY_RATES_SOURCE_NAME="$RATES_SOURCE_NAME"
             --dart-define=PESACLARITY_RATES_SOURCE_URL="$RATES_SOURCE_URL"
+          )
+          if [[ "$OPERATION" == patch ]]; then
+            printf 'Hotfix tag: %s\n\nShorebird release: %s\n' "$GITHUB_REF_NAME" "$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
+            shorebird patch android "${args[@]}" --target=lib/main.dart \
+              --release-version="$RELEASE_VERSION" --track=staging --split-debug-info=build/symbols
+            exit 0
+          fi
+
+          # Preserve the existing Play version-code allocation.
+          offset="$VERSION_CODE_OFFSET"
+          [ "$GITHUB_EVENT_NAME" = pull_request ] && offset=0
+          build_number=$(( ($(date -u +%s) - 1767225600) / 60 + offset ))
+          echo "Version code: $build_number"
+          if [[ "$OPERATION" == shorebird-release ]]; then
+            shorebird release android "${args[@]}" --target=lib/main.dart \
+              --flutter-version="$FLUTTER_VERSION" --build-number="$build_number" \
+              --obfuscate --split-debug-info=build/symbols
+          else
+            flutter build appbundle --release "${args[@]}" --build-number="$build_number" \
+              --obfuscate --split-debug-info=build/symbols
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: steps.mode.outputs.operation == 'patch'
+        with:
+          name: pesaclarity-shorebird-patch-symbols
+          path: build/symbols
+          if-no-files-found: error
 
       - name: Check the bundle is signed with the upload key
+        if: steps.mode.outputs.operation != 'patch'
         run: |
           jarsigner -verify build/app/outputs/bundle/playRelease/app-play-release.aab | tail -1
           keytool -printcert -jarfile build/app/outputs/bundle/playRelease/app-play-release.aab \
@@ -230,7 +314,7 @@ jobs:
       # Play refuses the API (the app's first release must be uploaded in
       # Play Console).
       - uses: actions/upload-artifact@v7
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.mode.outputs.operation != 'patch'
         with:
           name: pesaclarity-play-release
           path: |
@@ -241,7 +325,7 @@ jobs:
           retention-days: 30
 
       - name: Upload to Google Play
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.mode.outputs.operation != 'patch'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

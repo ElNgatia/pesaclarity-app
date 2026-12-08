@@ -16,25 +16,34 @@ Shorebird delivers eligible Dart fixes to an installed Shorebird-enabled Play bu
    ```
 
 4. Generate a [Shorebird service account key](https://docs.shorebird.dev/code-push/ci/github/) and add it as the `SHOREBIRD_TOKEN` secret in the existing GitHub Actions `play-store` environment. Restrict the environment to trusted release refs and reviewers. Keep stable promotion with a maintainer in the Shorebird Console.
-5. Reuse the environment’s Play upload signing secrets `PLAY_UPLOAD_KEYSTORE_BASE64`, `PLAY_UPLOAD_KEYSTORE_PASSWORD`, `PLAY_UPLOAD_KEY_ALIAS`, and `PLAY_UPLOAD_KEY_PASSWORD`. The workflow reads the same API, Vault, Google Play, TLS and exchange-rate configuration as [Release to Google Play](../.github/workflows/release-play.yml). Save an internal record of the effective build configuration so later patches can use the baseline’s values. Keep secret values out of release notes and build records.
+5. Reuse the existing Play upload signing secrets. The integrated [Release to Google Play](../.github/workflows/release-play.yml) workflow uses the same API, Vault, Google Play, TLS, and exchange-rate settings for releases and patches. Record the baseline configuration privately so future hotfixes can reproduce it.
+6. Once the config and secret are ready, set `SHOREBIRD_ENABLED=true` in the `play-store` environment. Restrict who can create or update release and hotfix tags. Keep the current `PLAY_UPLOADS_ENABLED` rules for full Play releases.
 
 ## Build and test a Play baseline
 
-1. From a reviewed release ref, run **Shorebird Android** under GitHub Actions. Select `release` and enter the exact version and build code, for example `0.5.21+100001`. Use the release’s intended version name and a version code above every code already uploaded for this package across Play tracks. Coordinate with the existing Play workflow, which also allocates version codes. The example is illustrative.
-2. Download the `pesaclarity-shorebird-play-aab` artifact and upload it in Play Console under **Internal testing**. Use the existing package and Play App Signing. Record the Git commit, Flutter version, version name and code, flavor, target, build configuration reference and CI run. Preserve the matching symbol artifact.
-3. Install or upgrade through the internal-test link on a test device. Check startup, transaction entry, and retention of existing test records after an upgrade. Try launching offline too. Promote the tested AAB through Play once the baseline passes the release checks.
+1. From a reviewed release ref, dispatch **Release to Google Play** with the `internal` track, or use the existing release tag flow once the default Play track is ready. The workflow builds the signed AAB with Shorebird, allocates a Play version code as before, and uploads the bundle to Play.
+2. Record the exact Shorebird release version (for example `2.30.3+100001`), release commit, Flutter version, build configuration and CI run. Keep the Play bundle and matching debug symbols.
+3. Install or upgrade through the internal-test link on a test device. Verify startup, transaction entry, and retention of local records after an upgrade. Try launching offline. Promote the tested AAB through Play once it passes the release checks.
 
 Play tracks distribute the AAB. Shorebird tracks distribute patches for an installed Shorebird release. Joining Google Play internal testing alone does not subscribe a device to Shorebird staging.
 
 ## Stage, verify and promote a patch
 
 1. Branch from the recorded baseline commit or the last patch for that baseline. Run the repository’s `tool/check` before dispatching. Keep the flavor, target, and Dart defines aligned with the baseline. If environment values have rotated, restore the baseline’s build inputs for the patch or create a fresh Play baseline.
-2. Before publishing the staging patch, start the preview from step 3 on a test device and create synthetic local records. Then run **Shorebird Android** from the reviewed patch ref using `staging-patch` and the exact installed release version. Shorebird selects the Flutter revision from that release. Capture the patch number, patch commit, CI run, and debug symbols.
+2. Start the staging preview from step 3 before publishing the patch and create synthetic local records. After review, annotate the hotfix commit with the Play version code from the baseline record and push the tag.
+
+   ```sh
+   git tag -a v2.30.3-hotfix.1 -m 'Play-Version-Code: 100001'
+   git push origin refs/tags/v2.30.3-hotfix.1
+   ```
+
+   The existing Play workflow extracts `2.30.3` from the tag and patches `2.30.3+100001` on Shorebird staging. It skips the Play upload. The tag suffix sequences Git hotfixes. Shorebird assigns the patch number independently, so record the number from the run log before promotion. Check the release in the Console before rerunning a failed job, since a patch may already have been published.
+
 3. Use the Play install to verify the baseline before staging QA. On a separate test device or emulator, use Shorebird preview with the Play flavor’s app ID and the same release version. A preview build may conflict with the Play-installed app signature. Keep the Play test install and its records on the original device.
 
    ```sh
    shorebird preview --app-id YOUR_PLAY_SHOREBIRD_APP_ID \
-     --release-version 0.5.21+100001 --track staging
+     --release-version 2.30.3+100001 --track staging
    ```
 
 4. Reopen the seeded preview online and allow the background update check to finish, then close and reopen the app. Verify the fix, confirm existing records still open and remain editable, and repeat a launch offline.
